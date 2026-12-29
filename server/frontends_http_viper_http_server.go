@@ -1,0 +1,279 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2011-2020 ETH Zurich.
+
+// Source: ViperServer src/main/scala/viper/server/frontends/http/ViperHttpServer.scala
+
+package server
+
+import (
+	"fmt"
+
+	"github.com/darrenoakey/viper-go/deps/akkahttp"
+	"github.com/darrenoakey/viper-go/deps/alloy"
+	"github.com/darrenoakey/viper-go/deps/logging"
+	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/silver"
+)
+
+type ViperHttpServer struct {
+	ViperCoreServerBase
+	VerificationServerHttpBase
+}
+
+func NewViperHttpServer(config *ViperConfig, executor VerificationExecutionContext) *ViperHttpServer {
+	x := &ViperHttpServer{}
+	x.InitSelf(x)
+	x.InitViperCoreServer(config, executor)
+	x.InitVerificationServerHttp()
+	return x
+}
+
+// Start is the start(active_jobs) of VerificationServerHttp, which overrides the one of VerificationServer.
+func (x *ViperHttpServer) Start(active_jobs int) UnitFuture {
+	return VerificationServerHttp_Start[*silver.Program, silver.Message](x, active_jobs)
+}
+func (x *ViperHttpServer) Routes() akkahttp.Route {
+	return VerificationServerHttp_Routes[*silver.Program, silver.Message](x)
+}
+func (x *ViperHttpServer) AddRoute(existingRoute akkahttp.Route, newRoute akkahttp.Route) akkahttp.Route {
+	return CustomizableHttp_AddRoute(x, existingRoute, newRoute)
+}
+
+func (x *ViperHttpServer) Start2() UnitFuture {
+	x.SetPort(x.Config().Port().ToOption().GetOrElse(func() int { return 0 })) // 0 causes HTTP server to automatically select a free port
+	// we call here `ViperCoreServer.start()` (which internally calls `VerificationServer.start(activeJobs)`)
+	// Note that `VerificationServer.start(activeJobs)` is overridden in VerificationServerHttp.
+	done := newUnitPromise()
+	unitFutureOnComplete(x.Executor().Execute, x.ViperCoreServerBase.Start2(), func(failure any) {
+		if failure != nil {
+			done.tryComplete(rt.AsError(failure))
+			return
+		}
+		fmt.Printf("ViperServer online at http://localhost:%d\n", x.Port())
+		done.tryComplete(nil)
+	})
+	return done
+}
+
+func (x *ViperHttpServer) SetRoutes() akkahttp.Route {
+	return x.AddRoute(x.Routes(), x.AdditionalViperServerRoute())
+}
+
+// jsonResponse is the implicit conversion of a value to ToResponseMarshallable by its RootJsonFormat (SprayJsonSupport).
+func jsonResponse[T any](format RootJsonFormat[T], value T) akkahttp.ToResponseMarshallable {
+	return akkahttp.NewToResponseMarshallable(value, akkahttp.SprayJsonMarshaller(format.Write))
+}
+
+func (x *ViperHttpServer) ServerStopConfirmation(_ []string, err_msg error) akkahttp.ToResponseMarshallable {
+	if err_msg == nil {
+		fmt.Println("shutting down...")
+		return jsonResponse(ViperIDEProtocol.ServerStopConfirmed_format(), NewServerStopConfirmed("shutting down..."))
+	}
+	x.GlobalLogger().Error(fmt.Sprintf("Interrupting one of the verification threads timed out: %s", rt.Str(err_msg)))
+	fmt.Println("forcibly shutting down...")
+	return jsonResponse(ViperIDEProtocol.ServerStopConfirmed_format(), NewServerStopConfirmed("forcibly shutting down..."))
+}
+
+func (x *ViperHttpServer) OnVerifyPost(vr *Requests_VerificationRequest) akkahttp.ToResponseMarshallable {
+	arg_list := Helpers.GetArgListFromArgString(vr.Arg())
+	file := rt.Last(arg_list)
+	arg_list_partial := rt.DropRight(arg_list, 1)
+
+	if !Helpers.ValidateViperFile(file) {
+		return jsonResponse(ViperIDEProtocol.VerReqReject_format(), NewVerificationRequestReject("File not found"))
+	}
+
+	invalidArguments := false
+	backend := rt.TryCatch(func() ViperBackendConfig {
+		return ViperBackendConfigObj.Apply3(arg_list_partial)
+	}, func(e error) (ViperBackendConfig, bool) {
+		if _, ok := e.(*rt.IllegalArgumentException); !ok {
+			return nil, false
+		}
+		x.GlobalLogger().Error(fmt.Sprintf("Invalid arguments: %s ", vr.Arg()) +
+			"You need to specify the verification backend, e.g., `silicon [args]`")
+		invalidArguments = true
+		return nil, true
+	}, nil)
+	if invalidArguments {
+		return jsonResponse(ViperIDEProtocol.VerReqReject_format(), NewVerificationRequestReject("Invalid arguments for backend."))
+	}
+
+	ast_id := x.RequestAst(file, backend, rt.None[*logging.Logger](), rt.None[silver.FileLoader]())
+	ver_id := x.VerifyWithAstJob(file, ast_id, backend, rt.None[*logging.Logger]())
+
+	return jsonResponse(ViperIDEProtocol.VerReqAccept_writer(), NewVerificationRequestAccept(ast_id, ver_id))
+}
+
+func (x *ViperHttpServer) UnpackMessages(s Source[Envelope]) akkahttp.ToResponseMarshallable {
+	src_message := s.Map(func(e Envelope) silver.Message { return x.Unpack(e) })
+	return akkahttp.NewToResponseMarshallable(src_message,
+		akkahttp.SprayJsonSourceMarshaller[Source[silver.Message]](ViperIDEProtocol.Message_writer().Write, ViperIDEProtocol.JsonStreamingSupport()))
+}
+
+func (x *ViperHttpServer) VerificationRequestRejection(jid int, e error) akkahttp.ToResponseMarshallable {
+	reject := func(msg string) akkahttp.ToResponseMarshallable {
+		x.GlobalLogger().Error(msg)
+		return jsonResponse(ViperIDEProtocol.VerReqReject_format(), NewVerificationRequestReject(msg))
+	}
+	switch e.(type) {
+	case *JobNotFoundExceptionT:
+		return reject(fmt.Sprintf("The verification job #%d does not exist.", jid))
+	case *AstConstructionFailureExceptionT:
+		return reject(fmt.Sprintf("The verification job #%d could not be created since the AST is inconsistent.", jid))
+	default:
+		return reject(fmt.Sprintf("The verification job #%d resulted in a terrible error: %s", jid, rt.Str(e)))
+	}
+}
+
+func (x *ViperHttpServer) DiscardJobConfirmation(jid int, msg string) akkahttp.ToResponseMarshallable {
+	x.GlobalLogger().Info(fmt.Sprintf("The verification job #%d was successfully stopped.", jid))
+	return jsonResponse(ViperIDEProtocol.JobDiscardAccept_format(), NewJobDiscardAccept(msg))
+}
+
+func (x *ViperHttpServer) DiscardJobRejection(jid int) akkahttp.ToResponseMarshallable {
+	x.GlobalLogger().Error(fmt.Sprintf("The verification job #%d does not exist.", jid))
+	return jsonResponse(ViperIDEProtocol.JobDiscardReject_format(), NewJobDiscardReject(fmt.Sprintf("The verification job #%d does not exist.", jid)))
+}
+
+// completeJson is complete(value), whose argument is evaluated per request.
+func completeJson[T any](format RootJsonFormat[T], value func() T) akkahttp.Route {
+	return akkahttp.Complete(func() akkahttp.ToResponseMarshallable { return jsonResponse(format, value()) })
+}
+
+// AdditionalViperServerRoute nests the POST "/cache/flush" and "/alloy" routes inside path("cache" / "flush"), as in the original.
+func (x *ViperHttpServer) AdditionalViperServerRoute() akkahttp.Route {
+	return akkahttp.Path(akkahttp.PathMatcher("cache").Slash0(akkahttp.PathMatcher("flush")), func() akkahttp.Route {
+		/**
+		 * Send GET request to "/cache/flush".
+		 *
+		 * This will invalidate the entire cache.
+		 *
+		 *  Use case:
+		 *  - Client decided to re-verify several files from scratch.
+		 */
+		flushAll := akkahttp.Get(func() akkahttp.Route {
+			x.FlushCache(rt.None[*logging.Logger]())
+			return completeJson(ViperIDEProtocol.CacheFlushAccept_format(), func() *CacheFlushAccept {
+				return NewCacheFlushAccept("The cache has been flushed successfully.")
+			})
+		})
+		flushFile := akkahttp.Path(akkahttp.PathMatcher("cache").Slash0(akkahttp.PathMatcher("flush")), func() akkahttp.Route {
+			/**
+			 * Send POST request to "/cache/flush".
+			 *
+			 * This will invalidate the cache for the tool and file specified.
+			 *
+			 *  Use case:
+			 *  - Client decided to re-verify the entire file from scratch.
+			 */
+			return akkahttp.Post(func() akkahttp.Route {
+				return akkahttp.Entity(akkahttp.As(Requests.CacheResetRequest_format().Read), func(r *Requests_CacheResetRequest) akkahttp.Route {
+					if ViperCache.ForgetFile2(r.Backend(), r.File()).IsDefined() {
+						x.GlobalLogger().Info(fmt.Sprintf("The cache for tool (%s) for file (%s) has been flushed successfully.", r.Backend(), r.File()))
+						return completeJson(ViperIDEProtocol.CacheFlushAccept_format(), func() *CacheFlushAccept {
+							return NewCacheFlushAccept(fmt.Sprintf("The cache for tool (%s) for file (%s) has been flushed successfully.", r.Backend(), r.File()))
+						})
+					}
+					x.GlobalLogger().Error(fmt.Sprintf("The cache does not exist for tool (%s) for file (%s).", r.Backend(), r.File()))
+					return completeJson(ViperIDEProtocol.CacheFlushReject_format(), func() *CacheFlushReject {
+						return NewCacheFlushReject(fmt.Sprintf("The cache does not exist for tool (%s) for file (%s).", r.Backend(), r.File()))
+					})
+				})
+			})
+		})
+		generateModel := akkahttp.Path(akkahttp.PathMatcher("alloy"), func() akkahttp.Route {
+			/**
+			 * Send POST request to "/alloy".
+			 *
+			 * This will generate an instance of the given model.
+			 */
+			return akkahttp.Post(func() akkahttp.Route {
+				// The original's local object AlloyRequest equals the request class and format declared in ViperRequests.
+				return akkahttp.Entity(akkahttp.As(ViperRequests.GenerateStuff().Read), x.generateAlloyModel)
+			})
+		})
+		return akkahttp.Concat(flushAll, flushFile, generateModel)
+	})
+}
+
+// generateAlloyModel is the body of the POST "/alloy" route.
+func (x *ViperHttpServer) generateAlloyModel(r *AlloyGenerationRequest) akkahttp.Route {
+	reject := func(reason string) akkahttp.Route {
+		return completeJson(ViperIDEProtocol.AlloyGenReqReject_format(), func() *AlloyGenerationRequestReject {
+			return NewAlloyGenerationRequestReject(reason)
+		})
+	}
+	return rt.TryCatch(func() akkahttp.Route {
+		reporter := alloy.NewA4Reporter()
+
+		world := alloy.CompUtil.ParseEverything_fromString(reporter, r.Arg())
+
+		options := alloy.NewA4Options()
+		options.SetSolver(alloy.SatSolver.Parse(r.Solver()))
+		options.SetSkolemDepth(1)
+		options.SetNoOverflow(true)
+		options.SetUnrolls(-1)
+
+		commands := world.GetAllCommands()
+		if len(commands) != 1 {
+			x.GlobalLogger().Error(fmt.Sprintf("Expected only one command, but got %d", len(commands)))
+			// As in the original, the route built here is discarded and execution continues.
+			_ = reject(fmt.Sprintf("Expected only one command, but got %d", len(commands)))
+		}
+		if len(commands) == 0 {
+			panic(newAlloyIndexOutOfBoundsException())
+		}
+		command := commands[0]
+		solution := alloy.TranslateAlloyToKodkod.Execute_command(reporter, world.GetAllReachableSigs(), command, options)
+		if solution.Satisfiable() {
+			x.GlobalLogger().Info("Model is satisfiable")
+			return completeJson(ViperIDEProtocol.AlloyGenReqComplete_format(), func() *AlloyGenerationRequestComplete {
+				return NewAlloyGenerationRequestComplete(alloySolution{solution})
+			})
+		} else {
+			x.GlobalLogger().Info("Model could not be satisfied.")
+			return reject("Model could not be satisfied.")
+		}
+	}, func(e error) (akkahttp.Route, bool) {
+		x.GlobalLogger().Error(fmt.Sprintf("An exception occurred during model-generation:\n%s", rt.Str(e)))
+		return reject(fmt.Sprintf("An exception occurred during model-generation:\n%s", rt.Str(e))), true
+	}, nil)
+}
+
+// alloyIndexOutOfBoundsException is thrown by commands.get(0) on an empty command list.
+type alloyIndexOutOfBoundsException struct{ rt.Throwable }
+
+func newAlloyIndexOutOfBoundsException() *alloyIndexOutOfBoundsException {
+	return &alloyIndexOutOfBoundsException{rt.NewThrowable("java.lang.IndexOutOfBoundsException", "Index 0 out of bounds for length 0")}
+}
+
+// alloySolution, alloySig and alloyExprVar present the Alloy library classes at the A4Solution
+// boundary declared by AlloySolutionWriter.
+type alloySolution struct{ solution *alloy.A4Solution }
+
+func (s alloySolution) GetAllReachableSigs() []AlloySig {
+	return rt.Map1(s.solution.GetAllReachableSigs(), func(sig *alloy.Sig) AlloySig { return alloySig{sig} })
+}
+func (s alloySolution) GetAllAtoms() []AlloyExprVar {
+	return rt.Map1(s.solution.GetAllAtoms(), func(atom *alloy.ExprVar) AlloyExprVar { return alloyExprVar{atom} })
+}
+func (s alloySolution) EvalField(field AlloyField) []A4Tuple {
+	return rt.Up[A4Tuple](s.solution.EvalField(field.(*alloy.Field)))
+}
+func (s alloySolution) EvalSig(sig AlloySig) []A4Tuple {
+	return rt.Up[A4Tuple](s.solution.EvalSig(sig.(alloySig).sig))
+}
+
+type alloySig struct{ sig *alloy.Sig }
+
+func (s alloySig) Label() string           { return s.sig.Label() }
+func (s alloySig) GetFields() []AlloyField { return rt.Up[AlloyField](s.sig.GetFields()) }
+
+type alloyExprVar struct{ atom *alloy.ExprVar }
+
+func (a alloyExprVar) Label() string                      { return a.atom.Label() }
+func (a alloyExprVar) Type() interface{ String() string } { return a.atom.Type() }

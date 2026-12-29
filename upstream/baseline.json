@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "reviewed": "2026-12-29",
+  "components": {
+    "viperserver": {
+      "url": "https://github.com/viperproject/viperserver.git",
+      "commit": "2fb14816d60ad3328f146231e63c17e950bfbd4c",
+      "status": "source published, not buildable yet"
+    },
+    "silicon": {
+      "url": "https://github.com/viperproject/silicon.git",
+      "commit": "f6a8ac73dcfdd3bf47bf8672d30bbeedee2f8f5f",
+      "status": "ported"
+    },
+    "silver": {
+      "url": "https://github.com/viperproject/silver.git",
+      "commit": "0fc31d20b3e1ed40fc0bc39680f97e594be1dc74",
+      "status": "ported"
+    },
+    "carbon": {
+      "url": "https://github.com/viperproject/carbon.git",
+      "commit": "2ae1a59b8fecfc4e5e0b263b7a2e79e34585ef63",
+      "status": "not ported, pinned for graph compatibility only"
+    }
+  },
+  "submodules": [
+    ["viperserver", "silicon", "silicon"],
+    ["viperserver", "carbon", "carbon"],
+    ["silicon", "silver", "silver"],
+    ["carbon", "silver", "silver"]
+  ]
+}

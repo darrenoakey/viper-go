@@ -1,0 +1,43 @@
+name: upstream-watch
+
+# Reads the public Viper repositories and reports drift. It has no secrets and no write permission, never runs
+# upstream code and never changes this repository. See UPSTREAM.md.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Candidates already reported
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: watch/state.json
+          key: upstream-watch-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: upstream-watch-
+      - name: Compare with the reviewed baseline
+        run: |
+          python3 tools/upstream_watch.py --state watch/state.json --json watch/report.json --markdown watch/report.md
+          cat watch/report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: watch/state.json
+          key: upstream-watch-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: upstream-report
+          path: watch/report.*

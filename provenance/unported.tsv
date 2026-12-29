@@ -1,0 +1,9 @@
+component	origin	reason
+silicon	annotation/src/main/scala/flyweight.scala	compile-time Scala macro, not applied anywhere in the pinned main sources
+silicon	common/src/main/scala/collections/immutable/MyInsertionOrderedSet.scala.bak	backup file, not compiled upstream
+silicon	src/main/scala/reporting/Bookkeeper.scala.bak	backup file, not compiled upstream
+silicon	src/main/scala/dependencyAnalysis/README.md	documentation
+silicon	src/main/scala/dependencyAnalysis/neo4j_importer.py	separate Python helper
+viperserver	src/main/resources/application.conf	Akka configuration, no Akka here
+viperserver	src/main/scala/viper/server/utility/apache/LICENSE.txt	licence text, see licenses/Apache-2.0.txt
+viperserver	src/main/scala/viper/server/utility/apache/NOTICE.txt	shipped as licenses/apache-camel-NOTICE.txt

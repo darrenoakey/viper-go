@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned upstream commits as data
+        run: |
+          python3 - <<'PY' > "$RUNNER_TEMP/pins"
+          import json
+          for name, c in json.load(open("upstream/baseline.json"))["components"].items():
+              print(name, c["url"], c["commit"])
+          PY
+          while read -r name url commit; do
+            git init -q --bare "$RUNNER_TEMP/upstream/$name"
+            git -C "$RUNNER_TEMP/upstream/$name" fetch -q --depth 1 --no-recurse-submodules "$url" "$commit"
+          done < "$RUNNER_TEMP/pins"
+      - run: python3 tools/check_provenance.py --upstream "$RUNNER_TEMP/upstream"
+      - run: python3 tools/test_upstream.py -v
+
+  fixtures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: 1.27.5
+          cache-dependency-path: go.mod
+      - name: gofmt
+        run: test -z "$(gofmt -l . | tee /dev/stderr)"
+      - name: Official Z3 release
+        run: tools/get_z3.sh "$RUNNER_TEMP/z3"
+      - name: Pinned Silver, for its test programs only
+        run: |
+          commit=$(python3 -c 'import json; print(json.load(open("upstream/baseline.json"))["components"]["silver"]["commit"])')
+          git init -q "$RUNNER_TEMP/silver"
+          git -C "$RUNNER_TEMP/silver" fetch -q --depth 1 https://github.com/viperproject/silver.git "$commit"
+          git -C "$RUNNER_TEMP/silver" checkout -q "$commit"
+      - name: Vet the library packages
+        run: go vet ./rt ./deps/akkahttp ./deps/fastparse ./deps/jgrapht ./deps/liftjson ./deps/logging ./deps/lsp4j ./deps/pool ./deps/scallop
+      - name: Build and run the fixtures
+        run: tools/build_and_test.sh "$RUNNER_TEMP/z3/z3" "$RUNNER_TEMP/silver" "$RUNNER_TEMP/out"
