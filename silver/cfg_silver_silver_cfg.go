@@ -99,6 +99,34 @@ func (x *SilverCfg) Copy(blocks []SilverBlock, edges []SilverEdge, entry SilverB
 	return SilverCfgObj.Apply(blocks, edges, entry, exit)
 }
 
+// Only loop heads that the search can reach and stop at affect the cache key.
+func (x *SilverCfg) cutLoopHeads(start []SilverBlock,
+	loopHeads *rt.MutSet[SilverBlock],
+	getNext func(SilverBlock) []SilverBlock) rt.Set[SilverBlock] {
+	if loopHeads.IsEmpty() {
+		return rt.SetOf[SilverBlock]()
+	}
+	cut := rt.NewMutSet[SilverBlock]()
+	seen := rt.NewMutSet[SilverBlock]()
+	stack := rt.Append(start)
+	for len(stack) > 0 {
+		curr := stack[len(stack)-1]
+		stack = stack[:len(stack)-1]
+		if loopHeads.Contains(curr) {
+			cut.Add(curr)
+		} else if seen.Add(curr) {
+			stack = append(stack, getNext(curr)...)
+		}
+	}
+	return cut.ToSet()
+}
+
+// joinPointKey is (SilverBlock, Set[SilverBlock]): a branch point and the loop heads at which its search stops.
+type joinPointKey = rt.Tuple2[SilverBlock, rt.Set[SilverBlock]]
+
+// joinPointResult is (Option[SilverBlock], mutable.Map[SilverBlock, SilverBlock]), the result of findJoinPoint.
+type joinPointResult = rt.Tuple2[rt.Option[SilverBlock], *rt.MutMap[SilverBlock, SilverBlock]]
+
 // Recursively finds the next join point to a branch point.
 //
 // @param queueInit     Used to initialize the BFS queue with blocks that are yet to be visited.
@@ -114,7 +142,8 @@ func (x *SilverCfg) findJoinPoint(queueInit []SilverBlock,
 	// We never enqueue loopHeads which we already have seen.
 	// This would lead to non-termination.
 	loopHeadsSeen []SilverBlock,
-	getNext func(SilverBlock) []SilverBlock) (rt.Option[SilverBlock], *rt.MutMap[SilverBlock, SilverBlock]) {
+	getNext func(SilverBlock) []SilverBlock,
+	memo *rt.MutMap[joinPointKey, joinPointResult]) (rt.Option[SilverBlock], *rt.MutMap[SilverBlock, SilverBlock]) {
 	queue := rt.NewBuffer(queueInit...)
 	visited := rt.NewMutSet(visitedInit...)
 	map_ := rt.NewMutMap[SilverBlock, SilverBlock]()
@@ -143,7 +172,10 @@ func (x *SilverCfg) findJoinPoint(queueInit []SilverBlock,
 		case 2:
 			// New branch point found, start findJoinPoint procedure
 			// recursively to find the corresponding join point.
-			joinPoint, innerMap := x.findJoinPoint(rt.Filter(out, notLoopHead), []SilverBlock{curr}, loopHeads.ToSeq(), getNext)
+			found := memo.GetOrElseUpdate(rt.T2(curr, x.cutLoopHeads(out, loopHeads, getNext)), func() joinPointResult {
+				return rt.T2(x.findJoinPoint(rt.Filter(out, notLoopHead), []SilverBlock{curr}, loopHeads.ToSeq(), getNext, memo))
+			})
+			joinPoint, innerMap := found.F1, found.F2
 			// Add the join points found to the map of all join points.
 			map_.PutAll(innerMap.Entries())
 			joinPoint.Foreach(func(jp SilverBlock) { map_.Put(curr, jp) })
@@ -165,7 +197,7 @@ func (x *SilverCfg) findJoinPoint(queueInit []SilverBlock,
 // @return Mapping from all branch points to join points.
 func (x *SilverCfg) JoinPoints() rt.Map[SilverBlock, SilverBlock] {
 	return x.joinPoints.Get(func() rt.Map[SilverBlock, SilverBlock] {
-		jp, map_ := x.findJoinPoint([]SilverBlock{x.entry}, nil, nil, x.Successors)
+		jp, map_ := x.findJoinPoint([]SilverBlock{x.entry}, nil, nil, x.Successors, rt.NewMutMap[joinPointKey, joinPointResult]())
 
 		rt.Assert(jp.IsEmpty(), nil)
 		return map_.ToMap()

@@ -26,7 +26,10 @@ Changing a commit in the baseline does not port anything. A change goes in like 
 3. For each file, update the origin hash in `provenance/files.tsv`. Add new files there, or to `provenance/unported.tsv` with the reason. Update the resource files that are copied unchanged.
 4. Change all commits in `upstream/baseline.json` together, and the table in the README.
 5. Run the upstream tests that the port supports. Never edit an upstream test program to make it pass.
-6. Open a pull request. Someone has to read it, and all checks have to pass, before it is merged.
+6. Record what you reviewed, ported and left out in `upstream/reviews/`.
+7. Open a pull request. Someone has to read it, and all checks have to pass, before it is merged.
+
+A large graph can go in as several pull requests. Until the last one, the baseline stays where it is. Each file that is already ported from a newer commit gets a row in `provenance/ahead.tsv` with that commit, and the daily report marks it as already ported. The pull request that moves the baseline removes those rows.
 
 `tools/check_provenance.py --upstream` enforces part of this: it fails while any upstream source file at the new commits differs from its recorded hash or is missing from both lists.
 

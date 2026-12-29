@@ -45,6 +45,7 @@ class Fixture(unittest.TestCase):
         (self.root / "silver/a.go").write_text("package silver\n")
         self.write_rows(hashlib.sha256(b"a1").hexdigest())
         (self.root / "provenance/unported.tsv").write_text("component\torigin\treason\n")
+        self.write_ahead()
         self.write_baseline(self.base)
         git(self.root, "add", "-A")
         self.state = self.dir / "state/reported.json"
@@ -69,6 +70,10 @@ class Fixture(unittest.TestCase):
         (self.root / "provenance/files.tsv").write_text(
             "\t".join(check_provenance.FIELDS) + f"\nsilver/a.go\ttranslation\tMPL-2.0\tsilver\tsrc/main/A.scala\t{sha}\n")
 
+    def write_ahead(self, commit=None, origin="src/main/A.scala"):
+        row = f"silver\t{origin}\t{commit}\tchange\n" if commit else ""
+        (self.root / "provenance/ahead.tsv").write_text("component\torigin\tcommit\tchange\n" + row)
+
     def call(self, function, *args):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -80,7 +85,7 @@ class Fixture(unittest.TestCase):
         report.unlink(missing_ok=True)
         baseline = (self.root / "upstream/baseline.json").read_bytes()
         status, out, err = self.call(upstream_watch.main, "--baseline", self.root / "upstream/baseline.json", "--provenance",
-                                     self.root / "provenance/files.tsv", "--state", self.state, "--json", report)
+                                     self.root / "provenance/files.tsv", "--ahead", self.root / "provenance/ahead.tsv", "--state", self.state, "--json", report)
         self.assertEqual(status, expected, err)
         self.assertEqual((self.root / "upstream/baseline.json").read_bytes(), baseline)
         self.text = out + err
@@ -164,6 +169,18 @@ class WatchTest(Fixture):
         self.state.write_text('{"format": 1}')
         self.assertIsNone(self.watch(expected=1))
 
+    def test_file_ported_ahead_is_marked_until_it_changes_again(self):
+        self.write_ahead(self.commit("silver", {"src/main/A.scala": "a2"}))
+        self.assertTrue(self.watch()[0]["changes"][0]["review"][0]["ported"])
+        self.assertIn("already ported", self.text)
+        self.commit("silver", {"src/main/A.scala": "a3"})
+        self.assertFalse(self.watch()[0]["changes"][0]["review"][0]["ported"])
+
+    def test_unknown_ahead_commit_fails(self):
+        self.commit("silver", {"src/main/A.scala": "a2"})
+        self.write_ahead("0" * 40)
+        self.assertIsNone(self.watch(expected=1))
+
     def test_upstream_file_names_are_inert(self):
         self.commit("silver", {"src/main/x`\n::error::<img>.scala": "x"})
         self.watch()
@@ -182,6 +199,26 @@ class ProvenanceTest(Fixture):
         self.assertIn("changed upstream since it was reviewed: src/main/A.scala", err)
         self.write_rows(hashlib.sha256(b"a2").hexdigest())
         self.assertEqual(self.check(), (0, ""))
+
+    def test_file_ported_ahead_of_the_pin(self):
+        newer = self.commit("silver", {"src/main/A.scala": "a2"})
+        self.write_rows(hashlib.sha256(b"a2").hexdigest())
+        self.assertIn("changed upstream since it was reviewed", self.check()[1])
+        self.write_ahead(newer)
+        self.assertEqual(self.check(), (0, ""))
+        self.write_rows(hashlib.sha256(b"a1").hexdigest())
+        self.assertIn("differs from the commit it was ported from", self.check()[1])
+
+    def test_ahead_row_must_be_removed_when_the_pin_catches_up(self):
+        newer = self.commit("silver", {"src/main/A.scala": "a2"})
+        self.write_rows(hashlib.sha256(b"a2").hexdigest())
+        self.write_ahead(newer)
+        self.write_baseline({**self.base, "silver": newer})
+        self.assertIn("no longer ahead of the pin", self.check()[1])
+
+    def test_ahead_row_needs_a_ported_file(self):
+        self.write_ahead(self.base["silver"], "src/main/Other.scala")
+        self.assertIn("listed as ported ahead but not ported", self.check()[1])
 
     def test_new_upstream_file_must_be_ported_or_listed(self):
         self.write_baseline({**self.base, "silver": self.commit("silver", {"src/main/New.scala": "n"})})
