@@ -49,7 +49,7 @@ identity, so types with the same shape are not enough.
 * The codec uses reflection on the fields, also unexported ones. The JSON name is the field name without a trailing
   underscore, or the name in a `json` tag. This works for the protocol classes of `server` too.
 * A type with `MarshalJSON` or `UnmarshalJSON` is handled by that method.
-* A nil pointer, slice or interface field is omitted, and so is a zero enumeration value. The tag option `null` writes
+* A nil pointer, slice or interface field is omitted, and so is a zero enumeration value. The tag `gson:"null"` writes
   null instead, for the fields for which a type adapter of LSP4J does so.
 * Strings are escaped for HTML (`<`, `>`, `&`, `=`, `'`), doubles are written like `1.0`, and NaN is an error, as in Gson.
 * Constructors and setters turn a nil slice into an empty list, because a Scala collection is never null. Constructors
@@ -86,7 +86,7 @@ wrong type is a MessageIssueException.
 ## Differences from LSP4J
 
 Compared with the sources of org.eclipse.lsp4j 0.20.1, org.eclipse.lsp4j.jsonrpc 0.20.1 and Gson 2.10.1,
-by reading only: the Go code compiles, no test covers it.
+by reading. `codec_test.go` covers null fields and unexported fields; nothing else is tested.
 
 * `String()` of the data classes follows Xtext's `ToStringBuilder`, whose source was not available, so its layout is not
   compared. It leaves out the Java properties that ViperServer never sets, which Java prints as null.

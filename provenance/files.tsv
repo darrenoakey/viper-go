@@ -22,6 +22,7 @@ deps/logging/API.md	library	MPL-2.0	maven	ch.qos.logback:logback-classic:1.2.3	-
 deps/logging/logging.go	library	MPL-2.0	maven	ch.qos.logback:logback-classic:1.2.3	-
 deps/lsp4j/API.md	library	EPL-2.0 OR BSD-3-Clause	maven	org.eclipse.lsp4j:org.eclipse.lsp4j:0.20.1	-
 deps/lsp4j/codec.go	library	(EPL-2.0 OR BSD-3-Clause) AND Apache-2.0	maven	org.eclipse.lsp4j:org.eclipse.lsp4j.jsonrpc:0.20.1; com.google.code.gson:gson:2.10.1	-
+deps/lsp4j/codec_test.go	own	MPL-2.0	-	-	-
 deps/lsp4j/data.go	library	EPL-2.0 OR BSD-3-Clause	maven	org.eclipse.lsp4j:org.eclipse.lsp4j:0.20.1	-
 deps/lsp4j/either.go	library	EPL-2.0 OR BSD-3-Clause	maven	org.eclipse.lsp4j:org.eclipse.lsp4j:0.20.1	-
 deps/lsp4j/endpoint.go	library	EPL-2.0 OR BSD-3-Clause	maven	org.eclipse.lsp4j:org.eclipse.lsp4j:0.20.1	-
