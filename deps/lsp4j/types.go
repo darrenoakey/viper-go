@@ -61,7 +61,7 @@ func (x *TextDocumentIdentifier) String() string        { return dataString(x) }
 
 // VersionedTextDocumentIdentifier is a TextDocumentIdentifier with a nullable version.
 type VersionedTextDocumentIdentifier struct {
-	version *int `json:",null"`
+	version *int `gson:"null"`
 	uri     string
 }
 
@@ -179,9 +179,9 @@ func (x *WorkspaceFolder) String() string        { return dataString(x) }
 // InitializeParams is the parameter of initialize; the client capabilities are kept as JSON.
 type InitializeParams struct {
 	workDoneToken         *Either[string, int]
-	processId             *int `json:",null"`
+	processId             *int `gson:"null"`
 	rootPath              *string
-	rootUri               *string `json:",null"`
+	rootUri               *string `gson:"null"`
 	initializationOptions json.RawMessage
 	capabilities          json.RawMessage
 	clientInfo            *ClientInfo

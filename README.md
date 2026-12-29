@@ -22,7 +22,7 @@ This is not an ETH Zurich or Viper project release, and it is not affiliated wit
 
 ### Tests
 
-Two programs from Silver's own test suite have been verified with stock Z3 4.16.0 on macOS on Apple silicon. Continuous integration is set up to repeat this on Linux. Each runs through both of Silicon's Z3 routes: the `z3` program (`--prover Z3`) and the Z3 library (`--prover Z3-API`).
+Continuous integration on Linux runs two programs from Silver's own test suite with stock Z3 4.16.0. They have also been run on macOS on Apple silicon. Each runs through both of Silicon's Z3 routes: the `z3` program (`--prover Z3`) and the Z3 library (`--prover Z3-API`).
 
 | Program | Git blob | Expected and reported |
 |---|---|---|
@@ -36,7 +36,7 @@ The programs come unchanged from the pinned Silver commit, and their hashes are 
 You need:
 
 * Go 1.27 or later and a C compiler
-* macOS on Apple silicon. Linux on x86-64 is set up in continuous integration; other platforms are untested
+* Linux on x86-64 or macOS on Apple silicon; other platforms are untested
 * Z3 4.16.0 from the [Z3 project](https://github.com/Z3Prover/z3), as a native library and program. The port contains no solver.
 * 16 GB of memory, because the `silicon` package is large; the first build takes several minutes
 

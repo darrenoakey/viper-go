@@ -38,7 +38,7 @@ type jsonField struct {
 var jsonFieldCache sync.Map // reflect.Type -> []jsonField
 
 // jsonFields lists the fields of a struct type. A trailing underscore, which avoids a Go keyword, is not part of the
-// JSON name; a json tag overrides the name. The tag option "null" sets keepNull.
+// JSON name; a json tag overrides the name. The tag gson:"null" sets keepNull.
 func jsonFields(t reflect.Type) []jsonField {
 	if cached, ok := jsonFieldCache.Load(t); ok {
 		return cached.([]jsonField)
@@ -49,11 +49,11 @@ func jsonFields(t reflect.Type) []jsonField {
 		if f.Name == "_" {
 			continue
 		}
-		name, option, _ := strings.Cut(f.Tag.Get("json"), ",")
+		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 		if name == "" {
 			name = strings.TrimSuffix(f.Name, "_")
 		}
-		fields = append(fields, jsonField{index: i, name: name, keepNull: option == "null"})
+		fields = append(fields, jsonField{index: i, name: name, keepNull: f.Tag.Get("gson") == "null"})
 	}
 	jsonFieldCache.Store(t, fields)
 	return fields

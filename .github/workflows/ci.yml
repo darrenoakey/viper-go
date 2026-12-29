@@ -57,5 +57,7 @@ jobs:
           git -C "$RUNNER_TEMP/silver" checkout -q "$commit"
       - name: Vet the library packages
         run: go vet ./rt ./deps/akkahttp ./deps/fastparse ./deps/jgrapht ./deps/liftjson ./deps/logging ./deps/lsp4j ./deps/pool ./deps/scallop
+      - name: Test the JSON codec
+        run: go test ./deps/lsp4j
       - name: Build and run the fixtures
         run: tools/build_and_test.sh "$RUNNER_TEMP/z3/z3" "$RUNNER_TEMP/silver" "$RUNNER_TEMP/out"
