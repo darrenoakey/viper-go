@@ -958,28 +958,20 @@ func (d *SiliconDebugger) changePrintConfiguration(obl *ProofObligation) {
 	d.println("Enter the new value for printHierarchyLevel:")
 	obl.printConfig.SetPrintHierarchyLevel(readLine())
 
-	d.println("Enter the new value for isPrintAxiomsEnabled:")
-	switch strings.ToLower(readLine()) {
-	case "true", "1", "t":
-		obl.printConfig.SetIsPrintAxiomsEnabled(true)
-	case "false", "0", "f":
-		obl.printConfig.SetIsPrintAxiomsEnabled(false)
-	}
-
-	d.println("Enter the new value for printInternalTermRepresentation:")
-	switch strings.ToLower(readLine()) {
-	case "true", "1", "t":
-		obl.printConfig.SetPrintInternalTermRepresentation(true)
-	case "false", "0", "f":
-		obl.printConfig.SetPrintInternalTermRepresentation(false)
-	}
-
 	d.println("Enter the new value for printOldHeaps:")
 	switch strings.ToLower(readLine()) {
 	case "true", "1", "t":
 		obl.printConfig.SetPrintOldHeaps(true)
 	case "false", "0", "f":
 		obl.printConfig.SetPrintOldHeaps(false)
+	}
+
+	d.println("Enter the new value for isPrintAxiomsEnabled:")
+	switch strings.ToLower(readLine()) {
+	case "true", "1", "t":
+		obl.printConfig.SetIsPrintAxiomsEnabled(true)
+	case "false", "0", "f":
+		obl.printConfig.SetIsPrintAxiomsEnabled(false)
 	}
 }
 

@@ -47,14 +47,25 @@ for prover in Z3 Z3-API; do
 done
 
 echo "== interactive debugger"
-# Look at the second error, list its assumptions, then leave. The verdict must be the same as without debugging.
+# Open failure 1, change the print configuration, then leave both menus.
+# The verdict must be the same as without debugging.
 status=0
-printf '1\nq\nq\n' | ./silicon --enableDebugging --z3Exe "$z3/bin/z3" --timeout 60 "$fixtures/fold.vpr" >debugger.txt 2>&1 || status=$?
+printf '1\nc\nfalse\nfalse\n3\ntop\ntrue\nfalse\nq\nq\n' | ./silicon --enableDebugging --z3Exe "$z3/bin/z3" --timeout 60 "$fixtures/fold.vpr" >debugger.txt 2>&1 || status=$?
 head -c 20000 debugger.txt
 [[ $status == 1 ]] || { echo "debugger: exit status $status, expected 1" >&2; exit 1; }
 grep -q 'Silicon found 3 errors' debugger.txt
 grep -q 'Assertion r.f == 0 might not hold' debugger.txt
 grep -q '^Assumptions: $' debugger.txt
-if grep -iE 'panic|exception|goroutine' debugger.txt; then echo "the debugger failed" >&2; exit 1; fi
+# The order and number of prompts must match Silicon #1040.
+sed -n 's/^Enter the new value for \(.*\):$/\1/p' debugger.txt >debugger-prompts.txt
+diff -u - debugger-prompts.txt <<'EOF'
+isPrintInternalEnabled
+printInternalTermRepresentation
+nChildrenToShow
+printHierarchyLevel
+printOldHeaps
+isPrintAxiomsEnabled
+EOF
+if grep -iE 'panic|exception|goroutine|Unexpected error|Invalid input' debugger.txt; then echo "the debugger failed" >&2; exit 1; fi
 fixture_hashes
 echo "both fixtures pass through both Z3 routes; fixture files unchanged"
