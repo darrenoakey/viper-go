@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/Executor.scala
 
@@ -133,7 +133,7 @@ func (x *ExecutorT) HandleOutEdge(s *State, edge silver.SilverEdge, v Verifier) 
 		analysisInfos := v.Decider().DefaultAnalysisInfos()
 		s1 := s
 		if debugOn {
-			s1 = v.StartKeyHeap(s, "nil", StateMerge)
+			s1 = v.StartKeyHeap(s, DummyLabel, StateMerge)
 		}
 		merged := v.StateConsolidator(s1).Merge(s1.FunctionRecorder(), s1, s1.H(), rt.Head(s1.InvariantContexts()), v, analysisInfos)
 		fr1, h1 := merged.F1, merged.F2
@@ -421,6 +421,10 @@ func (x *ExecutorT) execLoopHead(s *State, sLocal *State, block *silver.SilverLo
 		}
 		return nil, false
 	}))
+	loopPos := rt.CollectFirst(rt.Map1(edgeConditions, func(e silver.Exp) silver.Position { return e.Pos() }), func(p silver.Position) (silver.Position, bool) {
+		_, ok := p.(silver.HasLineColumn)
+		return p, ok
+	}).GetOrElse(func() silver.Position { return silver.NoPosition })
 
 	var phase1data []executorPhaseData
 
@@ -429,7 +433,7 @@ func (x *ExecutorT) execLoopHead(s *State, sLocal *State, block *silver.SilverLo
 		mark := v0.Decider().SetPathConditionMark()
 		s0a := s0
 		if debugOn {
-			s0a = v.StartKeyHeap(s0, "nil", InhaleInv)
+			s0a = v.StartKeyHeap(s0, DummyLabel, InhaleInv)
 		}
 		return Producer.Produces(s0a, UtilsPkg.FreshSnap, invs, silver.Errors.ContractNotWellformed, v0, analysisInfosInv,
 			func(s1 *State, v1 Verifier) VerificationResult {
@@ -448,7 +452,7 @@ func (x *ExecutorT) execLoopHead(s *State, sLocal *State, block *silver.SilverLo
 			v0.Decider().Prover().Comment(func() string { return "Loop head block: Establish invariant" })
 			s0a := s0
 			if debugOn {
-				s0a = v0.StartKeyHeap(s0, v0.GetDebugHeapLabel(s0, rt.None[Heap]()).GetOrElse(func() string { return "missingHeap" }), ExhaleInv)
+				s0a = v0.StartKeyHeap(s0, v0.GetDebugHeapLabel(s0, rt.None[Heap]()).GetOrElse(func() HeapLabel { return MissingLabel }), ExhaleInv)
 			}
 			return Consumer.Consumes(s0a, invs, false, silver.Errors.LoopInvariantNotEstablished, v0, analysisInfosInv,
 				func(sLeftover *State, _ rt.Option[Term], v1 Verifier) VerificationResult {
@@ -456,7 +460,7 @@ func (x *ExecutorT) execLoopHead(s *State, sLocal *State, block *silver.SilverLo
 					if debugOn {
 						sLeftover2 = v1.FinishKeyHeap(sLeftover)
 					}
-					exhaleHeapRecord := executorWhen(debugOn, func() rt.Tuple2[string, *HeapRecord] {
+					exhaleHeapRecord := executorWhen(debugOn, func() rt.Tuple2[HeapLabel, *HeapRecord] {
 						label := v1.GetDebugHeapLabel(sLeftover2, rt.None[Heap]()).Get()
 						return rt.T2(label, sLeftover2.DebugOldHeaps().Apply(label))
 					})
@@ -489,8 +493,8 @@ func (x *ExecutorT) execLoopHead(s *State, sLocal *State, block *silver.SilverLo
 									rt.Map1(pcs.AssumptionsWithNodeIds(), func(p rt.Tuple2[Term, rt.Option[int]]) Term {
 										return v.Decider().AnalysisHooks().WithLabel(p.F1, p.F2)
 									}),
-									executorWhen(debugOn, func() DebugExp {
-										return DebugExpObj.CreateInstance3("Loop invariant", pcs.AssumptionExps())
+									executorWhen(debugOn, func() DebugGroupNode {
+										return DebugInvariantObj.Apply(loopPos, pcs.AssumptionExps())
 									}), false, analysisInfosLoopInternal)
 								v2.Decider().Prover().Saturate2(VerifierObj.Config().ProverSaturationTimeouts().AfterInhale())
 								if InfeasiblePath.SkipInfeasiblePaths() && v2.Decider().CheckSmoke(analysisInfosLoopInternal, false) {
@@ -556,11 +560,14 @@ func (x *ExecutorT) callArgumentBindings(tArgs []Term, eArgsWithDAInfo []silver.
 	analysisInfos AnalysisInfos, v Verifier) []rt.Tuple2[Term, rt.Option[silver.Exp]] {
 
 	if VerifierObj.Config().IsDependencyAnalysisEnabled() {
-		return rt.Map1(rt.Zip(tArgs, eArgsWithDAInfo), func(p rt.Tuple2[Term, silver.Exp]) rt.Tuple2[Term, rt.Option[silver.Exp]] {
-			tArg, eArg := p.F1, p.F2
+		return rt.Map1(rt.ZipWithIndex(rt.Zip(tArgs, eArgsWithDAInfo)), func(p rt.Tuple2[rt.Tuple2[Term, silver.Exp], int]) rt.Tuple2[Term, rt.Option[silver.Exp]] {
+			tArg, eArg, i := p.F1.F1, p.F1.F2, p.F2
 			argNew := v.Decider().Fresh3(tArg.Sort(), rt.None[silver.PType]())
-			v.Decider().Assume2(EqualsObj.Apply(argNew, tArg), rt.None[DebugExp](),
-				analysisInfos.WithMergeInfo(silver.NewSimpleDependencyAnalysisMerge(silver.DependencyAnalysisSourceInfoObj.CreateAnalysisSourceInfo(eArg))))
+			debugExp := executorWhen(x.DebugOn(), func() PreDebugAssumption {
+				return DebugExpObj.AwaitTerm4("Call argument binding", eArg, eArgsNew.Get()[i], false)
+			})
+			v.Decider().Assume(EqualsObj.Apply(argNew, tArg), debugExp,
+				analysisInfos.WithMergeInfo(silver.NewSimpleDependencyAnalysisMerge(silver.DependencyAnalysisSourceInfoObj.CreateAnalysisSourceInfo(eArg))), false)
 			return rt.T2[Term](argNew, rt.None[silver.Exp]())
 		})
 	}
@@ -581,8 +588,14 @@ func (x *ExecutorT) Exec2_(state *State, stmt silver.Stmt, v Verifier, analysisI
 	Q := func(s *State, v Verifier) VerificationResult {
 		return continuation(MagicWandSupporter.MoveToReserveHeap(s, v), v)
 	}
-	oldLabel := v.GetDebugHeapLabel(s, rt.None[Heap]()).GetOrElse(func() string { return "missingHeap" })
-	oldPCS := v.Decider().Pcs().Duplicate()
+	var oldLabel HeapLabel = MissingLabel
+	if debugOn {
+		oldLabel = v.GetDebugHeapLabel(s, rt.None[Heap]()).GetOrElse(func() HeapLabel { return MissingLabel })
+	}
+	oldPCS := v.Decider().Pcs()
+	if debugOn {
+		oldPCS = v.Decider().Pcs().Duplicate()
+	}
 
 	// start is `if (debugOn) v.startKeyHeap(s, label, ExecStmt(stmt)) else s`.
 	start := func(v Verifier, s *State) *State {
@@ -628,7 +641,7 @@ func (x *ExecutorT) Exec2_(state *State, stmt silver.Stmt, v Verifier, analysisI
 		})
 		s2 := s1
 		if debugOn {
-			s2 = v.RecordHeap2(s1, name, oldLabel, CreateLabel, oldPCS)
+			s2 = v.RecordHeap2(s1, NewNamedLabel(name), oldLabel, CreateLabel, oldPCS)
 		}
 		return Q(s2, v)
 
@@ -686,7 +699,8 @@ func (x *ExecutorT) Exec2_(state *State, stmt silver.Stmt, v Verifier, analysisI
 		debugExp := executorWhen(debugOn, func() silver.Exp { return neNull(lv) })
 		debugExpSubst := executorWhen(debugOn, func() silver.Exp { return neNull(eRcvrNew.Get()) })
 
-		v.Decider().Assume(NotObj.Apply(EqualsObj.Apply(tRcvr, NullObj)), debugExp, debugExpSubst, analysisInfos)
+		v.Decider().Assume(NotObj.Apply(EqualsObj.Apply(tRcvr, NullObj)),
+			executorWhen(debugOn, func() PreDebugAssumption { return DebugExpObj.AwaitTerm3(debugExp, debugExpSubst) }), analysisInfos, false)
 
 		eRcvr := executorWhen(debugOn, func() []silver.Exp { return []silver.Exp{lv} })
 		p := FullPerm
@@ -704,10 +718,8 @@ func (x *ExecutorT) Exec2_(state *State, stmt silver.Stmt, v Verifier, analysisI
 					return addFieldPerms(s1, flds[1:], v1, QB)
 				})
 		}
-		ts := UtilsPkgObj.ComputeReferenceDisjointnesses(s, tRcvr)
-		esNew := eRcvrNew.Map(func(rcvr silver.Exp) silver.Exp {
-			return Ast.BigAnd(UtilsPkgObj.ComputeReferenceDisjointnessesExp(s, rcvr))
-		})
+		heapLabel := executorWhen(debugOn, func() string { return v.GetDebugOldLabel(s, st.Pos(), rt.None[Heap]()) })
+		tsEs := UtilsPkgObj.ComputeReferenceDisjointnesses(s, tRcvr, eRcvrNew, heapLabel)
 		return addFieldPerms(s, fields, v, func(s1 *State, v1 Verifier) VerificationResult {
 			s1a := s1.Copy(func(c *StateFields) {
 				c.g = s1.G().Plus(rt.T2[silver.AbstractLocalVar](lv, rt.T2(tRcvr, eRcvrNew)))
@@ -716,9 +728,7 @@ func (x *ExecutorT) Exec2_(state *State, stmt silver.Stmt, v Verifier, analysisI
 			if debugOn {
 				s1b = v1.RecordHeap(s1a, oldLabel, NewExecStmt(st), oldPCS)
 			}
-			v1.Decider().Assume4(ts, executorWhen(debugOn, func() DebugExp {
-				return DebugExpObj.CreateInstance2(rt.Some("Reference Disjointness"), esNew, esNew, InsertionOrderedSetObj_Empty[DebugExp]())
-			}), false, analysisInfos)
+			v1.Decider().Assume3(tsEs, executorWhen(debugOn, func() PreDebugGroup { return DebugGroupObj.AwaitChildren("Reference disjointness") }), analysisInfos)
 			return Q(s1b, v1)
 		})
 
@@ -890,7 +900,7 @@ func (x *ExecutorT) Exec2_(state *State, stmt silver.Stmt, v Verifier, analysisI
 								wildcards := executorSetMinus(s3.ConstrainableARPs(), s1.ConstrainableARPs())
 								return PredicateSupporter.Unfold(s3, predicate, tArgs, eArgsNew, tPerm, ePermNew, wildcards, pve, v3, pa, analysisInfos,
 									func(s4 *State, v4 Verifier) VerificationResult {
-										v2.Decider().FinishDebugSubExp(fmt.Sprintf("unfolded %s", rt.Str(pa)))
+										v4.Decider().FinishDebugSubExp(fmt.Sprintf("unfolded %s", rt.Str(pa)))
 										s4a := finish(v4, s4)
 										return Q(s4a, v4)
 									})
@@ -1168,16 +1178,14 @@ func (x *ExecutorT) ssaifyRhs(rhs Term, rhsExp silver.Exp, rhsExpNew rt.Option[s
 	debugOn := x.DebugOn()
 	t := v.Decider().Fresh(name, v.SymbolConverter().ToSort(typ), executorWhen(debugOn, func() silver.PType { return Ast.ExtractPTypeFromExp(rhsExp) }))
 	eNewOpt := rt.None[silver.Exp]()
-	debugExpOpt := rt.None[DebugExp]()
+	debugExpOpt := rt.None[PreDebugAssumption]()
 	if debugOn {
 		eRhs := rhsExp
 		eNew := silver.NewLocalVarWithVersion(Ast.SimplifyVariableName(t.Id().Name()), typ, eRhs.Pos(), eRhs.Info(), eRhs.ErrT())
-		exp := silver.NewEqCmp(silver.NewLocalVar(name, typ, silver.NoPosition, silver.NoInfo, silver.NoTrafos), eRhs, eRhs.Pos(), eRhs.Info(), eRhs.ErrT())
-		expNew := silver.NewEqCmp(eNew, rhsExpNew.Get(), silver.NoPosition, silver.NoInfo, silver.NoTrafos)
-		debugExp := DebugExpObj.CreateInstance7(exp, expNew)
+		debugExp := FreshVarDefinitionObj.AwaitTerm(name, typ, t, eNew, eRhs, rhsExpNew.Get())
 		eNewOpt, debugExpOpt = rt.Some[silver.Exp](eNew), rt.Some(debugExp)
 	}
-	v.Decider().AssumeDefinition2(BuiltinEqualsObj.Apply(rt.T2[Term, Term](t, rhs)), debugExpOpt, analysisInfos)
+	v.Decider().AssumeDefinition(BuiltinEqualsObj.Apply(rt.T2[Term, Term](t, rhs)), debugExpOpt, analysisInfos)
 	return t, eNewOpt
 }
 

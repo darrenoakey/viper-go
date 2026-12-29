@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/PredicateSupporter.scala
 
@@ -104,12 +104,12 @@ func (ps *PredicateSupporterT) Fold(s *State,
 					args := rt.Prepend(v2.HeapSupporter().PredicateTriggerSnapArg(s2, predicate, snap.Get(), s2.H()), tArgs)
 					predTrigger := AppObj.Apply2(triggerFunction, args)
 					eArgsString := rt.MkString(eArgs.ToSeq(), "", ", ", "")
-					var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+					var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 					if ps.DebugOn() {
-						debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4(
-							fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eArgsString)))
+						debugExp = rt.Some(DebugExpObj.AwaitTerm(
+							fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eArgsString), true))
 					}
-					v2.Decider().Assume2(predTrigger, debugExp, analysisInfos)
+					v2.Decider().Assume(predTrigger, debugExp, analysisInfos, false)
 				}
 				s2a := v2.HeapSupporter().TriggerResourceIfNeeded(s2, pa, tArgs, eArgs, v2, analysisInfos)
 				return Q(s2a, v2)
@@ -125,13 +125,11 @@ func (ps *PredicateSupporterT) ProducePredicateContents(s *State, tree Predicate
 	case *PredicateLeafNode:
 		h := t.Heap()
 		assumptions := t.Assumptions()
-		var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-		if ps.DebugOn() {
-			debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4("Assumption from unfolded predicate body"))
-		}
-		for _, a := range assumptions.Iterator() {
-			v.Decider().Assume2(a.Replace3(toReplace), debugExp, analysisInfos)
-		}
+		debugGroup := OptionWhenDeciderDecider(ps.DebugOn(), func() PreDebugGroup {
+			return DebugGroupObj.AwaitChildren("Assumptions from unfolded predicate body")
+		})
+		v.Decider().Assume2(rt.Map1(assumptions.Iterator(), func(a Term) Term { return a.Replace3(toReplace) }), debugGroup, false,
+			false, analysisInfos)
 		substChunks := rt.Map1(h.Values(), func(chunk Chunk) GeneralChunk {
 			return v.ChunkFactory().PermScale(
 				v.ChunkFactory().Substitute(rt.As[GeneralChunk](chunk), toReplace, analysisInfos.ForChunk()),
@@ -157,7 +155,10 @@ func (ps *PredicateSupporterT) ProducePredicateContents(s *State, tree Predicate
 							resource = s.Program().FindPredicate(ch.Id().(*BasicChunkIdentifier).Name())
 						}
 						sm, smValueDef := QuantifiedChunkSupporter.SingletonSnapshotMap(s, resource, ch.Args(), ch.Snap(), v)
-						v.Decider().AssumeDefinition2(smValueDef, rt.None[DebugExp](), analysisInfos)
+						v.Decider().AssumeDefinition(smValueDef,
+							OptionWhenDeciderDecider(ps.DebugOn(), func() PreDebugAssumption {
+								return DebugExpObj.AwaitTerm("Snapshot map definition", true)
+							}), analysisInfos)
 						var codQvars []*Var
 						if rt.Equal(ch.ResourceID(), FieldID) {
 							codQvars = []*Var{Predef.Qr()}
@@ -174,7 +175,10 @@ func (ps *PredicateSupporterT) ProducePredicateContents(s *State, tree Predicate
 							codQvars = append(codQvars, VarObj.Apply(rt.T3[Identifier, Sort, bool](IdentifierObj.Apply(fmt.Sprintf("x%d", i)), v.SymbolConverter().ToSort(bodyVars[i].Typ()), false)))
 						}
 						sm, smValueDef := QuantifiedChunkSupporter.SingletonSnapshotMap(s, wand, ch.Args(), ch.Snap(), v)
-						v.Decider().AssumeDefinition2(smValueDef, rt.None[DebugExp](), analysisInfos)
+						v.Decider().AssumeDefinition(smValueDef,
+							OptionWhenDeciderDecider(ps.DebugOn(), func() PreDebugAssumption {
+								return DebugExpObj.AwaitTerm("Snapshot map definition", true)
+							}), analysisInfos)
 						newFr = newFr.RecordFvfAndDomain(NewSnapshotMapDefinition(wand, sm, []Term{smValueDef}, []Term{}))
 						return QuantifiedChunkSupporter.CreateSingletonQuantifiedChunk(codQvars, rt.None[[]*silver.LocalVarDecl](), wand, ch.Args(), rt.None[[]silver.Exp](), ch.Perm(), rt.None[silver.Exp](), sm, ch.Tag(), s.Program(), v, analysisInfos.ForChunk())
 					default:
@@ -281,12 +285,12 @@ func (ps *PredicateSupporterT) Unfold(s *State,
 							args := rt.Prepend(v2.HeapSupporter().PredicateTriggerSnapArg(s2, predicate, snap.Get(), hPreUnfold), tArgs)
 							predicateTrigger := AppObj.Apply2(triggerFunction, args)
 							eargs := rt.MkString(eArgs.ToSeq(), "", ", ", "")
-							var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+							var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 							if ps.DebugOn() {
-								debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4(
-									fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eargs)))
+								debugExp = rt.Some(DebugExpObj.AwaitTerm(
+									fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eargs), true))
 							}
-							v2.Decider().Assume2(predicateTrigger, debugExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+							v2.Decider().Assume(predicateTrigger, debugExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 						}
 						return Q(s2.Copy(func(c *StateFields) {
 							c.g = s.G()
@@ -303,12 +307,12 @@ func (ps *PredicateSupporterT) Unfold(s *State,
 						args := rt.Prepend(v2.HeapSupporter().PredicateTriggerSnapArg(s2, predicate, snap.Get(), hPreUnfold), tArgs)
 						predicateTrigger := AppObj.Apply2(triggerFunction, args)
 						eargs := rt.MkString(eArgs.ToSeq(), "", ", ", "")
-						var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+						var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 						if ps.DebugOn() {
-							debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4(
-								fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eargs)))
+							debugExp = rt.Some(DebugExpObj.AwaitTerm(
+								fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eargs), true))
 						}
-						v2.Decider().Assume2(predicateTrigger, debugExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+						v2.Decider().Assume(predicateTrigger, debugExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 					}
 					return Q(s2.Copy(func(c *StateFields) {
 						c.g = s.G()

@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/Producer.scala
 
@@ -231,11 +231,11 @@ func (p *ProducerT) wrappedProduceTlc(s *State,
 // producerEmptySnapshotConstraint performs `emptySnapshotConstraint(sf(sorts.Snap, v)).foreach(c => v.decider.assume(c, ...))`.
 func producerEmptySnapshotConstraint(sf func(Sort, Verifier) Term, v Verifier, debugOn bool, analysisInfos AnalysisInfos) {
 	if c, ok := v.SnapshotSupporter().EmptySnapshotConstraint(func() Term { return sf(Snap, v) }).Unpack(); ok {
-		var dbg rt.Option[DebugExp]
+		var dbg rt.Option[PreDebugAssumption]
 		if debugOn {
-			dbg = rt.Some(DebugExpObj.CreateInstance5("Empty snapshot", true))
+			dbg = rt.Some(DebugExpObj.AwaitTerm("Empty snapshot", true))
 		}
-		v.Decider().Assume2(c, dbg, analysisInfos)
+		v.Decider().Assume(c, dbg, analysisInfos, false)
 	}
 }
 
@@ -495,10 +495,10 @@ func (p *ProducerT) produceTlc(s *State,
 				s1a := s1.Copy(func(c *StateFields) { c.constrainableARPs = s.ConstrainableARPs() })
 				return v1.HeapSupporter().ProduceQuantified(s1a, sf, forall, resource, qvars, qvarExps, tFormalArgs, eFormalArgs, qid, optTrigger, tTriggers,
 					auxGlobals, auxNonGlobals,
-					auxExps.Map(func(e rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]) *InsertionOrderedSet[DebugExp] {
+					auxExps.Map(func(e rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]) *InsertionOrderedSet[AnyDebugNode] {
 						return e.F1
 					}),
-					auxExps.Map(func(e rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]) *InsertionOrderedSet[DebugExp] {
+					auxExps.Map(func(e rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]) *InsertionOrderedSet[AnyDebugNode] {
 						return e.F2
 					}),
 					tCond, eCondNew.Map(func(x []silver.Exp) silver.Exp { return x[0] }), tArgs,
@@ -521,11 +521,11 @@ func (p *ProducerT) produceTlc(s *State,
 	producerEmptySnapshotConstraint(sf, v, debugOn, analysisInfos)
 	return Evaluator.Eval(s, a, pve, v, analysisInfos,
 		func(s1 *State, t Term, aNew rt.Option[silver.Exp], v1 Verifier) VerificationResult {
-			var dbg rt.Option[silver.Exp]
+			var dbg rt.Option[PreDebugAssumption]
 			if debugOn {
-				dbg = rt.Some(a)
+				dbg = rt.Some(DebugExpObj.AwaitTerm2(a, aNew.Get()))
 			}
-			v1.Decider().Assume(t, dbg, aNew, analysisInfos)
+			v1.Decider().Assume(t, dbg, analysisInfos, false)
 			return Q(s1, v1)
 		})
 }

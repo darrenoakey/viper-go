@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/StateConsolidator.scala
 
@@ -119,11 +119,11 @@ func (dc *DefaultStateConsolidator) Consolidate(s *State, v Verifier) *State {
 			_functionRecorder, _mergedChunks, _, snapEqs := dc.singleMerge(functionRecorder, s, destChunks, newChunks, qvars, v, analysisInfos)
 
 			for _, t := range snapEqs.ToSeq() {
-				var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+				var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 				if dc.DebugOn() {
-					debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Snapshot Equations", true))
+					debugExp = rt.Some(DebugExpObj.AwaitTerm("Snapshot Equations", true))
 				}
-				v.Decider().Assume2(t, debugExp, analysisInfos)
+				v.Decider().Assume(t, debugExp, analysisInfos, false)
 			}
 
 			functionRecorder = _functionRecorder
@@ -146,11 +146,8 @@ func (dc *DefaultStateConsolidator) Consolidate(s *State, v Verifier) *State {
 				resource := Resources.ResourceDescriptions().Apply(ch.ResourceID())
 				pathCond := interpreter.BuildPathConditionsForChunk2(ch, resource.InstanceProperties(s.MayAssumeUpperBounds()))
 				for _, p := range pathCond {
-					var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-					if dc.DebugOn() {
-						debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance8(p.F2, p.F2))
-					}
-					v.Decider().Assume2(v.Decider().AnalysisHooks().WithLabel(p.F1, rt.None[int]()), debugExp, analysisInfos)
+					pTerm := v.Decider().AnalysisHooks().WithLabel(p.F1, rt.None[int]())
+					v.Decider().Assume(pTerm, p.F2, analysisInfos, false)
 				}
 			}
 		}
@@ -158,11 +155,7 @@ func (dc *DefaultStateConsolidator) Consolidate(s *State, v Verifier) *State {
 		Resources.ResourceDescriptions().Foreach(func(id ResourceID, desc ResourceDescription) {
 			pathCond := interpreter.BuildPathConditionsForResource(id, desc.DelayedProperties(s.MayAssumeUpperBounds()))
 			for _, p := range pathCond {
-				var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-				if dc.DebugOn() {
-					debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance8(p.F2, p.F2))
-				}
-				v.Decider().Assume2(p.F1, debugExp, analysisInfos)
+				v.Decider().Assume(p.F1, p.F2, analysisInfos, false)
 			}
 		})
 
@@ -174,7 +167,7 @@ func (dc *DefaultStateConsolidator) Consolidate(s *State, v Verifier) *State {
 	alreadyRecording := s.IsRecordingHeaps()
 	var s1 *State
 	if dc.DebugOn() && !alreadyRecording {
-		s1 = v.StartKeyHeap(s, v.GetDebugHeapLabel(s, rt.None[Heap]()).GetOrElse(func() string { return "preConsolidateHeapMissing" }), StateConsolidation)
+		s1 = v.StartKeyHeap(s, v.GetDebugHeapLabel(s, rt.None[Heap]()).GetOrElse(func() HeapLabel { return MissingLabel }), StateConsolidation)
 	} else {
 		s1 = s
 	}
@@ -230,11 +223,11 @@ func (dc *DefaultStateConsolidator) Merge(fr1 FunctionRecorder, s *State, h Heap
 		func(p rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]]) *Var { return p.F1 })
 	fr2, mergedChunks, newlyAddedChunks, snapEqs := dc.singleMerge(fr1, s, h.Values(), newH.Values(), qvars, v, analysisInfos1)
 
-	var snapDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+	var snapDebug rt.Option[PreDebugGroup] = rt.None[PreDebugGroup]()
 	if dc.DebugOn() {
-		snapDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Snapshot", true))
+		snapDebug = rt.Some(DebugGroupObj.AwaitChildren("Snapshot"))
 	}
-	v.Decider().Assume4(snapEqs.ToSeq(), snapDebug, false, analysisInfos1.OverrideDependencyType2(silver.InternalObj))
+	v.Decider().Assume2(snapEqs.ToSeq(), snapDebug, true, false, analysisInfos1.OverrideDependencyType2(silver.InternalObj))
 
 	interpreter := NewNonQuantifiedPropertyInterpreter(mergedChunks, v)
 	for _, c := range newlyAddedChunks {
@@ -242,11 +235,7 @@ func (dc *DefaultStateConsolidator) Merge(fr1 FunctionRecorder, s *State, h Heap
 			resource := Resources.ResourceDescriptions().Apply(ch.ResourceID())
 			pathCond := interpreter.BuildPathConditionsForChunk2(ch, resource.InstanceProperties(s.MayAssumeUpperBounds()))
 			for _, p := range pathCond {
-				var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-				if dc.DebugOn() {
-					debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance8(p.F2, p.F2))
-				}
-				v.Decider().Assume2(p.F1, debugExp, analysisInfos1.OverrideDependencyType2(silver.InternalObj))
+				v.Decider().Assume(p.F1, p.F2, analysisInfos1.OverrideDependencyType2(silver.InternalObj), false)
 			}
 		}
 	}
@@ -555,7 +544,7 @@ func (dc *DefaultStateConsolidator) AssumeUpperPermissionBoundForQPFields2(s *St
 				currentPermAmount := PermLookupObj.Apply(rt.T3[string, Term, Term](field.Name(), pmDef.Pm(), receiver))
 				v.Decider().Prover().Comment(func() string { return "Assume upper permission bound for field " + field.Name() })
 
-				var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+				var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 				if dc.DebugOn() {
 					if sf.IsRecordingHeaps() {
 						sf = v.RecordIntermediateHeap2(sf, StateConsolidation)
@@ -566,11 +555,11 @@ func (dc *DefaultStateConsolidator) AssumeUpperPermissionBoundForQPFields2(s *St
 					fullPerm := silver.NewFullPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 					le := silver.NewPermLeCmp(permExp, fullPerm, silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 					exp := silver.NewForall([]*silver.LocalVarDecl{receiverExp}, []*silver.Trigger{}, le, silver.NoPosition, silver.NoInfo, silver.NoTrafos)
-					debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance7(exp, exp))
+					debugExp = rt.Some(DebugExpObj.AwaitTerm2(exp, exp))
 				}
-				v.Decider().Assume2(
+				v.Decider().Assume(
 					Forall.Apply2(receiver, PermAtMostObj.Apply(rt.T2[Term, Term](currentPermAmount, FullPerm)), NewTrigger(trigger), "qp-fld-prm-bnd"),
-					debugExp, analysisInfos.OverrideDependencyType2(silver.InternalObj))
+					debugExp, analysisInfos.OverrideDependencyType2(silver.InternalObj), false)
 			} else {
 				/*
 				   If we don't use heap-dependent triggers, the trigger x.f does not work. Instead, we assume the permission
@@ -594,7 +583,7 @@ func (dc *DefaultStateConsolidator) AssumeUpperPermissionBoundForQPFields2(s *St
 						triggers := rt.Map1(chunkReceivers, func(r Term) *Trigger { return NewTrigger(r) })
 						currentPermAmount := PermLookupObj.Apply(rt.T3[string, Term, Term](field.Name(), pmDef.Pm(), rt.Head(chunk.QuantifiedVars())))
 						v.Decider().Prover().Comment(func() string { return "Assume upper permission bound for field " + field.Name() })
-						var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+						var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 						if dc.DebugOn() {
 							if sf.IsRecordingHeaps() {
 								sf = v.RecordIntermediateHeap2(sf, StateConsolidation)
@@ -606,15 +595,15 @@ func (dc *DefaultStateConsolidator) AssumeUpperPermissionBoundForQPFields2(s *St
 							fullPerm := silver.NewFullPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 							le := silver.NewPermLeCmp(permExp, fullPerm, silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 							exp := silver.NewForall(chunk.QuantifiedVarExps().Get(), []*silver.Trigger{}, le, silver.NoPosition, silver.NoInfo, silver.NoTrafos)
-							debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance7(exp, exp))
+							debugExp = rt.Some(DebugExpObj.AwaitTerm4("Permission bounds", exp, exp, false))
 						}
-						v.Decider().Assume2(
+						v.Decider().Assume(
 							Forall.Apply11(chunk.QuantifiedVars(), PermAtMostObj.Apply(rt.T2[Term, Term](currentPermAmount, FullPerm)), triggers, "qp-fld-prm-bnd"),
-							debugExp, analysisInfos.OverrideDependencyType2(silver.InternalObj))
+							debugExp, analysisInfos.OverrideDependencyType2(silver.InternalObj), false)
 					}
 
 					chunk.SingletonRcvr().Foreach(func(rcvr Term) {
-						var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+						var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 						if dc.DebugOn() {
 							if sf.IsRecordingHeaps() {
 								sf = v.RecordIntermediateHeap2(sf, StateConsolidation)
@@ -623,11 +612,11 @@ func (dc *DefaultStateConsolidator) AssumeUpperPermissionBoundForQPFields2(s *St
 							permExp := silver.NewDebugLabelledOld(silver.NewCurrentPerm(fieldAccess, silver.NoPosition, silver.NoInfo, silver.NoTrafos), v.GetDebugOldLabel(sf, silver.NoPosition, rt.None[Heap]()), silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 							fullPerm := silver.NewFullPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 							le := silver.NewPermLeCmp(permExp, fullPerm, silver.NoPosition, silver.NoInfo, silver.NoTrafos)
-							debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance7(le, le))
+							debugExp = rt.Some(DebugExpObj.AwaitTerm2(le, le))
 						}
-						v.Decider().Assume2(
+						v.Decider().Assume(
 							PermAtMostObj.Apply(rt.T2[Term, Term](PermLookupObj.Apply(rt.T3[string, Term, Term](field.Name(), pmDef.Pm(), rcvr)), FullPerm)),
-							debugExp, analysisInfos)
+							debugExp, analysisInfos, false)
 					})
 				}
 			}

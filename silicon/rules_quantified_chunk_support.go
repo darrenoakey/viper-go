@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/QuantifiedChunkSupport.scala
 
@@ -417,16 +417,16 @@ func newQuantifiedChunkSupporter() *QuantifiedChunkSupporterT {
 func (*QuantifiedChunkSupporterT) Is_QuantifiedChunkSupport() {}
 
 // qcsDebugExp is Option.when(debugOn)(e); e is evaluated only if debugging is on.
-func (q *QuantifiedChunkSupporterT) qcsDebugExp(e func() DebugExp) rt.Option[DebugExp] {
+func (q *QuantifiedChunkSupporterT) qcsDebugExp(e func() PreDebugAssumption) rt.Option[PreDebugAssumption] {
 	if q.DebugOn() {
-		return rt.Some[DebugExp](e())
+		return rt.Some(e())
 	}
-	return rt.None[DebugExp]()
+	return rt.None[PreDebugAssumption]()
 }
 
-// qcsInternalDebugExp is Option.when(debugOn)(DebugExp.createInstance(description, isInternal_ = true)).
-func (q *QuantifiedChunkSupporterT) qcsInternalDebugExp(description string) rt.Option[DebugExp] {
-	return q.qcsDebugExp(func() DebugExp { return DebugExpObj.CreateInstance5(description, true) })
+// qcsInternalDebugExp is Option.when(debugOn)(DebugExp.awaitTerm(description, isInternal = true)).
+func (q *QuantifiedChunkSupporterT) qcsInternalDebugExp(description string) rt.Option[PreDebugAssumption] {
+	return q.qcsDebugExp(func() PreDebugAssumption { return DebugExpObj.AwaitTerm(description, true) })
 }
 
 // qcsVars is vars.map(_._1) for the quantified variables of a state.
@@ -868,14 +868,14 @@ func (q *QuantifiedChunkSupporterT) SummarisingPermissionMap(s *State,
 	key := rt.T2[any, []any](resource, rt.Up[any](relevantChunks))
 	if cached, ok := VerifierObj.Config().MapCache(s.PmCache().Get(key)).Unpack(); ok {
 		pmDef := cached.(*PermMapDefinition)
-		v.Decider().Assume4(pmDef.ValueDefinitions(), q.qcsInternalDebugExp("value definitions"),
-			false, analysisInfos)
+		v.Decider().Assume2(pmDef.ValueDefinitions(), OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren("value definitions") }),
+			true, false, analysisInfos)
 		return pmDef, s.PmCache()
 	}
 	pm, valueDef := q.summarisePerm(s, relevantChunks, formalQVars, resource, smDef, v)
 	pmDef := NewPermMapDefinition(resource, pm, rt.Up[Term](valueDef))
-	v.Decider().Assume4(rt.Up[Term](valueDef), q.qcsInternalDebugExp("value definitions"),
-		false, analysisInfos)
+	v.Decider().Assume2(rt.Up[Term](valueDef), OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren("value definitions") }),
+		true, false, analysisInfos)
 	return pmDef, s.PmCache().Updated(key, pmDef)
 }
 
@@ -934,30 +934,32 @@ func (q *QuantifiedChunkSupporterT) SummarisingSnapshotMap(s *State,
 			if !hasInstantiations {
 				comment := "Definitional axioms for snapshot map domain"
 				v.Decider().Prover().Comment(func() string { return comment })
-				v.Decider().Assume4(smDef.DomainDefinitions(), q.qcsInternalDebugExp(comment),
-					false, analysisInfos)
+				v.Decider().Assume2(smDef.DomainDefinitions(), OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) }),
+					true, false, analysisInfos)
 			} else {
 				instantiations := instantiationsFor(givenInstantiations)
 
 				comment := "Definitional axioms for snapshot map domain (instantiated)"
+				debugGroup := OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) })
 				v.Decider().Prover().Comment(func() string { return comment })
-				v.Decider().Assume4(instantiateAll(smDef.DomainDefinitions(), instantiations),
-					q.qcsInternalDebugExp(comment), false, analysisInfos)
+				v.Decider().Assume2(instantiateAll(smDef.DomainDefinitions(), instantiations),
+					debugGroup, true, false, analysisInfos)
 			}
 		}
 
 		if !hasInstantiations {
 			comment := "Definitional axioms for snapshot map values"
+			debugGroup := OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) })
 			v.Decider().Prover().Comment(func() string { return comment })
-			v.Decider().Assume4(smDef.ValueDefinitions(), q.qcsInternalDebugExp(comment),
-				false, analysisInfos)
+			v.Decider().Assume2(smDef.ValueDefinitions(), debugGroup, true, false, analysisInfos)
 		} else {
 			instantiations := instantiationsFor(givenInstantiations)
 
 			comment := "Definitional axioms for snapshot map values (instantiated)"
+			debugGroup := OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) })
 			v.Decider().Prover().Comment(func() string { return comment })
-			v.Decider().Assume4(instantiateAll(smDef.ValueDefinitions(), instantiations),
-				q.qcsInternalDebugExp(comment), false, analysisInfos)
+			v.Decider().Assume2(instantiateAll(smDef.ValueDefinitions(), instantiations),
+				debugGroup, true, false, analysisInfos)
 		}
 	}
 
@@ -1043,8 +1045,8 @@ func (q *QuantifiedChunkSupporterT) Produce(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -1161,10 +1163,11 @@ func (q *QuantifiedChunkSupporterT) Produce(s *State,
 		WithInfo2(silver.NewStringDependencyAnalysisSourceInfo(commentGlobals, silver.NoPosition), silver.OriginTypeObj.Internal()).
 		WithMergeInfo(silver.NewNoDependencyAnalysisMerge())
 	v.Decider().Assume4(auxGlobals,
-		q.qcsDebugExp(func() DebugExp { return DebugExpObj.CreateInstance3(commentGlobals, auxGlobalsExp.Get()) }),
+		OptionWhenDeciderDecider(q.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(commentGlobals, auxGlobalsExp.Get()) }),
 		false, analysisInfosGlobals)
 
 	commentNonGlobals := "Nested auxiliary terms: non-globals"
+	debugNonGlobals := OptionWhenDeciderDecider(q.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(commentNonGlobals, auxNonGlobalsExp.Get()) })
 	v.Decider().Prover().Comment(func() string { return commentNonGlobals })
 	v.Decider().Assume4(
 		rt.Map1(auxNonGlobals, func(a *Quantification) Term {
@@ -1173,7 +1176,7 @@ func (q *QuantifiedChunkSupporterT) Produce(s *State,
 				c.triggers = effectiveTriggers
 			})
 		}),
-		q.qcsDebugExp(func() DebugExp { return DebugExpObj.CreateInstance3(commentNonGlobals, auxNonGlobalsExp.Get()) }),
+		debugNonGlobals,
 		false, analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Internal()))
 
 	nonNegImplication := ImpliesObj.Apply(rt.T2[Term, Term](tCond, Perms.IsNonNegative(tPerm)))
@@ -1218,7 +1221,8 @@ func (q *QuantifiedChunkSupporterT) Produce(s *State,
 		return v.Decider().Assert(completeReceiverInjectivityCheck, analysisInfos, func(isInjective bool) VerificationResult {
 			if !isInjective {
 				failure := q.CreateFailure2(pve.DueTo(notInjectiveReason()), v, s, receiverInjectivityCheck, "QP receiver is injective")
-				q.RecordFailedAssertion(s, v, completeReceiverInjectivityCheck, rt.None[silver.Exp](), rt.None[silver.Exp](), analysisInfos)
+				debugFail := q.qcsInternalDebugExp("QP receiver injectivity (failed, assumed to continue)")
+				q.RecordFailedAssertion2(s, v, completeReceiverInjectivityCheck, debugFail, analysisInfos)
 				if s.RetryLevel() == 0 && v.ReportFurtherErrors() {
 					return failure.Combine(func() VerificationResult { return Q(s, v) }, false)
 				}
@@ -1231,11 +1235,11 @@ func (q *QuantifiedChunkSupporterT) Produce(s *State,
 			})
 			comment := "Definitional axioms for inverse functions"
 			v.Decider().Prover().Comment(func() string { return comment })
-			v.Decider().AssumeDefinition(rt.Map1(inv.DefinitionalAxioms(), func(a *Quantification) Term {
+			v.Decider().AssumeDefinition2(rt.Map1(inv.DefinitionalAxioms(), func(a *Quantification) Term {
 				return FunctionPreconditionTransformer.Transform(a, s.Program())
-			}), q.qcsInternalDebugExp(comment), analysisInfos)
-			v.Decider().AssumeDefinition(rt.Up[Term](inv.DefinitionalAxioms()),
-				q.qcsInternalDebugExp(comment), analysisInfos)
+			}), OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) }), analysisInfos)
+			v.Decider().AssumeDefinition2(rt.Up[Term](inv.DefinitionalAxioms()),
+				OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) }), analysisInfos)
 
 			resourceDescription := Resources.ResourceDescriptions().Apply(ch.ResourceID())
 			interpreter := NewQuantifiedPropertyInterpreter()
@@ -1254,7 +1258,8 @@ func (q *QuantifiedChunkSupporterT) Produce(s *State,
 					effectiveTriggers,         // triggers
 					qid)                       // qidPrefix
 				pcsForChunk, pcsForChunkExp := pcs.F1, pcs.F2
-				v.Decider().Assume(pcsForChunk, pcsForChunkExp, pcsForChunkExp, analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Internal()))
+				v.Decider().Assume(pcsForChunk, q.qcsDebugExp(func() PreDebugAssumption { return DebugExpObj.AwaitTerm3(pcsForChunkExp, pcsForChunkExp) }),
+					analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Internal()), false)
 			}
 			merged := v.StateConsolidator(s).Merge(s.FunctionRecorder(), s, s.H(), HeapObj.Apply2([]Chunk{ch}), v, v.Decider().DefaultAnalysisInfos())
 			fr1, h1 := merged.F1, merged.F2
@@ -1287,9 +1292,9 @@ func (q *QuantifiedChunkSupporterT) Produce(s *State,
 				trigger := ResourceTriggerFunction.Apply(resource, smDef1.Sm(), codomainTerms, s.Program())
 				qvarsToInv := qcsReplacements(inv.QvarsToInversesOf2(codomainTerms))
 				condOfInv := tCond.Replace3(qvarsToInv)
-				v.Decider().Assume2(
+				v.Decider().Assume(
 					Forall.Apply7(codomainVars, ImpliesObj.Apply(rt.T2[Term, Term](condOfInv, trigger)), TriggerObj.Apply(rt.Up[Term](inv.InversesOf2(codomainTerms)))),
-					q.qcsInternalDebugExp("Inverse Trigger"), analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Trigger()))
+					q.qcsInternalDebugExp("Inverse Trigger"), analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Trigger()), false)
 				fr2 = fr1.RecordFvfAndDomain(smDef1)
 			}
 			s1 := s.Copy(func(c *StateFields) {
@@ -1321,7 +1326,7 @@ func (q *QuantifiedChunkSupporterT) ProduceSingleLocation(s *State,
 	smDef2 := NewSnapshotMapDefinition(resource, sm, []Term{smValueDef}, []Term{})
 	comment := "Definitional axioms for singleton-SM's value"
 	v.Decider().Prover().Comment(func() string { return comment })
-	v.Decider().AssumeDefinition2(smValueDef, q.qcsInternalDebugExp(comment), analysisInfos)
+	v.Decider().AssumeDefinition(smValueDef, q.qcsInternalDebugExp(comment), analysisInfos)
 	ch := q.CreateSingletonQuantifiedChunk(formalQVars, formalQVarsExp, resource, tArgs, eArgs, tPerm, ePerm, sm,
 		rt.Some(s.QpTag().GetOrElse(func() int { return v.Counter(q).Next() })), s.Program(), v, analysisInfos.ForChunk())
 
@@ -1334,7 +1339,7 @@ func (q *QuantifiedChunkSupporterT) ProduceSingleLocation(s *State,
 		resourceDescription := Resources.ResourceDescriptions().Apply(ch.ResourceID())
 		pcs := interpreter.BuildPathConditionsForChunk(ch, resourceDescription.InstanceProperties(s.MayAssumeUpperBounds()))
 		for _, p := range pcs {
-			v.Decider().Assume2(p.F1, q.qcsDebugExp(func() DebugExp { return DebugExpObj.CreateInstance8(p.F2, p.F2) }), analysisInfos)
+			v.Decider().Assume(p.F1, q.qcsDebugExp(func() PreDebugAssumption { return DebugExpObj.AwaitTerm3(p.F2, p.F2) }), analysisInfos, false)
 		}
 
 		smCache1 := s.SmCache()
@@ -1348,8 +1353,8 @@ func (q *QuantifiedChunkSupporterT) ProduceSingleLocation(s *State,
 			var smDef1 *SnapshotMapDefinition
 			smDef1, smCache1 = q.SummarisingSnapshotMap(
 				s, resource, formalQVars, relevantChunks, v, rt.None[Term](), rt.None[[]Term]())
-			v.Decider().Assume2(resourceTriggerFactory(smDef1.Sm()), q.qcsInternalDebugExp("Resource Trigger"),
-				analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Trigger()))
+			v.Decider().Assume(resourceTriggerFactory(smDef1.Sm()), q.qcsInternalDebugExp("Resource Trigger"),
+				analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Trigger()), false)
 		}
 
 		s1 = s.Copy(func(c *StateFields) {
@@ -1379,8 +1384,8 @@ func (q *QuantifiedChunkSupporterT) Consume(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -1445,22 +1450,17 @@ func (q *QuantifiedChunkSupporterT) Consume(s *State,
 		effectiveTriggersQVars = inverseFunctions.AxiomInversesOfInvertibles().Vars()
 	}
 
-	comment := "Nested auxiliary terms: globals"
-	v.Decider().Prover().Comment(func() string { return comment })
-	auxGlobalsDebugExp := rt.None[DebugExp]()
-	if debugOn {
-		auxGlobalsDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance3(comment, auxGlobalsExp.Get()))
-	}
-	v.Decider().Assume4(auxGlobals, auxGlobalsDebugExp, false,
+	commentGlobals := "Nested auxiliary terms: globals"
+	v.Decider().Prover().Comment(func() string { return commentGlobals })
+	v.Decider().Assume4(auxGlobals,
+		OptionWhenDeciderDecider(q.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(commentGlobals, auxGlobalsExp.Get()) }),
+		false,
 		v.Decider().DefaultAnalysisInfos().
-			WithInfo2(silver.StringDependencyAnalysisSourceInfoObj.CreateUniqueDefault(comment), silver.OriginTypeObj.Internal()))
+			WithInfo2(silver.StringDependencyAnalysisSourceInfoObj.CreateUniqueDefault(commentGlobals), silver.OriginTypeObj.Internal()))
 
-	comment2 := "Nested auxiliary terms: non-globals"
-	v.Decider().Prover().Comment(func() string { return comment2 })
-	auxNonGlobalsDebugExp := rt.None[DebugExp]()
-	if debugOn {
-		auxNonGlobalsDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance3(comment2, auxNonGlobalsExp.Get()))
-	}
+	commentNonGlobals := "Nested auxiliary terms: non-globals"
+	debugNonGlobals := OptionWhenDeciderDecider(q.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(commentNonGlobals, auxNonGlobalsExp.Get()) })
+	v.Decider().Prover().Comment(func() string { return commentNonGlobals })
 	if optTrigger.IsEmpty() {
 		/* No explicit triggers provided */
 		v.Decider().Assume4(
@@ -1470,11 +1470,11 @@ func (q *QuantifiedChunkSupporterT) Consume(s *State,
 					c.triggers = effectiveTriggers
 				})
 			}),
-			auxNonGlobalsDebugExp,
+			debugNonGlobals,
 			false, analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Internal()))
 	} else {
 		/* Explicit triggers were provided. */
-		v.Decider().Assume4(rt.Up[Term](auxNonGlobals), auxNonGlobalsDebugExp,
+		v.Decider().Assume4(rt.Up[Term](auxNonGlobals), debugNonGlobals,
 			false, analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Internal()))
 	}
 
@@ -1550,7 +1550,8 @@ func (q *QuantifiedChunkSupporterT) Consume(s *State,
 		return v.Decider().Assert(completeReceiverInjectivityCheck, analysisInfos, func(injective bool) VerificationResult {
 			if !injective {
 				failure := q.CreateFailure2(pve.DueTo(notInjectiveReason()), v, s, receiverInjectivityCheck, "QP receiver injective")
-				q.RecordFailedAssertion(s, v, receiverInjectivityCheck, rt.None[silver.Exp](), rt.None[silver.Exp](), analysisInfos)
+				debugFail := q.qcsInternalDebugExp("QP receiver injectivity (failed, assumed to continue)")
+				q.RecordFailedAssertion2(s, v, receiverInjectivityCheck, debugFail, analysisInfos)
 				if s.RetryLevel() == 0 && v.ReportFurtherErrors() {
 					snap := q.freshOptimalSnapshot(resource, s, v)
 					return failure.Combine(func() VerificationResult {
@@ -1582,30 +1583,22 @@ func (q *QuantifiedChunkSupporterT) Consume(s *State,
 
 			v.Decider().Prover().Comment(func() string { return "Definitional axioms for inverse functions" })
 
-			inverseAxiomsDebugExp := rt.None[DebugExp]()
-			if debugOn {
-				inverseAxiomsDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Inverse Function Axioms", true))
-			}
-			v.Decider().Assume4(rt.Map1(inverseFunctions.DefinitionalAxioms(), func(a *Quantification) Term {
+			v.Decider().Assume2(rt.Map1(inverseFunctions.DefinitionalAxioms(), func(a *Quantification) Term {
 				return FunctionPreconditionTransformer.Transform(a, s.Program())
-			}), inverseAxiomsDebugExp, false, analysisInfos)
-			inverseAxiomDebugExp := rt.None[DebugExp]()
-			if debugOn {
-				inverseAxiomDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Inverse function axiom", true))
-			}
-			v.Decider().Assume4(rt.Up[Term](inverseFunctions.DefinitionalAxioms()), inverseAxiomDebugExp, false, analysisInfos)
+			}), OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren("Preconditions for inverse function axioms") }),
+				true, false, analysisInfos)
+			v.Decider().Assume2(rt.Up[Term](inverseFunctions.DefinitionalAxioms()),
+				OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren("Inverse function axioms") }),
+				true, false, analysisInfos)
 
 			if s.IsUsedAsTrigger(resource) {
-				inverseFunctionDebugExp := rt.None[DebugExp]()
-				if debugOn {
-					inverseFunctionDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Inverse Function", true))
-				}
-				v.Decider().Assume4(
+				debugGroup := OptionWhenDeciderDecider(q.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren("Inverse Function") })
+				v.Decider().Assume2(
 					[]Term{Forall.Apply7(
 						formalQVars,
 						ImpliesObj.Apply(rt.T2[Term, Term](condOfInvOfLoc, ResourceTriggerFunction.Apply(resource, smDef1.Get().Sm(), formalQVarTerms, s.Program()))),
 						TriggerObj.Apply(rt.Up[Term](inverseFunctions.InversesOf2(formalQVarTerms))))},
-					inverseFunctionDebugExp, false, analysisInfos)
+					debugGroup, true, false, analysisInfos)
 			}
 
 			consumeQP := func(s1 *State, h0 Heap, v1 Verifier,
@@ -1673,15 +1666,12 @@ func (q *QuantifiedChunkSupporterT) Consume(s *State,
 								v2,
 								s3.Program(),
 								analysisInfos.ForExhaledChunk())
-							debugExp := rt.None[DebugExp]()
-							if debugOn {
-								debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Inverse functions for quantified permission", true))
-							}
-							v.Decider().Assume2(FunctionPreconditionTransformer.Transform(inverseFunctions.AxiomInvertiblesOfInverses(), s3.Program()), debugExp, analysisInfos)
-							v.Decider().Assume2(inverseFunctions.AxiomInvertiblesOfInverses(), debugExp, analysisInfos)
+							debugExp := q.qcsInternalDebugExp("Inverse functions for quantified permission")
+							v.Decider().Assume(FunctionPreconditionTransformer.Transform(inverseFunctions.AxiomInvertiblesOfInverses(), s3.Program()), debugExp, analysisInfos, false)
+							v.Decider().Assume(inverseFunctions.AxiomInvertiblesOfInverses(), debugExp, analysisInfos, false)
 							substitutedAxiomInversesOfInvertibles := Term_Replace2(inverseFunctions.AxiomInversesOfInvertibles(), formalQVarTerms, tArgs)
-							v.Decider().Assume2(FunctionPreconditionTransformer.Transform(substitutedAxiomInversesOfInvertibles, s3.Program()), debugExp, analysisInfos)
-							v.Decider().Assume2(substitutedAxiomInversesOfInvertibles, debugExp, analysisInfos)
+							v.Decider().Assume(FunctionPreconditionTransformer.Transform(substitutedAxiomInversesOfInvertibles, s3.Program()), debugExp, analysisInfos, false)
+							v.Decider().Assume(substitutedAxiomInversesOfInvertibles, debugExp, analysisInfos, false)
 							h2 := HeapObj.Apply2(rt.Concat(rt.Up[Chunk](remainingChunks), rt.Up[Chunk](untouchedChunks), otherChunks))
 							s4 := s3.Copy(func(c *StateFields) {
 								c.smCache = smCache2
@@ -2197,7 +2187,11 @@ func (q *QuantifiedChunkSupporterT) RemovePermissions(s *State,
 		if constrainPermissions {
 			v.Decider().Prover().Comment(func() string { return fmt.Sprintf("Constrain original permissions %s", rt.Str(perms)) })
 
-			v.Decider().Assume(permissionConstraint, permissionConstraintExp, permissionConstraintExp, analysisInfos)
+			v.Decider().Assume(permissionConstraint,
+				q.qcsDebugExp(func() PreDebugAssumption {
+					return DebugExpObj.AwaitTerm3(permissionConstraintExp, permissionConstraintExp)
+				}),
+				analysisInfos, false)
 			remainingChunks =
 				rt.Append(remainingChunks, v.ChunkFactory().PermMinus2(ch, permsTaken, permsTakenExp, analysisInfos))
 		} else {
@@ -2718,11 +2712,8 @@ func (q *QuantifiedChunkSupporterT) findChunkWithProvenAliases(chunks []Chunk, c
 	}
 	learnEquality := func(equalityTerm Term) {
 		// Learn the equality
-		debugExp := rt.None[DebugExp]()
-		if q.DebugOn() {
-			debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Chunks alias", true))
-		}
-		v.Decider().Assume2(equalityTerm, debugExp, analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Internal()))
+		debugExp := q.qcsInternalDebugExp("Chunks alias")
+		v.Decider().Assume(equalityTerm, debugExp, analysisInfos.OverrideDependencyType2(silver.OriginTypeObj.Internal()), false)
 	}
 
 	left, isLeft := quantifiedInfo(chunk).Unpack()

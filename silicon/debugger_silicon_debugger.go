@@ -1,3 +1,9 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, You can obtain one at http://mozilla.org/MPL/2.0/.
+//
+// Copyright (c) 2011-2026 ETH Zurich.
+
 // Source: Silicon src/main/scala/debugger/SiliconDebugger.scala
 
 package silicon
@@ -29,11 +35,11 @@ type ProofObligationFields struct {
 	preambleAssumptions []*DebugAxiom
 	branchConditions    []Term
 	branchConditionExps []rt.Tuple2[silver.Exp, silver.Exp]
-	assumptionsExp      *InsertionOrderedSet[DebugExp]
+	assumptionsExp      *InsertionOrderedSet[AnyDebugNode]
 	assertion           Term
-	eAssertion          DebugExp
+	eAssertion          *DebugExp
 	timeout             rt.Option[int]
-	printConfig         *DebugExpPrintConfiguration
+	printConfig         *DebugPrintConfiguration
 	originalErrorReason silver.ErrorReason
 	resolver            *DebugResolver
 	translator          *DebugTranslator
@@ -42,8 +48,8 @@ type ProofObligationFields struct {
 // NewProofObligation constructs a ProofObligation.
 func NewProofObligation(s *State, v Verifier, proverEmits []string, preambleAssumptions []*DebugAxiom,
 	branchConditions []Term, branchConditionExps []rt.Tuple2[silver.Exp, silver.Exp],
-	assumptionsExp *InsertionOrderedSet[DebugExp], assertion Term, eAssertion DebugExp,
-	timeout rt.Option[int], printConfig *DebugExpPrintConfiguration, originalErrorReason silver.ErrorReason,
+	assumptionsExp *InsertionOrderedSet[AnyDebugNode], assertion Term, eAssertion *DebugExp,
+	timeout rt.Option[int], printConfig *DebugPrintConfiguration, originalErrorReason silver.ErrorReason,
 	resolver *DebugResolver, translator *DebugTranslator) *ProofObligation {
 	return newProofObligationFrom(ProofObligationFields{
 		s: s, v: v, proverEmits: proverEmits, preambleAssumptions: preambleAssumptions,
@@ -79,24 +85,42 @@ func (o *ProofObligation) BranchConditions() []Term           { return o.branchC
 func (o *ProofObligation) BranchConditionExps() []rt.Tuple2[silver.Exp, silver.Exp] {
 	return o.branchConditionExps
 }
-func (o *ProofObligation) AssumptionsExp() *InsertionOrderedSet[DebugExp] { return o.assumptionsExp }
-func (o *ProofObligation) Assertion() Term                                { return o.assertion }
-func (o *ProofObligation) EAssertion() DebugExp                           { return o.eAssertion }
-func (o *ProofObligation) Timeout() rt.Option[int]                        { return o.timeout }
-func (o *ProofObligation) PrintConfig() *DebugExpPrintConfiguration       { return o.printConfig }
-func (o *ProofObligation) OriginalErrorReason() silver.ErrorReason        { return o.originalErrorReason }
-func (o *ProofObligation) Resolver() *DebugResolver                       { return o.resolver }
-func (o *ProofObligation) Translator() *DebugTranslator                   { return o.translator }
+func (o *ProofObligation) AssumptionsExp() *InsertionOrderedSet[AnyDebugNode] {
+	return o.assumptionsExp
+}
+func (o *ProofObligation) Assertion() Term                         { return o.assertion }
+func (o *ProofObligation) EAssertion() *DebugExp                   { return o.eAssertion }
+func (o *ProofObligation) Timeout() rt.Option[int]                 { return o.timeout }
+func (o *ProofObligation) PrintConfig() *DebugPrintConfiguration   { return o.printConfig }
+func (o *ProofObligation) OriginalErrorReason() silver.ErrorReason { return o.originalErrorReason }
+func (o *ProofObligation) Resolver() *DebugResolver                { return o.resolver }
+func (o *ProofObligation) Translator() *DebugTranslator            { return o.translator }
 
 // RemoveAssumptions is ProofObligation.removeAssumptions.
 func (o *ProofObligation) RemoveAssumptions(ids []int) *ProofObligation {
-	newAssumptionsExp := InsertionOrderedSetObj_Apply[DebugExp]()
+	newAssumptionsExp := []AnyDebugNode{}
 	for _, a := range o.assumptionsExp.Iterator() {
-		if !rt.Contains(ids, a.Id()) {
-			newAssumptionsExp = newAssumptionsExp.Incl(a.RemoveChildrenById(ids))
+		if rt.Contains(ids, a.Id()) {
+			continue
+		}
+		if group, ok := a.(DebugGroupNode); ok {
+			newAssumptionsExp = append(newAssumptionsExp, group.RemoveChildrenById(ids))
+		} else {
+			newAssumptionsExp = append(newAssumptionsExp, a)
 		}
 	}
-	return o.Copy(func(c *ProofObligationFields) { c.assumptionsExp = newAssumptionsExp })
+	return o.Copy(func(c *ProofObligationFields) { c.assumptionsExp = InsertionOrderedSetObj_Apply4(newAssumptionsExp) })
+}
+
+// FindAssumption is ProofObligation.findAssumption.
+func (o *ProofObligation) FindAssumption(id int) rt.Option[AnyDebugNode] {
+	for _, a := range o.assumptionsExp.Iterator() {
+		// For an assumption, this is Option.when(ass.id == id)(ass).
+		if node := a.GetNodeWithId(id, debugNodeSet{}); node.IsDefined() {
+			return node
+		}
+	}
+	return rt.None[AnyDebugNode]()
 }
 
 func (o *ProofObligation) originalErrorInfoStr() string {
@@ -164,7 +188,7 @@ func (o *ProofObligation) heapChunksString(h Heap, isIntermediateHeap bool) stri
 	return out
 }
 
-func (o *ProofObligation) debugHeapString(label string, heapRecord *HeapRecord) string {
+func (o *ProofObligation) debugHeapString(label HeapLabel, heapRecord *HeapRecord) string {
 	condString := ""
 	if len(heapRecord.branchConds) > 0 {
 		condString = "\tNew branch conditions: " + rt.MkString(rt.Map1(heapRecord.branchConds, func(bc rt.Tuple2[silver.Exp, Term]) string {
@@ -175,15 +199,15 @@ func (o *ProofObligation) debugHeapString(label string, heapRecord *HeapRecord) 
 	for _, kv := range heapRecord.intermediateHeaps.Entries() {
 		intermediate += o.intermediateHeapString(kv.F1, kv.F2) + "\n"
 	}
-	return "Heap " + label + ":\n" +
-		"\tParent: " + heapRecord.parentLabel + "\n" +
+	return "Heap " + label.Label() + ":\n" +
+		"\tParent: " + heapRecord.parentLabel.Label() + "\n" +
 		"\tCause: " + o.causeToString(heapRecord.cause) + "\n" +
 		condString +
 		o.heapChunksString(heapRecord.heap, false) + "\n" +
 		intermediate
 }
 
-func (o *ProofObligation) intermediateHeapString(label string, heapRecord *IntermediateHeapRecord) string {
+func (o *ProofObligation) intermediateHeapString(label HeapLabel, heapRecord *IntermediateHeapRecord) string {
 	condString := ""
 	if len(heapRecord.newBranchConds) > 0 {
 		condString = "\t\tNew branch conditions: " + rt.MkString(rt.Map1(heapRecord.newBranchConds, func(bc rt.Tuple2[silver.Exp, Term]) string {
@@ -194,14 +218,14 @@ func (o *ProofObligation) intermediateHeapString(label string, heapRecord *Inter
 	if cause, ok := heapRecord.intermediateCause.Unpack(); ok {
 		causeString = "\t\tCause: " + o.causeToString(cause) + "\n"
 	}
-	return "\tIntermediate heap " + label + ":\n" +
+	return "\tIntermediate heap " + label.Label() + ":\n" +
 		causeString +
 		condString +
 		o.heapChunksString(heapRecord.heap, true)
 }
 
 // temporaryRecord is State.TemporaryRecord: (label, cause, pcs, intermediate heaps).
-type temporaryRecord = rt.Tuple4[string, HeapCause, PathConditionStack, rt.Map[string, *IntermediateHeapRecord]]
+type temporaryRecord = rt.Tuple4[HeapLabel, HeapCause, PathConditionStack, rt.Map[HeapLabel, *IntermediateHeapRecord]]
 
 func (o *ProofObligation) tempHeapString(tempRecord rt.Option[temporaryRecord]) string {
 	if tr, ok := tempRecord.Unpack(); ok {
@@ -210,7 +234,7 @@ func (o *ProofObligation) tempHeapString(tempRecord rt.Option[temporaryRecord]) 
 			heaps += o.intermediateHeapString(kv.F1, kv.F2) + "\n"
 		}
 		return "Current intermediate heaps:\n" +
-			"\tParent: " + tr.F1 + "\n" +
+			"\tParent: " + tr.F1.Label() + "\n" +
 			"\tCause: " + o.causeToString(tr.F2) + "\n\n" +
 			heaps
 	}
@@ -223,7 +247,7 @@ func (o *ProofObligation) heapString() string {
 	}
 	currLabel := ""
 	if l, ok := o.v.GetDebugHeapLabel(o.s, rt.None[Heap]()).Unpack(); ok {
-		currLabel = " (" + l + ")"
+		currLabel = " (" + l.Label() + ")"
 	}
 	out := "Current Heap" + currLabel + ":\n" + o.heapChunksString(o.s.H(), false) + "\n"
 	for _, kv := range o.s.DebugOldHeaps().Entries() {
@@ -380,18 +404,18 @@ func (o *ProofObligation) chunkString(c Chunk) string {
 }
 
 func (o *ProofObligation) assumptionString() string {
-	filteredAssumptions := make([]DebugExp, 0)
+	filteredAssumptions := make([]AnyDebugNode, 0)
 	for _, d := range o.assumptionsExp.Iterator() {
 		if !d.IsInternal() || o.printConfig.IsPrintInternalEnabled() {
 			filteredAssumptions = append(filteredAssumptions, d)
 		}
 	}
 	if len(filteredAssumptions) > 0 {
-		out := "Assumptions: "
+		out := "Assumptions: \n"
 		for _, de := range filteredAssumptions {
-			out += de.String3(o.printConfig)
+			out += de.String3(o.printConfig) + "\n"
 		}
-		return out + "\n\n"
+		return out + "\n"
 	}
 	return ""
 }
@@ -419,10 +443,7 @@ func (o *ProofObligation) axiomsString() string {
 }
 
 func (o *ProofObligation) assertionString() string {
-	if o.eAssertion.FinalExp().IsDefined() {
-		return "Assertion:\n\t" + o.eAssertion.String() + "\n\n"
-	}
-	return o.eAssertion.Description().Get()
+	return "Assertion\n" + o.eAssertion.String3(o.printConfig) + "\n\n"
 }
 
 func (o *ProofObligation) String() string {
@@ -543,7 +564,7 @@ func (d *SiliconDebugger) getObligationByIndex(idx int) rt.Option[*ProofObligati
 			failureContext.ProverDecls(), failureContext.PreambleAssumptions(),
 			failureContext.BranchConditions(), failureContext.BranchConditionExps(), failureContext.Assumptions(),
 			failureContext.FailedAssertion(), failureContext.FailedAssertionExp(), rt.None[int](),
-			NewDebugExpPrintConfiguration(), currResult.Message().Reason(),
+			NewDebugPrintConfiguration(), currResult.Message().Reason(),
 			NewDebugResolver(d.pprogram, d.resolver.Names()),
 			NewDebugTranslator(d.pprogram, d.translator.GetMembers()))
 		d.println(fmt.Sprintf("Current obligation:\n%s", obl.String()))
@@ -592,7 +613,7 @@ func (d *SiliconDebugger) initVerifier(obl *ProofObligation, proverName string, 
 
 	d.println("Initializing prover...")
 	for _, debugExp := range obl.assumptionsExp.Iterator() {
-		v.Decider().DebuggerAssume(debugExp.GetAllTerms(debugExpSet{}), debugExp)
+		v.Decider().(AbstractDecider).DebuggerAssume(DebugGroupNodeObj.TermsOf2(debugExp).Iterator(), debugExp)
 	}
 	return obl.Copy(func(c *ProofObligationFields) { c.v = v })
 }
@@ -694,27 +715,23 @@ func (d *SiliconDebugger) showAssumptions(obl *ProofObligation) {
 	d.println("Enter the assumption you want to zoom in on:")
 	userInput := readLine()
 	if id, ok := debugExpParseIntOption(proverStdIOTrim(userInput)); ok {
-		toSearch := obl.assumptionsExp.Iterator()
-		var found rt.Option[DebugExp] = rt.None[DebugExp]()
-		for i := 0; found.IsEmpty() && i < len(toSearch); i++ {
-			found = toSearch[i].GetExpWithId(id, debugExpSet{})
-		}
-		if f, ok := found.Unpack(); ok {
-			filteredChildren := make([]DebugExp, 0)
-			for _, dd := range f.Children().Iterator() {
-				if !dd.IsInternal() || obl.printConfig.IsPrintInternalEnabled() {
-					filteredChildren = append(filteredChildren, dd)
-				}
+		found, ok := obl.FindAssumption(id).Unpack()
+		if !ok {
+			d.println("Assumption not found")
+		} else if ass, ok := found.(DebugGroupNode); !ok {
+			d.println("Assumption has no children")
+		} else {
+			filteredChildren := ass.Children().Iterator()
+			if !obl.printConfig.IsPrintInternalEnabled() {
+				filteredChildren = rt.Filter(filteredChildren, func(c AnyDebugNode) bool { return !c.IsInternal() })
 			}
 			if len(filteredChildren) > 0 {
 				out := ""
 				for _, de := range filteredChildren {
-					out += de.String3(obl.printConfig)
+					out += de.String3(obl.printConfig) + "\n"
 				}
-				d.println(fmt.Sprintf("%s\n\n", out))
+				d.println(out)
 			}
-		} else {
-			d.println("Assumption not found")
 		}
 	} else {
 		d.println("Invalid input")
@@ -730,8 +747,33 @@ func (d *SiliconDebugger) removeAssumptions(obl *ProofObligation) *ProofObligati
 			indices = append(indices, i)
 		}
 	}
-	d.println("Removing assumptions with IDs " + rt.MkString(indices, "", ",", ""))
-	oblTmp := obl.RemoveAssumptions(indices)
+
+	/* Groups record the terms that were actually assumed, so a node can only be removed if its terms were
+	 * assumed as they are, rather than as part of a larger term (e.g. under an implication or quantifier). */
+	termsBefore := DebugGroupNodeObj.TermsOf(obl.assumptionsExp.Iterator())
+	removable := []AnyDebugNode{}
+	removableIds := []int{}
+	for _, id := range indices {
+		node, ok := obl.FindAssumption(id).Unpack()
+		if !ok {
+			d.println(fmt.Sprintf("No assumption with ID %d", id))
+		} else if !rt.Forall(DebugGroupNodeObj.TermsOf2(node).Iterator(), termsBefore.Contains) {
+			d.println(fmt.Sprintf("Assumption %d was assumed as part of a larger assumption (e.g. under an implication or "+
+				"quantifier) and cannot be removed on its own; remove the enclosing assumption instead", id))
+		} else {
+			removable = append(removable, node)
+			removableIds = append(removableIds, id)
+		}
+	}
+	d.println("Removing assumptions with IDs " + rt.MkString(removableIds, "", ",", ""))
+	oblTmp := obl.RemoveAssumptions(removableIds)
+
+	termsAfter := DebugGroupNodeObj.TermsOf(oblTmp.assumptionsExp.Iterator())
+	for i, node := range removable {
+		if rt.Exists(DebugGroupNodeObj.TermsOf2(node).Iterator(), termsAfter.Contains) {
+			d.println(fmt.Sprintf("Assumption %d is also assumed by another assumption, which still assumes it", removableIds[i]))
+		}
+	}
 	return d.initVerifier(oblTmp, obl.v.Decider().Prover().Name(), d.lastSolverOptions)
 }
 
@@ -744,11 +786,12 @@ func (d *SiliconDebugger) addAssumptions(obl *ProofObligation, free bool) *Proof
 	assumptionE := d.translateStringToExp(userInput, obl)
 	if res, ok := d.evalAssumption(assumptionE, obl, free, obl.v).Unpack(); ok {
 		resS, resT, resE, evalAssumptions := res.F1, res.F2, res.F3, res.F4
+		newDE := DebugExpObj.Apply(rt.None[string](), false, resT, rt.Some(assumptionE), rt.Some(resE))
 		allAssumptions := obl.assumptionsExp
 		for _, e := range evalAssumptions.Iterator() {
 			allAssumptions = allAssumptions.Incl(e)
 		}
-		allAssumptions = allAssumptions.Incl(DebugExpObj.CreateInstance7(assumptionE, resE).WithTerm(resT))
+		allAssumptions = allAssumptions.Incl(newDE)
 		return obl.Copy(func(c *ProofObligationFields) {
 			c.s = resS
 			c.assumptionsExp = allAssumptions
@@ -779,10 +822,11 @@ func (d *SiliconDebugger) chooseAssertion(obl *ProofObligation) *ProofObligation
 			return NewSuccess()
 		})
 	if _, ok := verificationResult.(*Success); ok {
+		eAssertion := DebugExpObj.Apply(rt.None[string](), false, resT, rt.Some(resE), rt.Some(resE))
 		return obl.Copy(func(c *ProofObligationFields) {
 			c.assumptionsExp = resV.Decider().Pcs().AssumptionExps()
 			c.assertion = resT
-			c.eAssertion = DebugExpObj.CreateInstance7(resE, resE)
+			c.eAssertion = eAssertion
 			c.v = resV
 		})
 	}
@@ -846,7 +890,7 @@ func (d *SiliconDebugger) translateStringToExp(str string, obl *ProofObligation)
 	return translatePExp(pexp)
 }
 
-func (d *SiliconDebugger) evalAssumption(e silver.Exp, obl *ProofObligation, isFree bool, v Verifier) rt.Option[rt.Tuple4[*State, Term, silver.Exp, *InsertionOrderedSet[DebugExp]]] {
+func (d *SiliconDebugger) evalAssumption(e silver.Exp, obl *ProofObligation, isFree bool, v Verifier) rt.Option[rt.Tuple4[*State, Term, silver.Exp, *InsertionOrderedSet[AnyDebugNode]]] {
 	var resT Term
 	var resS *State
 	var resE silver.Exp
@@ -870,14 +914,14 @@ func (d *SiliconDebugger) evalAssumption(e silver.Exp, obl *ProofObligation, isF
 		proved := isFree || resV.Decider().Prover().Assert(resT, rt.None[int]())
 		if proved {
 			d.println("Assumption was added successfully!")
-			resV.(WorkerVerifier).Decider().DebuggerAssume([]Term{resT}, nil)
-			return rt.Some(rt.T4[*State, Term, silver.Exp, *InsertionOrderedSet[DebugExp]](resS, resT, resE, evalPcs.AssumptionExps()))
+			resV.(WorkerVerifier).Decider().(AbstractDecider).DebuggerAssume([]Term{resT}, nil)
+			return rt.Some(rt.T4[*State, Term, silver.Exp, *InsertionOrderedSet[AnyDebugNode]](resS, resT, resE, evalPcs.AssumptionExps()))
 		}
 		d.println("Fail! Could not prove assumption. Skipping")
-		return rt.None[rt.Tuple4[*State, Term, silver.Exp, *InsertionOrderedSet[DebugExp]]]()
+		return rt.None[rt.Tuple4[*State, Term, silver.Exp, *InsertionOrderedSet[AnyDebugNode]]]()
 	}
 	d.println("Error while evaluating expression: " + rt.Str(verificationResult))
-	return rt.None[rt.Tuple4[*State, Term, silver.Exp, *InsertionOrderedSet[DebugExp]]]()
+	return rt.None[rt.Tuple4[*State, Term, silver.Exp, *InsertionOrderedSet[AnyDebugNode]]]()
 }
 
 func (d *SiliconDebugger) assertProofObligation(obl *ProofObligation) {
@@ -899,6 +943,13 @@ func (d *SiliconDebugger) changePrintConfiguration(obl *ProofObligation) {
 		obl.printConfig.SetIsPrintInternalEnabled(false)
 	}
 
+	d.println("Enter the new value for printInternalTermRepresentation:")
+	switch strings.ToLower(readLine()) {
+	case "true", "1", "t":
+		obl.printConfig.SetPrintInternalTermRepresentation(true)
+	case "false", "0", "f":
+		obl.printConfig.SetPrintInternalTermRepresentation(false)
+	}
 	d.println("Enter the new value for nChildrenToShow:")
 	if value, ok := debugExpParseIntOption(readLine()); ok {
 		obl.printConfig.SetNChildrenToShow(value)

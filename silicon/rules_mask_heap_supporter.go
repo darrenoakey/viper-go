@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2025 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/MaskHeapSupporter.scala
 
@@ -170,10 +170,10 @@ func (mhs *MaskHeapSupporterT) MergeWandHeaps(h Heap, newH Heap, v Verifier, s r
 			newHeap := v.Decider().CreateAlias(MergeHeapsObj.Apply(rt.T4[Term, Term, Term, Term](c1.Heap(), c1.Mask(), c2.Heap(), c2.Mask())), s.Get())
 			if _, isField := r.(*silver.Field); isField && s.IsDefined() && s.Get().MayAssumeUpperBounds() {
 				if !rt.Equal(newMask, c1.Mask()) && !rt.Equal(newMask, c2.Mask()) {
-					v.Decider().Assume2(mhs.UpperBoundAssertion(newMask, v),
-						OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp {
-							return DebugExpObj.CreateInstance4("Upper bound assertion for merged field mask")
-						}), analysisInfos)
+					v.Decider().Assume(mhs.UpperBoundAssertion(newMask, v),
+						OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption {
+							return DebugExpObj.AwaitTerm("Upper bound assertion for merged field mask", false)
+						}), analysisInfos, false)
 				}
 			}
 			return c1.Copy2(newMask, newHeap)
@@ -552,10 +552,10 @@ func (mhs *MaskHeapSupporterT) ConsumeSingleLocation(s *State,
 				if !v.Decider().Check(hasNone, VerifierObj.Config().SplitTimeout().Apply(), analysisInfos) {
 					if !consumeExact {
 						// constrain wildcard
-						v.Decider().Assume2(PermLessObj.Apply(rt.T2[Term, Term](rPerm, maskValue)),
-							OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp {
-								return DebugExpObj.CreateInstance4("Constrain wildcard permission")
-							}), analysisInfos)
+						v.Decider().Assume(PermLessObj.Apply(rt.T2[Term, Term](rPerm, maskValue)),
+							OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption {
+								return DebugExpObj.AwaitTerm("Constrain wildcard permission", false)
+							}), analysisInfos, false)
 					}
 					taken := PermMinObj.Apply(rt.T2[Term, Term](maskValue, rPerm))
 					var newMask Term
@@ -628,8 +628,8 @@ func (mhs *MaskHeapSupporterT) ConsumeSingleLocation(s *State,
 		if holds {
 			if !consumeExact {
 				// constrain wildcard
-				v.Decider().Assume2(PermLessObj.Apply(rt.T2[Term, Term](permissions, maskValue)),
-					OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance4("Wildcard constraint") }), analysisInfos)
+				v.Decider().Assume(PermLessObj.Apply(rt.T2[Term, Term](permissions, maskValue)),
+					OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Wildcard constraint", false) }), analysisInfos, false)
 			}
 			var newMask Term
 			if s.AssertReadAccessOnly() {
@@ -652,8 +652,8 @@ func (mhs *MaskHeapSupporterT) ConsumeSingleLocation(s *State,
 				} else {
 					goodMask = GoodMaskObj.Apply(newMask)
 				}
-				v.Decider().Assume2(goodMask,
-					OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance4("Valid mask") }), analysisInfos)
+				v.Decider().Assume(goodMask,
+					OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Valid mask", true) }), analysisInfos, false)
 			}
 
 			var newChunk *BasicMaskHeapChunk
@@ -662,8 +662,8 @@ func (mhs *MaskHeapSupporterT) ConsumeSingleLocation(s *State,
 				newChunk = resChunk.Copy2(newMask, resChunk.Heap())
 			} else {
 				freshHeap := v.Decider().Fresh("heap", resChunk.Heap().Sort(), OptionWhenDeciderDecider(mhs.DebugOn(), func() silver.PType { return silver.NewPUnknown() }))
-				v.Decider().AssumeDefinition2(IdenticalOnKnownLocationsObj.Apply(rt.T3[Term, Term, Term](resChunk.Heap(), freshHeap, newMask)),
-					OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance5("Framing heap", true) }), analysisInfos)
+				v.Decider().AssumeDefinition(IdenticalOnKnownLocationsObj.Apply(rt.T3[Term, Term, Term](resChunk.Heap(), freshHeap, newMask)),
+					OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Framing heap", true) }), analysisInfos)
 				newChunk = resChunk.Copy2(newMask, freshHeap)
 			}
 
@@ -706,8 +706,8 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -758,10 +758,11 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 
 	comment := "Nested auxiliary terms: globals"
 	v.Decider().Prover().Comment(func() string { return comment })
-	v.Decider().Assume4(auxGlobals, OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance3(comment, auxGlobalsExp.Get()) }),
+	v.Decider().Assume4(auxGlobals, OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(comment, auxGlobalsExp.Get()) }),
 		false, analysisInfos)
 
 	comment2 := "Nested auxiliary terms: non-globals"
+	debugNonGlobals := OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(comment2, auxNonGlobalsExp.Get()) })
 	v.Decider().Prover().Comment(func() string { return comment2 })
 	if optTrigger.IsEmpty() {
 		/* No explicit triggers provided */
@@ -771,10 +772,10 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 					c.vars = effectiveTriggersQVars
 					c.triggers = effectiveTriggers
 				})
-			}), OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance3(comment2, auxNonGlobalsExp.Get()) }), false, analysisInfos)
+			}), debugNonGlobals, false, analysisInfos)
 	} else {
 		/* Explicit triggers were provided. */
-		v.Decider().Assume4(rt.Up[Term](auxNonGlobals), OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance3(comment2, auxNonGlobalsExp.Get()) }),
+		v.Decider().Assume4(rt.Up[Term](auxNonGlobals), debugNonGlobals,
 			false, analysisInfos)
 	}
 
@@ -823,10 +824,10 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 			lossOfInvOfLoc := loss.Replace3(qvarsToInvOfLoc)
 
 			v.Decider().Prover().Comment(func() string { return "Definitional axioms for inverse functions" })
-			v.Decider().AssumeDefinition(rt.Map1(inverseFunctions.DefinitionalAxioms(), func(a *Quantification) Term { return FunctionPreconditionTransformer.Transform(a, s.Program()) }),
-				OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance5("Inverse Function Axioms", true) }), analysisInfos)
-			v.Decider().AssumeDefinition(rt.Up[Term](inverseFunctions.DefinitionalAxioms()),
-				OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance5("Inverse Function Axioms", true) }), analysisInfos)
+			v.Decider().AssumeDefinition2(rt.Map1(inverseFunctions.DefinitionalAxioms(), func(a *Quantification) Term { return FunctionPreconditionTransformer.Transform(a, s.Program()) }),
+				OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren("Inverse Function Axioms") }), analysisInfos)
+			v.Decider().AssumeDefinition2(rt.Up[Term](inverseFunctions.DefinitionalAxioms()),
+				OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren("Inverse Function Axioms") }), analysisInfos)
 
 			var resourceToFind any
 			if mw, ok := resource.(*silver.MagicWand); ok {
@@ -886,7 +887,7 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 						qpMaskGet := HeapLookupObj.Apply(rt.T2[Term, Term](qpMask, argTerm))
 						conditionalizedPermissions := IteObj.Apply(rt.T3[Term, Term, Term](condOfInvOfLoc, PermMinObj.Apply(rt.T2[Term, Term](rPerm, currentPerm)), NoPerm))
 						qpMaskConstraint := Forall.Apply11(formalQVars, qpMaskGet.EqEqEq(conditionalizedPermissions), []*Trigger{TriggerObj.Apply2(qpMaskGet)}, "qpMaskdef")
-						v.Decider().AssumeDefinition2(qpMaskConstraint, OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance4("QP mask definition") }), analysisInfos)
+						v.Decider().AssumeDefinition(qpMaskConstraint, OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("QP mask definition", true) }), analysisInfos)
 						newFr := s.FunctionRecorder().RecordFieldInv(inverseFunctions).RecordConstrainedVar(qpMask, qpMaskConstraint)
 
 						remainingMask := MaskDiffObj.Apply(rt.T2[Term, Term](currentChunk.Mask(), qpMask))
@@ -970,7 +971,7 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 				if constrainPermissions {
 					// constrain wildcards
 					permissionConstraint := Forall.Apply11(formalQVars, ImpliesObj.Apply(rt.T2[Term, Term](condOfInvOfLoc, PermLessObj.Apply(rt.T2[Term, Term](lossOfInvOfLoc, currentPerm)))), []*Trigger{}, "qpConstrainWildcard")
-					v.Decider().Assume2(permissionConstraint, OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance4("Constrain wildcard") }), analysisInfos)
+					v.Decider().Assume(permissionConstraint, OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Constrain wildcard", false) }), analysisInfos, false)
 				}
 
 				// remove permissions
@@ -978,7 +979,7 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 				qpMaskGet := HeapLookupObj.Apply(rt.T2[Term, Term](qpMask, argTerm))
 				conditionalizedPermissions := IteObj.Apply(rt.T3[Term, Term, Term](condOfInvOfLoc, lossOfInvOfLoc, NoPerm))
 				qpMaskConstraint := Forall.Apply11(formalQVars, qpMaskGet.EqEqEq(conditionalizedPermissions), []*Trigger{TriggerObj.Apply2(qpMaskGet)}, "qpMaskdef")
-				v.Decider().AssumeDefinition2(qpMaskConstraint, OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance4("QP mask definition") }), analysisInfos)
+				v.Decider().AssumeDefinition(qpMaskConstraint, OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("QP mask definition", true) }), analysisInfos)
 				newFr := s.FunctionRecorder().RecordFieldInv(inverseFunctions).RecordConstrainedVar(qpMask, qpMaskConstraint)
 
 				// simplify only if this mask will be used later
@@ -995,8 +996,8 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 					} else {
 						goodMask = GoodMaskObj.Apply(newMask)
 					}
-					v.Decider().Assume2(goodMask,
-						OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance4("Valid mask") }), analysisInfos)
+					v.Decider().Assume(goodMask,
+						OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Valid mask", true) }), analysisInfos, false)
 				}
 
 				var newChunk *BasicMaskHeapChunk
@@ -1005,8 +1006,8 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 					newChunk = currentChunk.Copy2(newMask, currentChunk.Heap())
 				} else {
 					freshHeap := v.Decider().Fresh("heap", currentChunk.Heap().Sort(), OptionWhenDeciderDecider(mhs.DebugOn(), func() silver.PType { return silver.NewPUnknown() }))
-					v.Decider().AssumeDefinition2(IdenticalOnKnownLocationsObj.Apply(rt.T3[Term, Term, Term](currentChunk.Heap(), freshHeap, newMask)),
-						OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance5("Framing heap", true) }), analysisInfos)
+					v.Decider().AssumeDefinition(IdenticalOnKnownLocationsObj.Apply(rt.T3[Term, Term, Term](currentChunk.Heap(), freshHeap, newMask)),
+						OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Framing heap", true) }), analysisInfos)
 					newChunk = currentChunk.Copy2(newMask, freshHeap)
 				}
 
@@ -1025,20 +1026,12 @@ func (mhs *MaskHeapSupporterT) Consume(s *State,
 	})
 }
 
-// mhsDescribe is Option.when(debugOn)(DebugExp.createInstance(description)).
-func (mhs *MaskHeapSupporterT) mhsDescribe(description string) rt.Option[DebugExp] {
+// mhsDescribe is Option.when(debugOn)(DebugExp.awaitTerm(description, isInternal)).
+func (mhs *MaskHeapSupporterT) mhsDescribe(description string, isInternal bool) rt.Option[PreDebugAssumption] {
 	if mhs.DebugOn() {
-		return rt.Some[DebugExp](DebugExpObj.CreateInstance4(description))
+		return rt.Some(DebugExpObj.AwaitTerm(description, isInternal))
 	}
-	return rt.None[DebugExp]()
-}
-
-// mhsDescribeInternal is Option.when(debugOn)(DebugExp.createInstance(description, isInternal_ = true)).
-func (mhs *MaskHeapSupporterT) mhsDescribeInternal(description string) rt.Option[DebugExp] {
-	if mhs.DebugOn() {
-		return rt.Some[DebugExp](DebugExpObj.CreateInstance5(description, true))
-	}
-	return rt.None[DebugExp]()
+	return rt.None[PreDebugAssumption]()
 }
 
 // mhsUnknownType is Option.when(debugOn)(PUnknown()).
@@ -1086,7 +1079,7 @@ func (mhs *MaskHeapSupporterT) ProduceSingleLocation(s *State,
 	}
 	newMask := v.Decider().CreateAlias(MaskAddObj.Apply(rt.T3[Term, Term, Term](resChunk.Mask(), argTerm, tPerm)), s)
 	if mhs.AssumeGoodMask() {
-		v.Decider().Assume2(mhsGoodMask(resource, newMask, s), mhs.mhsDescribe("Valid mask"), analysisInfos)
+		v.Decider().Assume(mhsGoodMask(resource, newMask, s), mhs.mhsDescribe("Valid mask", true), analysisInfos, false)
 	}
 
 	snapVal := snap
@@ -1106,7 +1099,7 @@ func (mhs *MaskHeapSupporterT) ProduceSingleLocation(s *State,
 	} else {
 		permConstraint = TrueObj
 	}
-	v.Decider().Assume2(permConstraint, mhs.mhsDescribe("Permission upper bound"), analysisInfos)
+	v.Decider().Assume(permConstraint, mhs.mhsDescribe("Permission upper bound", false), analysisInfos, false)
 
 	s1 := s.Copy(func(c *StateFields) { c.h = h1 })
 	return Q(s1, v)
@@ -1125,8 +1118,8 @@ func (mhs *MaskHeapSupporterT) Produce(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -1279,11 +1272,9 @@ func (mhs *MaskHeapSupporterT) Produce(s *State,
 
 	commentGlobals := "Nested auxiliary terms: globals"
 	v.Decider().Prover().Comment(func() string { return commentGlobals })
-	globalsDebugExp := rt.None[DebugExp]()
-	if mhs.DebugOn() {
-		globalsDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance3(commentGlobals, auxGlobalsExp.Get()))
-	}
-	v.Decider().Assume4(auxGlobals, globalsDebugExp, false, analysisInfos)
+	v.Decider().Assume4(auxGlobals,
+		OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(commentGlobals, auxGlobalsExp.Get()) }),
+		false, analysisInfos)
 
 	commentNonGlobals := "Nested auxiliary terms: non-globals"
 	v.Decider().Prover().Comment(func() string { return commentNonGlobals })
@@ -1293,11 +1284,9 @@ func (mhs *MaskHeapSupporterT) Produce(s *State,
 			c.triggers = effectiveTriggers
 		})
 	})
-	nonGlobalsDebugExp := rt.None[DebugExp]()
-	if mhs.DebugOn() {
-		nonGlobalsDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance3(commentNonGlobals, auxNonGlobalsExp.Get()))
-	}
-	v.Decider().Assume4(auxNonGlobalsWithEffectiveTriggers, nonGlobalsDebugExp, false, analysisInfos)
+	v.Decider().Assume4(auxNonGlobalsWithEffectiveTriggers,
+		OptionWhenDeciderDecider(mhs.DebugOn(), func() DebugGroupNode { return DebugGroupObj.Apply(commentNonGlobals, auxNonGlobalsExp.Get()) }),
+		false, analysisInfos)
 
 	nonNegImplication := ImpliesObj.Apply(rt.T2[Term, Term](tCond, Perms.IsNonNegative(tPerm)))
 	nonNegImplicationExp := eCond.Map(func(c silver.Exp) silver.Exp {
@@ -1339,10 +1328,10 @@ func (mhs *MaskHeapSupporterT) Produce(s *State,
 				return mhs.CreateFailure2(pve.DueTo(notInjectiveReason()), v, s, completeReceiverInjectivityCheck, "QP receiver is injective")
 			}
 
-			v.Decider().AssumeDefinition2(qpMaskConstraint, mhs.mhsDescribe("QP mask definition"), analysisInfos)
+			v.Decider().AssumeDefinition(qpMaskConstraint, mhs.mhsDescribe("QP mask definition", true), analysisInfos)
 
 			if mhs.AssumeGoodMask() {
-				v.Decider().Assume2(mhsGoodMask(resource, newMask, s), mhs.mhsDescribe("Valid mask"), analysisInfos)
+				v.Decider().Assume(mhsGoodMask(resource, newMask, s), mhs.mhsDescribe("Valid mask", true), analysisInfos, false)
 			}
 
 			ax := inverseFunctions.AxiomInversesOfInvertibles()
@@ -1352,14 +1341,14 @@ func (mhs *MaskHeapSupporterT) Produce(s *State,
 
 			comment := "Definitional axioms for inverse functions"
 			v.Decider().Prover().Comment(func() string { return comment })
-			v.Decider().AssumeDefinition(
+			v.Decider().AssumeDefinition2(
 				rt.Map1(rt.Up[Term](inv.DefinitionalAxioms()), func(a Term) Term { return FunctionPreconditionTransformer.Transform(a, s.Program()) }),
-				mhs.mhsDescribeInternal(comment), analysisInfos)
-			v.Decider().AssumeDefinition(rt.Up[Term](inv.DefinitionalAxioms()),
-				mhs.mhsDescribeInternal(comment), analysisInfos)
+				OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) }), analysisInfos)
+			v.Decider().AssumeDefinition2(rt.Up[Term](inv.DefinitionalAxioms()),
+				OptionWhenDeciderDecider(mhs.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) }), analysisInfos)
 
 			h1 := hp.Minus(currentChunk).Plus(newChunk)
-			v.Decider().Assume2(permBoundConstraint, mhs.mhsDescribe("Permission upper bound"), analysisInfos)
+			v.Decider().Assume(permBoundConstraint, mhs.mhsDescribe("Permission upper bound", false), analysisInfos, false)
 			newFr := s.FunctionRecorder().RecordFieldInv(inv).RecordConstrainedVar(qpMask, qpMaskConstraint)
 
 			s1 := s.Copy(func(c *StateFields) {
@@ -1485,7 +1474,7 @@ func (mhs *MaskHeapSupporterT) HavocResource(s *State,
 		framingAxiom := Forall.Apply11(formalQVars,
 			ImpliesObj.Apply(rt.T2[Term, Term](NotObj.Apply(cond), lookupNew.EqEqEq(lookupOld))),
 			[]*Trigger{TriggerObj.Apply2(lookupNew)}, "havocall.framing")
-		v.Decider().Assume2(framingAxiom, rt.None[DebugExp](), analysisInfos)
+		v.Decider().Assume(framingAxiom, mhs.mhsDescribe("havocall framing", true), analysisInfos, false)
 		return s.H().Minus(chunk).Plus(chunk.Copy2(chunk.Mask(), newHeapVar))
 
 	default:
@@ -1543,8 +1532,8 @@ func (mhs *MaskHeapSupporterT) ProduceQuantified(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -1581,8 +1570,8 @@ func (mhs *MaskHeapSupporterT) ConsumeQuantified(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -1710,15 +1699,15 @@ func (mhs *MaskHeapSupporterT) CreateWandChunk(s *State,
 	eArgs rt.Option[[]silver.Exp],
 	snapshot *MagicWandSnapshot,
 	v Verifier,
-	analysisInfos AnalysisInfos) (Chunk, []Term, rt.Option[[]DebugExp]) {
+	analysisInfos AnalysisInfos) (Chunk, []Term, rt.Option[[]*DebugExp]) {
 
 	argTerm := ToSnapTree.Apply(tArgs)
 	newMask := MaskAddObj.Apply(rt.T3[Term, Term, Term](PredZeroMask, argTerm, FullPerm))
 	newHeap := HeapSingletonObj.Apply(rt.T3[Term, Term, Sort](argTerm, snapshot.Mwsf(), WandHeapSort))
 	newChunk := v.ChunkFactory().CreateBasicMaskHeapChunk(MagicWandID, MagicWandIdentifierObj.Apply(wand, s.Program()), newMask, newHeap, analysisInfos.ForChunk())
-	debugExps := rt.None[[]DebugExp]()
+	debugExps := rt.None[[]*DebugExp]()
 	if mhs.DebugOn() {
-		debugExps = rt.Some([]DebugExp{})
+		debugExps = rt.Some([]*DebugExp{})
 	}
 	return newChunk, []Term{}, debugExps
 }

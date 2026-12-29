@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/MagicWandSupporter.scala
 
@@ -178,11 +178,11 @@ func MagicWandSupporter_ConsumeFromMultipleHeaps[CH any](mw *MagicWandSupporterT
 				}
 			}
 			tEq := magicWandConsumeEq(prevLast, cch)
-			var snapDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+			var snapDebug rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 			if mw.DebugOn() {
-				snapDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Snapshots", true))
+				snapDebug = rt.Some(DebugExpObj.AwaitTerm("Snapshots", true))
 			}
-			v.Decider().AssumeDefinition2(tEq, snapDebug, analysisInfos)
+			v.Decider().AssumeDefinition(tEq, snapDebug, analysisInfos)
 
 			/* In the future it might be worth to recheck whether the permissions needed, in the case of
 			 * success being an instance of Incomplete, are zero.
@@ -378,11 +378,11 @@ func (mw *MagicWandSupporterT) packageWandWithArguments(s *State,
 		v5.Decider().Prover().Comment(func() string {
 			return fmt.Sprintf("Define MagicWandSnapFunction for wand %s on the current branch", rt.Str(wand))
 		})
-		var snapDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+		var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 		if mw.DebugOn() {
-			snapDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Magic wand snapshot definition", true))
+			debugExp = rt.Some(DebugExpObj.AwaitTerm("Magic wand snapshot definition", true))
 		}
-		v5.Decider().AssumeDefinition2(EqualsObj.Apply(wandSnapshot.ApplyToMWSF(freshSnapRoot), snapRhs), snapDebug, analysisInfos)
+		v5.Decider().AssumeDefinition(EqualsObj.Apply(wandSnapshot.ApplyToMWSF(freshSnapRoot), snapRhs), debugExp, analysisInfos)
 
 		filtered := []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]]{}
 		for _, p := range s5.PackagingWandSnapshots() {
@@ -548,14 +548,14 @@ func (mw *MagicWandSupporterT) packageWandWithArguments(s *State,
 		})
 		token := wandSnapshot.YieldToken(freshSnapRoot)
 		tokenAxiom := Forall.Apply(freshSnapRoot, ImpliesObj.Apply(rt.T2[Term, Term](token, OrObj.Apply2(branchConditions))), TriggerObj.Apply2(token))
+		var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
+		if mw.DebugOn() {
+			debugExp = rt.Some(DebugExpObj.AwaitTerm("Path conditions recorded while packaging the magic wand", true))
+		}
 		v.Decider().Prover().Comment(func() string {
 			return fmt.Sprintf("Path conditions recorded while packaging wand %s, guarded by the wand's token", rt.Str(wand))
 		})
-		var tokenDebug rt.Option[DebugExp] = rt.None[DebugExp]()
-		if mw.DebugOn() {
-			tokenDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance6("Path conditions recorded while packaging the magic wand", tokenAxiom, true))
-		}
-		v.Decider().Assume2(tokenAxiom, tokenDebug, analysisInfos /* TODO ake */)
+		v.Decider().Assume(tokenAxiom, debugExp, analysisInfos /* TODO ake */, false)
 
 		/* Producing the wand's LHS and executing the proof script can introduce definitional path
 		 * conditions, e.g. definitions of new snapshot and permission maps (see Decider.assumeDefinition),
@@ -572,11 +572,11 @@ func (mw *MagicWandSupporterT) packageWandWithArguments(s *State,
 		v.Decider().Prover().Comment(func() string {
 			return fmt.Sprintf("Definitions recorded while packaging wand %s", rt.Str(wand))
 		})
-		var defDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+		var defDebug rt.Option[PreDebugGroup] = rt.None[PreDebugGroup]()
 		if mw.DebugOn() {
-			defDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Definitions recorded while packaging the magic wand", true))
+			defDebug = rt.Some(DebugGroupObj.AwaitChildren("Definitions recorded while packaging the magic wand"))
 		}
-		v.Decider().AssumeDefinition(definitions, defDebug, analysisInfos /* TODO ake */)
+		v.Decider().AssumeDefinition2(definitions, defDebug, analysisInfos /* TODO ake */)
 
 		/* Merging the states of several branches results in several chunks for the same location, each guarded
 		 * by the corresponding branch condition. Consuming from such heaps is incomplete (in particular, the
@@ -641,11 +641,11 @@ func (mw *MagicWandSupporterT) ApplyWand(s *State,
 					// Yield the wand's token for the consumed LHS. This makes the path conditions that were recorded
 					// while packaging the wand (in particular, the definition of its MWSF) available, see packageWand.
 					if lookup, ok := magicWandSnapshotLookup.(*MWSFLookup); ok {
-						var tokenDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+						var tokenDebug rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 						if mw.DebugOn() {
-							tokenDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Magic wand token", true))
+							tokenDebug = rt.Some(DebugExpObj.AwaitTerm("Magic wand token", true))
 						}
-						v2.Decider().Assume2(MagicWandTokenObj.Apply(rt.T2[Term, Term](lookup.Mwsf(), snapLhs.Get())), tokenDebug, analysisInfos)
+						v2.Decider().Assume(MagicWandTokenObj.Apply(rt.T2[Term, Term](lookup.Mwsf(), snapLhs.Get())), tokenDebug, analysisInfos, false)
 					}
 
 					// Produce the wand's RHS.

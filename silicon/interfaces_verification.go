@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/interfaces/Verification.scala
 
@@ -293,9 +293,9 @@ type SiliconDebuggingFailureContext struct {
 	preambleAssumptions []*DebugAxiom
 	macroDecls          []*MacroDecl
 	functionDecls       rt.Set[*FunctionDecl]
-	assumptions         *InsertionOrderedSet[DebugExp]
+	assumptions         *InsertionOrderedSet[AnyDebugNode]
 	failedAssertion     Term
-	failedAssertionExp  DebugExp
+	failedAssertionExp  *DebugExp
 }
 
 func NewSiliconDebuggingFailureContext(branchConditions []Term,
@@ -308,9 +308,9 @@ func NewSiliconDebuggingFailureContext(branchConditions []Term,
 	preambleAssumptions []*DebugAxiom,
 	macroDecls []*MacroDecl,
 	functionDecls rt.Set[*FunctionDecl],
-	assumptions *InsertionOrderedSet[DebugExp],
+	assumptions *InsertionOrderedSet[AnyDebugNode],
 	failedAssertion Term,
-	failedAssertionExp DebugExp) *SiliconDebuggingFailureContext {
+	failedAssertionExp *DebugExp) *SiliconDebuggingFailureContext {
 	return &SiliconDebuggingFailureContext{
 		branchConditions:    branchConditions,
 		branchConditionExps: branchConditionExps,
@@ -637,13 +637,13 @@ func (x *SiliconDebuggingFailureContext) FunctionDecls() rt.Set[*FunctionDecl] {
 	return x.functionDecls
 }
 
-func (x *SiliconDebuggingFailureContext) Assumptions() *InsertionOrderedSet[DebugExp] {
+func (x *SiliconDebuggingFailureContext) Assumptions() *InsertionOrderedSet[AnyDebugNode] {
 	return x.assumptions
 }
 
 func (x *SiliconDebuggingFailureContext) FailedAssertion() Term { return x.failedAssertion }
 
-func (x *SiliconDebuggingFailureContext) FailedAssertionExp() DebugExp { return x.failedAssertionExp }
+func (x *SiliconDebuggingFailureContext) FailedAssertionExp() *DebugExp { return x.failedAssertionExp }
 
 func (x *SiliconNativeCounterexample) Heap() []Chunk { return x.heap }
 

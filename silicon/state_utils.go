@@ -20,45 +20,78 @@ type UtilsPkgObjT struct{ _ byte }
 
 var UtilsPkgObj = &UtilsPkgObjT{}
 
-// ComputeReferenceDisjointnesses: def computeReferenceDisjointnesses(s: State, ref: Term): Seq[Term]
+// ComputeReferenceDisjointnesses: def computeReferenceDisjointnesses(s: State, ref: Term, refExp: Option[ast.Exp],
+// heapLabel: Option[String]): Seq[(Term, Option[ast.Exp])]
+//
+// Computes the disjointness assumptions between `ref` and all Ref/Set[Ref]/Seq[Ref]-typed
+// values in the store and heap, each paired with its corresponding expression (if available).
+// Terms and expressions are collected together, keyed by term, so that each assumed term is
+// paired with the expression it was derived from.
+//
+// Field snapshots without an expression of their own are described by the corresponding field
+// access, labelled with `heapLabel` (the debug label of the heap `s.h`).
+// Expressions are only built if `refExp` and `heapLabel` are defined, i.e. in debug mode.
 //
 // Note: the method accounts for `ref` occurring in `σ`, i.e. it will not generate the
 // unsatisfiable constraint `ref != ref`.
-func (u *UtilsPkgObjT) ComputeReferenceDisjointnesses(s *State, ref Term) []Term {
-	refs := rt.NewMutSet[Term]()
-	refSets := rt.NewMutSet[Term]()
-	refSeqs := rt.NewMutSet[Term]()
+func (u *UtilsPkgObjT) ComputeReferenceDisjointnesses(s *State, ref Term, refExp rt.Option[silver.Exp],
+	heapLabel rt.Option[string]) []rt.Tuple2[Term, rt.Option[silver.Exp]] {
+	refs := rt.NewMutMap[Term, rt.Option[silver.Exp]]()
+	refSets := rt.NewMutMap[Term, rt.Option[silver.Exp]]()
+	refSeqs := rt.NewMutMap[Term, rt.Option[silver.Exp]]()
 
-	collect := func(t Term) {
+	/* Each term is recorded once; an entry with an expression is preferred over one without */
+	record := func(m *rt.MutMap[Term, rt.Option[silver.Exp]], t Term, e rt.Option[silver.Exp]) {
+		if known, ok := m.Get(t).Unpack(); !ok || known.IsEmpty() {
+			m.Put(t, e)
+		}
+	}
+	collect := func(t Term, e rt.Option[silver.Exp]) {
 		switch srt := t.Sort().(type) {
 		case *RefT:
 			if !rt.Equal(t, ref) {
-				refs.Add(t)
+				record(refs, t, e)
 			}
 		case *Set:
 			if rt.Equal(srt.ElementsSort(), Ref) {
-				refSets.Add(t)
+				record(refSets, t, e)
 			}
 		case *Seq:
 			if rt.Equal(srt.ElementsSort(), Ref) {
-				refSeqs.Add(t)
+				record(refSeqs, t, e)
 			}
 		}
 	}
 
+	/* The value of field `fieldName` of `rcvrExp` in the heap `s.h` */
+	fieldValueExp := func(fieldName string, rcvrExp rt.Option[silver.Exp]) rt.Option[silver.Exp] {
+		if heapLabel.IsEmpty() || rcvrExp.IsEmpty() {
+			return rt.None[silver.Exp]()
+		}
+		return s.Program().FindFieldOptionally(fieldName).Map(func(fld *silver.Field) silver.Exp {
+			return silver.NewDebugLabelledOld(
+				silver.NewFieldAccess(rcvrExp.Get(), fld, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
+				heapLabel.Get(), silver.NoPosition, silver.NoInfo, silver.NoTrafos)
+		})
+	}
+
 	/* Collect all Ref/Set[Ref]/Seq[Ref]-typed values from the store */
-	for _, v := range s.G().TermValues().Values() {
-		collect(v)
+	for _, v := range s.G().Values().Values() {
+		collect(v.F1, v.F2)
 	}
 
 	/* Collect all Ref/Set[Ref]/Seq[Ref]-typed terms from heap chunks */
 	for _, c := range s.H().Values() {
 		switch ch := c.(type) {
 		case *BasicChunk:
-			for _, a := range ch.Args() {
-				collect(a)
+			for i, a := range ch.Args() {
+				collect(a, ch.ArgsExp().Map(func(es []silver.Exp) silver.Exp { return es[i] }))
 			}
-			collect(ch.Snap())
+			snapExp := ch.SnapExp()
+			if rt.Equal(ch.ResourceID(), FieldID) && snapExp.IsEmpty() {
+				snapExp = fieldValueExp(ch.Id().(*BasicChunkIdentifier).Name(), ch.ArgsExp().Map(func(es []silver.Exp) silver.Exp { return es[0] }))
+			}
+			collect(ch.Snap(), snapExp)
 		case *QuantifiedFieldChunk:
 			/* Terms from quantified chunks contain the implicitly quantified receiver `?r`,
 			 * hence, they can only be used under quantifiers that bind `?r`.
@@ -67,86 +100,43 @@ func (u *UtilsPkgObjT) ComputeReferenceDisjointnesses(s *State, ref Term) []Term
 			 */
 			if ch.SingletonRcvr().IsDefined() {
 				rcvr := ch.SingletonRcvr().Get()
-				collect(rcvr)
-				collect(ch.ValueAt2(rcvr))
+				collect(rcvr, ch.SingletonRcvrExp())
+				collect(ch.ValueAt2(rcvr), fieldValueExp(ch.Id().(*BasicChunkIdentifier).Name(), ch.SingletonRcvrExp()))
 			}
 		}
 	}
 
-	disjointnessAssumptions := rt.NewBuffer[Term]()
-
-	for _, r := range refs.ToSeq() {
-		disjointnessAssumptions.Append(ref.BangEqEq(r))
-	}
-	for _, rs := range refSets.ToSeq() {
-		disjointnessAssumptions.Append(NotObj.Apply(SetInObj.Apply(rt.Tuple2[Term, Term]{F1: ref, F2: rs})))
-	}
-	for _, rs := range refSeqs.ToSeq() {
-		disjointnessAssumptions.Append(NotObj.Apply(SeqInObj.Apply(rt.Tuple2[Term, Term]{F1: rs, F2: ref})))
-	}
-
-	return disjointnessAssumptions.ToSeq()
-}
-
-// ComputeReferenceDisjointnessesExp: def computeReferenceDisjointnessesExp(s: State, ref: ast.Exp): Seq[ast.Exp]
-func (u *UtilsPkgObjT) ComputeReferenceDisjointnessesExp(s *State, ref silver.Exp) []silver.Exp {
-	refs := rt.NewMutSet[silver.Exp]()
-	refSets := rt.NewMutSet[silver.Exp]()
-	refSeqs := rt.NewMutSet[silver.Exp]()
-
-	collect := func(e silver.Exp) {
-		switch e.Typ().(type) {
-		case *silver.RefT:
-			if !rt.Equal(e, ref) {
-				refs.Add(e)
-			}
-		case *silver.SetType:
-			if rt.Equal(e.Typ().(*silver.SetType).ElementType(), silver.Ref) {
-				refSets.Add(e)
-			}
-		case *silver.SeqType:
-			if rt.Equal(e.Typ().(*silver.SeqType).ElementType(), silver.Ref) {
-				refSeqs.Add(e)
-			}
+	mkExp := func(e rt.Option[silver.Exp], f func(silver.Exp, silver.Exp) silver.Exp) rt.Option[silver.Exp] {
+		if refExp.IsEmpty() || e.IsEmpty() {
+			return rt.None[silver.Exp]()
 		}
+		return rt.Some(f(refExp.Get(), e.Get()))
 	}
 
-	/* Collect all Ref/Set[Ref]/Seq[Ref]-typed values from the store */
-	for _, p := range s.G().Values().Values() {
-		collect(p.F2.Get())
+	disjointnessAssumptions := []rt.Tuple2[Term, rt.Option[silver.Exp]]{}
+
+	for _, r := range refs.Entries() {
+		disjointnessAssumptions = append(disjointnessAssumptions, rt.T2[Term](ref.BangEqEq(r.F1),
+			mkExp(r.F2, func(re, x silver.Exp) silver.Exp {
+				return silver.NewNeCmp(re, x, silver.NoPosition, silver.NoInfo, silver.NoTrafos)
+			})))
+	}
+	for _, rs := range refSets.Entries() {
+		disjointnessAssumptions = append(disjointnessAssumptions, rt.T2[Term](NotObj.Apply(SetInObj.Apply(rt.Tuple2[Term, Term]{F1: ref, F2: rs.F1})),
+			mkExp(rs.F2, func(re, x silver.Exp) silver.Exp {
+				return silver.NewNot(silver.NewAnySetContains(re, x, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
+					silver.NoPosition, silver.NoInfo, silver.NoTrafos)
+			})))
+	}
+	for _, rs := range refSeqs.Entries() {
+		disjointnessAssumptions = append(disjointnessAssumptions, rt.T2[Term](NotObj.Apply(SeqInObj.Apply(rt.Tuple2[Term, Term]{F1: rs.F1, F2: ref})),
+			mkExp(rs.F2, func(re, x silver.Exp) silver.Exp {
+				return silver.NewNot(silver.NewSeqContains(re, x, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
+					silver.NoPosition, silver.NoInfo, silver.NoTrafos)
+			})))
 	}
 
-	/* Collect all Ref/Set[Ref]/Seq[Ref]-typed terms from heap chunks */
-	for _, c := range s.H().Values() {
-		switch ch := c.(type) {
-		case *BasicChunk:
-			for _, e := range ch.ArgsExp().Get() {
-				collect(e)
-			}
-		case *QuantifiedFieldChunk:
-			if ch.SingletonRcvrExp().IsDefined() {
-				collect(ch.SingletonRcvrExp().Get())
-			}
-		}
-	}
-
-	disjointnessAssumptions := rt.NewBuffer[silver.Exp]()
-
-	for _, r := range refs.ToSeq() {
-		disjointnessAssumptions.Append(silver.NewNeCmp(ref, r, silver.NoPosition, silver.NoInfo, silver.NoTrafos))
-	}
-	for _, rs := range refSets.ToSeq() {
-		disjointnessAssumptions.Append(silver.NewNot(
-			silver.NewAnySetContains(ref, rs, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
-			silver.NoPosition, silver.NoInfo, silver.NoTrafos))
-	}
-	for _, rs := range refSeqs.ToSeq() {
-		disjointnessAssumptions.Append(silver.NewNot(
-			silver.NewSeqContains(ref, rs, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
-			silver.NoPosition, silver.NoInfo, silver.NoTrafos))
-	}
-
-	return disjointnessAssumptions.ToSeq()
+	return disjointnessAssumptions
 }
 
 // Subterms: def subterms(t: Term): Seq[Term]

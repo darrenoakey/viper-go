@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/verifier/Verifier.scala
 
@@ -10,7 +10,6 @@ package silicon
 
 import (
 	"fmt"
-	"strings"
 	"sync/atomic"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
@@ -67,14 +66,14 @@ type Verifier interface {
 	ErrorsReportedSoFar() *AtomicInteger
 
 	GetDebugOldLabel(s *State, pos silver.Position, h rt.Option[Heap]) string
-	GetDebugHeapLabel(s *State, h rt.Option[Heap]) rt.Option[string]
-	RecordHeap(s *State, parentLabel string, cause HeapCause, oldPCS PathConditionStack) *State
-	RecordHeap2(s *State, currentLabel string, parentLabel string, cause HeapCause, oldPCS PathConditionStack) *State
-	StartKeyHeap(s *State, parentLabel string, cause HeapCause) *State
+	GetDebugHeapLabel(s *State, h rt.Option[Heap]) rt.Option[HeapLabel]
+	RecordHeap(s *State, parentLabel HeapLabel, cause HeapCause, oldPCS PathConditionStack) *State
+	RecordHeap2(s *State, currentLabel HeapLabel, parentLabel HeapLabel, cause HeapCause, oldPCS PathConditionStack) *State
+	StartKeyHeap(s *State, parentLabel HeapLabel, cause HeapCause) *State
 	RecordIntermediateHeap(s *State) *State
 	RecordIntermediateHeap2(s *State, cause HeapCause) *State
 	FinishKeyHeap(s *State) *State
-	MergeHeapRecord(s *State, kv rt.Tuple2[string, *HeapRecord]) *State
+	MergeHeapRecord(s *State, kv rt.Tuple2[HeapLabel, *HeapRecord]) *State
 
 	ReportFurtherErrors() bool
 }
@@ -105,19 +104,19 @@ func (b *VerifierBase) GetDebugOldLabel(s *State, pos silver.Position, h rt.Opti
 	return b.heapRecorder().GetDebugOldLabel(s, b.thisVerifier, pos, h)
 }
 
-func (b *VerifierBase) GetDebugHeapLabel(s *State, h rt.Option[Heap]) rt.Option[string] {
+func (b *VerifierBase) GetDebugHeapLabel(s *State, h rt.Option[Heap]) rt.Option[HeapLabel] {
 	return b.heapRecorder().GetDebugHeapLabel(s, b.thisVerifier, h)
 }
 
-func (b *VerifierBase) RecordHeap(s *State, parentLabel string, cause HeapCause, oldPCS PathConditionStack) *State {
-	return b.heapRecorder().RecordHeap(s, b.thisVerifier, rt.None[string](), parentLabel, cause, oldPCS, b.thisVerifier.Decider().Pcs().Duplicate())
+func (b *VerifierBase) RecordHeap(s *State, parentLabel HeapLabel, cause HeapCause, oldPCS PathConditionStack) *State {
+	return b.heapRecorder().RecordHeap(s, b.thisVerifier, rt.None[HeapLabel](), parentLabel, cause, oldPCS, b.thisVerifier.Decider().Pcs().Duplicate())
 }
 
-func (b *VerifierBase) RecordHeap2(s *State, currentLabel string, parentLabel string, cause HeapCause, oldPCS PathConditionStack) *State {
+func (b *VerifierBase) RecordHeap2(s *State, currentLabel HeapLabel, parentLabel HeapLabel, cause HeapCause, oldPCS PathConditionStack) *State {
 	return b.heapRecorder().RecordHeap(s, b.thisVerifier, rt.Some(currentLabel), parentLabel, cause, oldPCS, b.thisVerifier.Decider().Pcs().Duplicate())
 }
 
-func (b *VerifierBase) StartKeyHeap(s *State, parentLabel string, cause HeapCause) *State {
+func (b *VerifierBase) StartKeyHeap(s *State, parentLabel HeapLabel, cause HeapCause) *State {
 	return b.heapRecorder().StartKeyHeap(s, parentLabel, cause, b.thisVerifier.Decider().Pcs().Duplicate())
 }
 
@@ -133,7 +132,7 @@ func (b *VerifierBase) FinishKeyHeap(s *State) *State {
 	return b.heapRecorder().FinishKeyHeap(s, b.thisVerifier, b.thisVerifier.Decider().Pcs().Duplicate())
 }
 
-func (b *VerifierBase) MergeHeapRecord(s *State, kv rt.Tuple2[string, *HeapRecord]) *State {
+func (b *VerifierBase) MergeHeapRecord(s *State, kv rt.Tuple2[HeapLabel, *HeapRecord]) *State {
 	return b.heapRecorder().MergeHeapRecord(s, kv.F1, kv.F2)
 }
 
@@ -174,12 +173,12 @@ func NewDebugHeapRecorder() *DebugHeapRecorder {
 }
 
 // Returns Left for an existing label or Right when it made a new label.
-func (r *DebugHeapRecorder) getOrMakeHeapLabel(s *State, v Verifier, h rt.Option[Heap]) rt.Either[string, string] {
+func (r *DebugHeapRecorder) getOrMakeHeapLabel(s *State, v Verifier, h rt.Option[Heap]) rt.Either[HeapLabel, HeapLabel] {
 	if label, ok := r.GetDebugHeapLabel(s, v, h).Unpack(); ok {
-		return rt.Left[string, string](label)
+		return rt.Left[HeapLabel, HeapLabel](label)
 	}
 	counter := r.debugHeapCounter.GetAndIncrement()
-	return rt.Right[string, string](fmt.Sprintf("debug@%d", counter))
+	return rt.Right[HeapLabel, HeapLabel](NewDebugLabel(counter))
 }
 
 /** Returns debug label for the current expression in the given heap.
@@ -194,23 +193,23 @@ func (r *DebugHeapRecorder) GetDebugOldLabel(s *State, v Verifier, pos silver.Po
 	} else {
 		posString = "l:unknown"
 	}
-	heapLabel := r.GetDebugHeapLabel(s, v, h).GetOrElse(func() string { return "unrecordedHeap" })
+	heapLabel := r.GetDebugHeapLabel(s, v, h).GetOrElse(func() HeapLabel { return MissingLabel }).Label()
 	return heapLabel + "#" + posString
 }
 
 /** Returns the label for a given heap, or None if the heap has not been recorded.
  * In case of multiple matches, prefer labelled key heaps then debug key heaps, then tempHeaps, then childrenHeaps.
  */
-func (r *DebugHeapRecorder) GetDebugHeapLabel(s *State, v Verifier, h rt.Option[Heap]) rt.Option[string] {
+func (r *DebugHeapRecorder) GetDebugHeapLabel(s *State, v Verifier, h rt.Option[Heap]) rt.Option[HeapLabel] {
 	heap := h.GetOrElse(func() Heap { return MagicWandSupporter.GetEvalHeap(s, v) })
 
-	equalKeyHeaps := []string{}
+	equalKeyHeaps := []HeapLabel{}
 	for _, kv := range s.DebugOldHeaps().Entries() {
 		if heap.EqualChunks(kv.F2.Heap()) {
 			equalKeyHeaps = append(equalKeyHeaps, kv.F1)
 		}
 	}
-	debugs, labelled := rt.Partition(equalKeyHeaps, func(label string) bool { return strings.Contains(label, "debug") })
+	debugs, labelled := rt.Partition(equalKeyHeaps, func(label HeapLabel) bool { _, ok := label.(*DebugLabel); return ok })
 
 	if len(labelled) != 0 {
 		return rt.LastOption(labelled)
@@ -218,8 +217,8 @@ func (r *DebugHeapRecorder) GetDebugHeapLabel(s *State, v Verifier, h rt.Option[
 		return rt.LastOption(debugs)
 	}
 
-	equalIntermediateHeaps := func(heaps rt.Map[string, *IntermediateHeapRecord]) []string {
-		labels := []string{}
+	equalIntermediateHeaps := func(heaps rt.Map[HeapLabel, *IntermediateHeapRecord]) []HeapLabel {
+		labels := []HeapLabel{}
 		for _, kv := range heaps.Entries() {
 			if heap.EqualChunks(kv.F2.Heap()) {
 				labels = append(labels, kv.F1)
@@ -228,10 +227,10 @@ func (r *DebugHeapRecorder) GetDebugHeapLabel(s *State, v Verifier, h rt.Option[
 		return labels
 	}
 
-	equalChildHeaps := rt.FlatMap(s.DebugOldHeaps().Entries(), func(kv rt.Tuple2[string, *HeapRecord]) []string {
+	equalChildHeaps := rt.FlatMap(s.DebugOldHeaps().Entries(), func(kv rt.Tuple2[HeapLabel, *HeapRecord]) []HeapLabel {
 		return equalIntermediateHeaps(kv.F2.IntermediateHeaps())
 	})
-	equalTempHeaps := []string{}
+	equalTempHeaps := []HeapLabel{}
 	if temp, ok := s.TemporaryHeapRecord().Unpack(); ok {
 		equalTempHeaps = equalIntermediateHeaps(temp.F4)
 	}
@@ -249,11 +248,11 @@ func (r *DebugHeapRecorder) branchCondDiff(oldPCS PathConditionStack, newPCS Pat
 }
 
 // Record a heap as a key heap with no intermediates
-func (r *DebugHeapRecorder) RecordHeap(s *State, v Verifier, currentLabel rt.Option[string], parentLabel string, cause HeapCause,
+func (r *DebugHeapRecorder) RecordHeap(s *State, v Verifier, currentLabel rt.Option[HeapLabel], parentLabel HeapLabel, cause HeapCause,
 	oldPCS PathConditionStack, newPCS PathConditionStack) *State {
 	// Scala: lazy val branchConds, lazy val heapRecord; each path below uses the record at most once
 	heapRecord := func() *HeapRecord {
-		return NewHeapRecord(MagicWandSupporter.GetEvalHeap(s, v), parentLabel, cause, r.branchCondDiff(oldPCS, newPCS), rt.EmptyMap[string, *IntermediateHeapRecord]())
+		return NewHeapRecord(MagicWandSupporter.GetEvalHeap(s, v), parentLabel, cause, r.branchCondDiff(oldPCS, newPCS), rt.EmptyMap[HeapLabel, *IntermediateHeapRecord]())
 	}
 
 	if label, ok := currentLabel.Unpack(); ok {
@@ -266,9 +265,9 @@ func (r *DebugHeapRecorder) RecordHeap(s *State, v Verifier, currentLabel rt.Opt
 	return s.Copy(func(c *StateFields) { c.debugOldHeaps = s.DebugOldHeaps().Updated(newLabel.RightGet(), heapRecord()) })
 }
 
-func (r *DebugHeapRecorder) StartKeyHeap(s *State, parentLabel string, cause HeapCause, pcs PathConditionStack) *State {
+func (r *DebugHeapRecorder) StartKeyHeap(s *State, parentLabel HeapLabel, cause HeapCause, pcs PathConditionStack) *State {
 	return s.Copy(func(c *StateFields) {
-		c.temporaryHeapRecord = rt.Some(rt.T4(parentLabel, cause, pcs, rt.EmptyMap[string, *IntermediateHeapRecord]()))
+		c.temporaryHeapRecord = rt.Some(rt.T4(parentLabel, cause, pcs, rt.EmptyMap[HeapLabel, *IntermediateHeapRecord]()))
 	})
 }
 
@@ -292,7 +291,7 @@ func (r *DebugHeapRecorder) FinishKeyHeap(s *State, v Verifier, newPCS PathCondi
 	parentLabel, cause, oldPCS, interHeaps := temp.F1, temp.F2, temp.F3, temp.F4
 	h := MagicWandSupporter.GetEvalHeap(s, v)
 
-	withKeyHeap := func(label string, record *HeapRecord) *State {
+	withKeyHeap := func(label HeapLabel, record *HeapRecord) *State {
 		return s.Copy(func(c *StateFields) {
 			c.debugOldHeaps = s.DebugOldHeaps().Updated(label, record)
 			c.temporaryHeapRecord = rt.None[stateTemporaryRecord]()
@@ -320,7 +319,7 @@ func (r *DebugHeapRecorder) FinishKeyHeap(s *State, v Verifier, newPCS PathCondi
 	return withKeyHeap(label.RightGet(), keyHeap)
 }
 
-func (r *DebugHeapRecorder) MergeHeapRecord(s *State, label string, record *HeapRecord) *State {
+func (r *DebugHeapRecorder) MergeHeapRecord(s *State, label HeapLabel, record *HeapRecord) *State {
 	if sRecord, ok := s.DebugOldHeaps().Get(label).Unpack(); ok {
 		if rt.Equal(sRecord, record) {
 			return s
