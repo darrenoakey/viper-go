@@ -64,11 +64,12 @@ func testCfg(next [][]int, loopHead func(int) bool) *SilverCfg {
 	return NewSilverCfg(blocks, edges, blocks[0], rt.None[SilverBlock]())
 }
 
-// TestJoinPointsMatchUnmemoizedSearch uses random graphs in which every cycle passes through a loop head, as in the
-// graphs that CfgGenerator and LoopDetector produce.
+// TestJoinPointsMatchUnmemoizedSearch uses random graphs in which every cycle passes through a loop head. Some of their
+// loops can be entered past the head, which Viper's own graphs do not have. There the search can end with a join point
+// that belongs to no branch, and JoinPoints would reject the graph, so the test compares the results of the search.
 func TestJoinPointsMatchUnmemoizedSearch(t *testing.T) {
 	random := rand.New(rand.NewPCG(949, 1))
-	joins, loops := 0, 0
+	joins, loops, rejected := 0, 0, 0
 	for range 3000 {
 		n := 2 + random.IntN(11)
 		next := make([][]int, n)
@@ -89,9 +90,16 @@ func TestJoinPointsMatchUnmemoizedSearch(t *testing.T) {
 			}
 		}
 		cfg := testCfg(next, func(i int) bool { return heads[i] })
-		_, want := joinPointsWithoutMemo([]SilverBlock{cfg.Entry()}, nil, nil, cfg.Successors)
-		if got := cfg.JoinPoints(); !rt.Equal(got, want.ToMap()) {
-			t.Fatalf("graph %v, loop heads %v:\n got %v\nwant %v", next, heads, got, want)
+		entry := []SilverBlock{cfg.Entry()}
+		wantLast, want := joinPointsWithoutMemo(entry, nil, nil, cfg.Successors)
+		last, got := cfg.findJoinPoint(entry, nil, nil, cfg.Successors, rt.NewMutMap[joinPointKey, joinPointResult]())
+		if !rt.Equal(last, wantLast) || !rt.Equal(got.ToMap(), want.ToMap()) {
+			t.Fatalf("graph %v, loop heads %v:\n got %v, %v\nwant %v, %v", next, heads, last, got, wantLast, want)
+		}
+		if wantLast.IsDefined() {
+			rejected++
+		} else if !rt.Equal(cfg.JoinPoints(), want.ToMap()) {
+			t.Fatalf("graph %v, loop heads %v: JoinPoints() = %v, want %v", next, heads, cfg.JoinPoints(), want)
 		}
 		joins += want.Len()
 		loops += len(heads)
@@ -99,7 +107,7 @@ func TestJoinPointsMatchUnmemoizedSearch(t *testing.T) {
 	if joins == 0 || loops == 0 {
 		t.Fatalf("the graphs have %d join points and %d loop heads", joins, loops)
 	}
-	t.Logf("%d join points, %d loop heads", joins, loops)
+	t.Logf("%d join points, %d loop heads, %d graphs that JoinPoints rejects", joins, loops, rejected)
 }
 
 // TestJoinPointsOfSharedBranches: both blocks of a layer branch to both blocks of the next one, so that the search
