@@ -16,6 +16,7 @@ import (
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 	"github.com/darrenoakey/viper-go/silver"
 )
 
@@ -321,10 +322,10 @@ func VerificationManager_GetInFuture(self VerificationManager, f func() any) Job
 	var future JobFuture[struct{}]
 	if futureAst, ok := self.verificationManagerMixin().futureAst.Unpack(); ok {
 		// `andThen` only starts the delay: it completes with the original result and does not await the delayed future.
-		p := newJobPromise[struct{}]()
-		jobFutureOnComplete[struct{}](self.Ec().Execute, lspUnitValues{futureAst}, func(v struct{}, err error) {
+		p := core.NewPromise[struct{}]()
+		core.FutureOnComplete[struct{}](self.Ec().Execute, lspUnitValues{futureAst}, func(v struct{}, err error) {
 			VerificationManager_Delay(self, 10, func() any { return err })
-			p.tryComplete(v, err)
+			p.TryComplete(v, err)
 		})
 		future = p
 	} else {
@@ -338,11 +339,11 @@ func VerificationManager_GetInFuture(self VerificationManager, f func() any) Job
 }
 
 func VerificationManager_Delay[T any](self VerificationManager, ms int, block func() T) JobFuture[T] {
-	p := newJobPromise[T]()
+	p := core.NewPromise[T]()
 	time.AfterFunc(time.Duration(ms)*time.Millisecond, func() {
 		self.Ec().Execute(func() {
 			v, err := rt.Try(block)
-			p.tryComplete(v, err)
+			p.TryComplete(v, err)
 		})
 	})
 	return p
@@ -371,15 +372,15 @@ func VerificationManager_Stop(self VerificationManager) UnitFuture {
 	}
 	coordinator.Logger().Info("Aborting running verification.")
 	self.SetIs_aborting(true)
-	stopped := newJobPromise[struct{}]()
-	jobFutureOnComplete(self.Ec().Execute, coordinator.Server().StopVerification(verJob, rt.Some(coordinator.LocalLogger())), func(_ bool, err error) {
+	stopped := core.NewPromise[struct{}]()
+	core.FutureOnComplete(self.Ec().Execute, coordinator.Server().StopVerification(verJob, rt.Some(coordinator.LocalLogger())), func(_ bool, err error) {
 		if err == nil {
 			self.SetIs_verifying(false)
 			self.SetLastSuccess(VerificationSuccess.Aborted())
 		} else {
 			coordinator.Logger().Debug(fmt.Sprintf("Error aborting verification of %s: %s", self.Filename(), rt.Str(err)))
 		}
-		stopped.tryComplete(struct{}{}, err)
+		stopped.TryComplete(struct{}{}, err)
 	})
 	var stop UnitFuture = lspUnitResult{stopped}
 	self.verificationManagerMixin().futureCancel = rt.Some(stop)

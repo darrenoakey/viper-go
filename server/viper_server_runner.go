@@ -18,6 +18,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 type ViperServerRunnerT struct{ viperServerHttp *ViperHttpServer }
@@ -30,7 +31,7 @@ func (r *ViperServerRunnerT) SetViperServerHttp(v *ViperHttpServer) { r.viperSer
 func (r *ViperServerRunnerT) Main(args []string) {
 	fmt.Printf("%s %s\n", BuildInfo.ProjectName(), BuildInfo.ProjectVersionExtended())
 	config := NewViperConfig(args)
-	executor := NewDefaultVerificationExecutionContext("Actor_System", "thread", rt.Some(config.NThreads().Apply()))
+	executor := core.NewDefaultVerificationExecutionContext("Actor_System", "thread", rt.Some(config.NThreads().Apply()))
 	if config.ServerMode().Apply() == config.SERVER_MODE_LSP() {
 		r.runLspServer(config, executor)
 	} else if config.ServerMode().Apply() == config.SERVER_MODE_HTTP() {
@@ -151,15 +152,15 @@ func unitFutureSequence(fs []UnitFuture) UnitFuture {
 	if len(fs) == 0 {
 		return unitFutureSuccessful()
 	}
-	result := newUnitPromise()
+	result := core.NewUnitPromise()
 	var pending atomic.Int64
 	pending.Store(int64(len(fs)))
 	for _, f := range fs {
-		unitFutureOnComplete(onCallingThread, f, func(failure any) {
+		core.UnitFutureOnComplete(core.OnCallingThread, f, func(failure any) {
 			if failure != nil {
-				result.tryComplete(rt.AsError(failure))
+				result.TryComplete(rt.AsError(failure))
 			} else if pending.Add(-1) == 0 {
-				result.tryComplete(nil)
+				result.TryComplete(nil)
 			}
 		})
 	}

@@ -9,17 +9,10 @@
 package server
 
 import (
-	"bytes"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"math"
-	"regexp"
 	"sort"
-	"strconv"
-	"strings"
 	"unicode/utf16"
 
+	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
 )
 
@@ -27,157 +20,11 @@ type CommonT struct{ _ byte }
 
 var Common = &CommonT{}
 
-// LSP4J shapes used at the Common.scala boundary.
-type LSPPosition struct {
-	Line      int `json:"line"`
-	Character int `json:"character"`
-}
-type LSPRange struct {
-	Start *LSPPosition `json:"start"`
-	End   *LSPPosition `json:"end"`
-}
-type LSPLocation struct {
-	URI   string    `json:"uri"`
-	Range *LSPRange `json:"range"`
-}
-
-// LSP4J Position fields are primitive Java ints. Preserve case-sensitive,
-// ordered reflection assignment: JSON null leaves an existing primitive
-// untouched, including when it follows a duplicate field with a value.
-func nativeLSPRecordFields(data []byte, accept func(string, json.RawMessage) error) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	tag, err := decoder.Token()
-	if err != nil {
-		return err
-	}
-	if tag != json.Delim('{') {
-		return fmt.Errorf("Expected a JSON object")
-	}
-	for decoder.More() {
-		name, err := decoder.Token()
-		if err != nil {
-			return err
-		}
-		var raw json.RawMessage
-		if err = decoder.Decode(&raw); err != nil {
-			return err
-		}
-		if err = accept(name.(string), raw); err != nil {
-			return err
-		}
-	}
-	if _, err = decoder.Token(); err != nil {
-		return err
-	}
-	return nil
-}
-
-// OpenJDK FloatingDecimal accepts decimal and hexadecimal floating-point
-// syntax, optional type suffixes, and the exact NaN/Infinity spellings.
-// Java String.trim strips every code unit <= U+0020, not Unicode space.
-var nativeJavaDecimalFloat = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?[fFdD]?$`)
-var nativeJavaHexFloat = regexp.MustCompile(`^[+-]?0[xX](?:[0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?|\.[0-9a-fA-F]+)[pP][+-]?[0-9]+[fFdD]?$`)
-
-func nativeJavaParseDouble(raw string) (float64, error) {
-	value := strings.TrimFunc(raw, func(r rune) bool { return r <= 0x20 })
-	switch value {
-	case "NaN", "+NaN", "-NaN":
-		return math.NaN(), nil
-	case "Infinity", "+Infinity":
-		return math.Inf(1), nil
-	case "-Infinity":
-		return math.Inf(-1), nil
-	}
-	if !nativeJavaDecimalFloat.MatchString(value) && !nativeJavaHexFloat.MatchString(value) {
-		return 0, fmt.Errorf("For input string: %q", value)
-	}
-	if strings.ContainsRune("fFdD", rune(value[len(value)-1])) {
-		value = value[:len(value)-1]
-	}
-	number, err := strconv.ParseFloat(value, 64)
-	if errors.Is(err, strconv.ErrRange) {
-		return number, nil
-	}
-	return number, err
-}
-
-// Gson's boxed Integer adapter accepts number tokens or string numbers and
-// JsonReader.nextInt checks signed Int width and integrality.
-func nativeIDEBoxedInt(raw json.RawMessage) (int, bool, error) {
-	raw = bytes.TrimSpace(raw)
-	if bytes.Equal(raw, []byte("null")) {
-		return 0, true, nil
-	}
-	value := string(raw)
-	if len(raw) > 0 && raw[0] == '"' {
-		if err := json.Unmarshal(raw, &value); err != nil {
-			return 0, false, err
-		}
-	}
-	if number, ok := commonJavaTryParseInt(value); ok {
-		return number, false, nil
-	}
-	number, err := nativeJavaParseDouble(value)
-	if err != nil || math.IsNaN(number) || number < -2147483648 || number > 2147483647 || float64(int32(number)) != number {
-		return 0, false, fmt.Errorf("Expected an int but was %s", value)
-	}
-	return int(number), false, nil
-}
-func (pos LSPPosition) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Line      int32 `json:"line"`
-		Character int32 `json:"character"`
-	}{int32(pos.Line), int32(pos.Character)})
-}
-func (pos *LSPPosition) UnmarshalJSON(data []byte) error {
-	var value LSPPosition
-	if err := nativeLSPRecordFields(data, func(name string, raw json.RawMessage) error {
-		var dest *int
-		switch name {
-		case "line":
-			dest = &value.Line
-		case "character":
-			dest = &value.Character
-		default:
-			return nil
-		}
-		integer, missing, err := nativeIDEBoxedInt(raw)
-		if err != nil {
-			return err
-		}
-		if !missing {
-			*dest = integer
-		}
-		return nil
-	}); err != nil {
-		return err
-	}
-	*pos = value
-	return nil
-}
-func (r LSPRange) MarshalJSON() ([]byte, error) {
-	return json.Marshal(struct {
-		Start *LSPPosition `json:"start,omitempty"`
-		End   *LSPPosition `json:"end,omitempty"`
-	}{r.Start, r.End})
-}
-func (r *LSPRange) UnmarshalJSON(data []byte) error {
-	var value LSPRange
-	if err := nativeLSPRecordFields(data, func(name string, raw json.RawMessage) error {
-		switch name {
-		case "start":
-			return json.Unmarshal(raw, &value.Start)
-		case "end":
-			return json.Unmarshal(raw, &value.End)
-		default:
-			return nil
-		}
-	}); err != nil {
-		return err
-	}
-	*r = value
-	return nil
-}
+// Common.scala uses these LSP4J types directly. Keep the same identity as
+// request parameters, document services and the LSP4J Gson wire codec.
+type LSPPosition = lsp4j.Position
+type LSPRange = lsp4j.Range
+type LSPLocation = lsp4j.Location
 
 // JVM Character methods in this Scala source take a single Char rather
 // than a Unicode code point. Only the Unicode 10 BMP classifications apply.

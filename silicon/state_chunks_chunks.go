@@ -708,6 +708,7 @@ func NewMagicWandIdentifier(ghostFreeWand *silver.MagicWand, hashCode int) *Magi
 
 func (x *MagicWandIdentifier) GhostFreeWand() *silver.MagicWand { return x.ghostFreeWand }
 func (x *MagicWandIdentifier) HashCode() int32                  { return int32(x.hashCode) }
+func (x *MagicWandIdentifier) ScalaHashCode() (uint32, bool)    { return rt.ScalaHash(x.hashCode) }
 func (*MagicWandIdentifier) Is_ChunkIdentifer()                 {}
 func (*MagicWandIdentifier) ProductPrefix() string              { return "MagicWandIdentifier" }
 func (x *MagicWandIdentifier) ProductElements() []any           { return []any{x.ghostFreeWand} }

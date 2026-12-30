@@ -8,6 +8,8 @@
 
 package server
 
+import "github.com/darrenoakey/viper-go/server/core"
+
 // --- Actor: MessageActor ---
 
 type QueueActorObjT struct{ _ byte }
@@ -33,25 +35,13 @@ func (a *QueueActor) Receive(ctx ActorContext, msg any) bool {
 		ctx.Sender().Tell(offerStatus)
 	case *FinalBackendReport:
 		a.queue.Complete()
-		ctx.Self().Tell(PoisonPill)
+		ctx.Self().Tell(core.PoisonPill)
 	default:
 	}
 	return true
 }
 
-// Narrow actor and stream contracts required by the original queue code.
-// The corresponding native Akka runtime binding is separate.
-type Actor interface{ Receive(ActorContext, any) bool }
-type ActorRef interface{ Tell(any) }
-type ActorContext interface {
-	Sender() ActorRef
-	Self() ActorRef
-}
-type ActorProps struct{ Create func() Actor }
-type poisonPillT struct{ _ byte }
-
-var PoisonPill = &poisonPillT{}
-
+// Narrow stream contracts required by the original queue code; the actor contracts are in package core.
 type SourceQueueWithComplete[T any] interface {
 	Offer(T) JobFuture[QueueOfferResult]
 	Complete()

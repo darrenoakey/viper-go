@@ -34,4 +34,6 @@ Checks on pull requests run with read access and without secrets. Never add a `p
 
 ## Test coverage to add
 
-Today two Silver programs run. Next are the rest of Silver's `src/test/resources`, then Silicon's own tests, each unchanged from the pinned commits, and finally Gobra's regression suite once Gobra can use this port.
+`tools/run_upstream_suite.py` runs the test programs of all 13 `SiliconTests*` classes, unchanged from the pinned commits and with upstream's rules for matching errors. CI runs them with both Z3 routes. `upstream/suite-known.tsv` lists the programs on which Silicon in Scala fails as well, each with the expected problem. A failure that is not listed there fails CI, and so does a listed program that no longer fails.
+
+Still to add: Silicon's and Silver's other test classes, for example counterexamples, error messages and plugins, and finally Gobra's regression suite once Gobra can use this port.

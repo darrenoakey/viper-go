@@ -60,6 +60,9 @@ func (x *Trigger) Equals(other any) bool {
 // HashCode: StructuralEqualityUnaryOp.hashCode = p.hashCode
 func (x *Trigger) HashCode() int32 { return rt.Hash(x.p) }
 
+// ScalaHashCode is p.hashCode with the hashes of Scala.
+func (x *Trigger) ScalaHashCode() (uint32, bool) { return rt.ScalaHash(x.p) }
+
 // TriggerObjT: object Trigger extends (Seq[Term] => Trigger)
 type TriggerObjT struct{ _ byte }
 
@@ -110,6 +113,21 @@ func (*TriggerGenerator) Transform(root Term, f rt.PF[Term, Term]) Term {
 	recursive := func(t Term) bool { _, ok := f(t); return !ok }
 	return UtilsPkgObj.Transform(root, f, recursive, rt.EmptyPF[Term, Term]())
 }
+
+// TransformTriggerArgument uses the default Term.transform recursion contract
+// for the inferred-trigger replacement. Transform applies pre before asking
+// recursive about the original node; the second check must only run the guard.
+func (*TriggerGenerator) TransformTriggerArgument(root Term, isDefinedAt func(Term) bool, replace func(Term) Term) Term {
+	pre := func(t Term) (Term, bool) {
+		if isDefinedAt(t) {
+			return replace(t), true
+		}
+		return nil, false
+	}
+	recursive := func(original Term) bool { return !isDefinedAt(original) }
+	return UtilsPkgObj.Transform(root, pre, recursive, rt.EmptyPF[Term, Term]())
+}
+
 func (*TriggerGenerator) Quantification_vars(q *Quantification) []*Var { return q.Vars() }
 func (*TriggerGenerator) Exp_typ(term Term) Sort                       { return term.Sort() }
 func (*TriggerGenerator) Var(id string, sort Sort) *Var {

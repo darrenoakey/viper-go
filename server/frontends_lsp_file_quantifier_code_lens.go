@@ -10,9 +10,11 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf16"
 
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
@@ -35,15 +37,68 @@ type QuantifierCodeLensMixin struct {
 	locker sync.Mutex
 	// Quantifier chosen triggers
 	quantifierMap *rt.MutMap[*RangePosition, rt.Tuple4[rt.Tuple2[int, int], int, int, int]]
-	changed       *rt.MutSet[string]
+	changed       quantifierRefreshURIs
 	lastRefresh   int64
 	refreshRate   int64
+}
+
+// quantifierRefreshURIs keeps the Scala 2.13.18 mutable.HashSet[String]
+// traversal used by doRefresh. All access is under the mixin's locker.
+type quantifierRefreshURIs struct {
+	uris     []string
+	hashes   map[string]int32
+	capacity int
+}
+
+func (s *quantifierRefreshURIs) add(uri string) {
+	if s.capacity == 0 {
+		s.capacity = 16
+		s.hashes = make(map[string]int32)
+	}
+	// HashSet.add may grow even for a duplicate; clear retains the capacity.
+	if len(s.uris)+1 >= 3*s.capacity/4 {
+		s.capacity *= 2
+	}
+	if _, exists := s.hashes[uri]; !exists {
+		s.hashes[uri] = quantifierURIHash(uri)
+		s.uris = append(s.uris, uri)
+	}
+}
+
+func (s *quantifierRefreshURIs) inBucketOrder() []string {
+	out := slices.Clone(s.uris)
+	slices.SortStableFunc(out, func(a, b string) int {
+		ha, hb := s.hashes[a], s.hashes[b]
+		ba, bb := uint32(ha)&uint32(s.capacity-1), uint32(hb)&uint32(s.capacity-1)
+		switch {
+		case ba < bb || (ba == bb && ha < hb):
+			return -1
+		case ba > bb || (ba == bb && ha > hb):
+			return 1
+		default:
+			return 0 // equal hashes retain their insertion order within a bucket
+		}
+	})
+	return out
+}
+
+func quantifierURIHash(uri string) int32 {
+	var hash uint32
+	for _, unit := range utf16.Encode([]rune(uri)) {
+		hash = 31*hash + uint32(unit) // String.hashCode
+	}
+	return int32(hash ^ (hash >> 16)) // HashSet.improveHash
+}
+
+func (s *quantifierRefreshURIs) clear() {
+	clear(s.hashes)
+	s.uris = nil
 }
 
 // InitQuantifierCodeLens runs the trait body.
 func (q *QuantifierCodeLensMixin) InitQuantifierCodeLens(_ QuantifierCodeLens) {
 	q.quantifierMap = rt.NewMutMap[*RangePosition, rt.Tuple4[rt.Tuple2[int, int], int, int, int]]()
-	q.changed = rt.NewMutSet[string]()
+	q.changed = quantifierRefreshURIs{}
 	q.lastRefresh = 0
 	q.refreshRate = 1000
 }
@@ -110,17 +165,17 @@ func (q *QuantifierCodeLensMixin) doRefresh(self QuantifierCodeLens) {
 
 // doRefreshLocked is the body of doRefresh; Scala monitors are re-entrant and scheduleRefresh already holds the lock.
 func (q *QuantifierCodeLensMixin) doRefreshLocked(self QuantifierCodeLens) {
-	for _, uri := range q.changed.ToSeq() {
+	for _, uri := range q.changed.inBucketOrder() {
 		self.GetInProject(uri).CodeLensContainer().OnUpdate()()
 	}
-	q.changed.Clear()
+	q.changed.clear()
 	q.lastRefresh = time.Now().UnixMilli()
 }
 
 // scheduleRefresh must be called with the lock held.
 func (q *QuantifierCodeLensMixin) scheduleRefresh(self QuantifierCodeLens, uri string) {
-	wasEmpty := q.changed.IsEmpty()
-	q.changed.Add(uri)
+	wasEmpty := len(q.changed.uris) == 0
+	q.changed.add(uri)
 	if wasEmpty {
 		delta := time.Now().UnixMilli() - q.lastRefresh
 		if delta > q.refreshRate {

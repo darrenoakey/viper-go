@@ -421,6 +421,7 @@ type CondFlyweight struct {
 	self                    any
 	equalityDefiningMembers any
 	hashCode                rt.Lazy[int32]
+	scalaHashCode           rt.Lazy[rt.Option[uint32]]
 	toString                rt.Lazy[string]
 }
 
@@ -460,6 +461,22 @@ func (c *CondFlyweight) HashCode() int32 {
 		}
 		return rt.Hash(rt.Tuple2[string, any]{F1: reflect.TypeOf(c.self).String(), F2: c.equalityDefiningMembers})
 	})
+}
+
+// ScalaHashCode is hashCode with the hashes of Scala, for traversals of sets of terms. There is none with
+// useFlyweight: System.identityHashCode differs between runs of the original, and so does its order.
+func (c *CondFlyweight) ScalaHashCode() (uint32, bool) {
+	return c.scalaHashCode.Get(func() rt.Option[uint32] {
+		if VerifierObj.Config().UseFlyweight() {
+			return rt.None[uint32]()
+		}
+		// All implementations are top-level classes of this package, with the same name in Go.
+		h, ok := rt.ScalaHash(rt.T2("viper.silicon.state.terms."+reflect.TypeOf(c.self).Elem().Name(), c.equalityDefiningMembers))
+		if !ok {
+			return rt.None[uint32]()
+		}
+		return rt.Some(h)
+	}).Unpack()
 }
 
 // String: override lazy val toString

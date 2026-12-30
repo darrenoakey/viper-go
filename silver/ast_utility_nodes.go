@@ -196,7 +196,10 @@ func (*NodesT) Subnodes(n Node) []Node {
 		case *FuncApp:
 			subnodesWithType = rt.Up[Node](e.Args())
 		case *DomainFuncApp:
-			subnodesWithType = rt.Concat(rt.Up[Node](e.Args()), rt.Up[Node](e.TypVarMap().Keys()), rt.Up[Node](e.TypVarMap().Values()))
+			typVarMap := rt.ScalaMapEntries(e.TypVarMap())
+			subnodesWithType = rt.Concat(rt.Up[Node](e.Args()),
+				rt.Map1(typVarMap, func(kv rt.Tuple2[*TypeVar, Type]) Node { return kv.F1 }),
+				rt.Map1(typVarMap, func(kv rt.Tuple2[*TypeVar, Type]) Node { return kv.F2 }))
 		case *BackendFuncApp:
 			subnodesWithType = rt.Up[Node](e.Args())
 

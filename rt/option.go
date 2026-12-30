@@ -182,9 +182,17 @@ func (e Either[L, R]) FlatMap[B any](f func(R) Either[L, B]) Either[L, B] {
 }
 func (e Either[L, R]) Equals(other any) bool {
 	o, ok := other.(Either[L, R])
-	return ok && o.right == e.right && Equal(e.l, o.l) && Equal(e.r, o.r)
+	if !ok || o.right != e.right {
+		return false
+	}
+	if e.right {
+		return Equal(e.r, o.r)
+	}
+	return Equal(e.l, o.l)
 }
-func (e Either[L, R]) HashCode() int32 { return Hash(e.l)*31 + Hash(e.r) }
+
+// HashCode hashes the case class and its active payload, not the unused Go field.
+func (e Either[L, R]) HashCode() int32 { return ProductHash(e) }
 func (e Either[L, R]) String() string {
 	if e.right {
 		return "Right(" + Str(e.r) + ")"

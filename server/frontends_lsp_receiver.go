@@ -15,6 +15,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 // CompletableFuture[T] is JobFuture[T] (UnitFuture for Unit), so `.asJava.toCompletableFuture` is the identity.
@@ -138,7 +139,7 @@ func (b *LanguageReceiverBase) Shutdown() JobFuture[any] {
 	// we instruct the server to stop all verifications but we only wait for 2s for their completion since
 	// the LSP client expects a response within 3s
 	stopVerifications := b.coordinator_().StopAllRunningVerifications()
-	timeout := newJobPromise[struct{}]()
+	timeout := core.NewPromise[struct{}]()
 	time.AfterFunc(2*time.Second, func() { lspFutureComplete(timeout, struct{}{}, nil) })
 	return lspFutureMap(lspFutureFirstCompletedOf([]JobFuture[struct{}]{lspUnitValues{stopVerifications}, timeout}),
 		func(struct{}) any { return nil }, b.Self().(LanguageReceiver).Executor())

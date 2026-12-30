@@ -340,6 +340,8 @@ type Phase2 struct {
 	// phase) that are at the top of a basic block to their corresponding basic
 	// block.
 	blocks *rt.MutMap[int, SilverBlock]
+	// The keys of all calls of blocks.put, which decide the iteration order of the mutable.HashMap.
+	blocksPut []int
 	// The list of edges.
 	edges     *rt.Buffer[SilverEdge]
 	entryLazy rt.Lazy[SilverBlock]
@@ -394,7 +396,7 @@ func (x *Phase2) exit() SilverBlock {
 // The cfg.
 func (x *Phase2) Cfg() *SilverCfg {
 	return x.cfg.Get(func() *SilverCfg {
-		return SilverCfgObj.Apply(x.blocks.Values(), x.edges.ToSeq(), x.entry(), rt.Some(x.exit()))
+		return SilverCfgObj.Apply(x.blockValues(), x.edges.ToSeq(), x.entry(), rt.Some(x.exit()))
 	})
 }
 
@@ -472,7 +474,21 @@ func (x *Phase2) heads(index int) rt.Set[SilverBlock] {
 func (x *Phase2) addBlock(index int, block SilverBlock) {
 	// set loop information
 	x.loops_.Put(block, x.heads(index))
+	x.putBlock(index, block)
+}
+
+func (x *Phase2) putBlock(index int, block SilverBlock) {
 	x.blocks.Put(index, block)
+	x.blocksPut = append(x.blocksPut, index)
+}
+
+// blockValues is blocks.values.toList.
+func (x *Phase2) blockValues() []SilverBlock {
+	keys, ok := rt.ScalaMutableHashSetOrder(x.blocksPut, func(index int) (uint32, bool) { return rt.ScalaHash(index) })
+	if !ok {
+		return x.blocks.Values()
+	}
+	return rt.Map1(keys, x.blocks.Apply)
 }
 
 func (x *Phase2) addEdge(edge SilverEdge) { x.edges.Append(edge) }
@@ -480,7 +496,7 @@ func (x *Phase2) addEdge(edge SilverEdge) { x.edges.Append(edge) }
 func (x *Phase2) addTmpEdge(edge TmpEdge) {
 	x.tmpEdges.Append(edge)
 	if !x.blocks.Contains(edge.Target()) {
-		x.blocks.Put(edge.Target(), StatementBlockObj.Apply[Stmt, Exp](nil))
+		x.putBlock(edge.Target(), StatementBlockObj.Apply[Stmt, Exp](nil))
 	}
 }
 

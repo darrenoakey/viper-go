@@ -25,23 +25,24 @@ var UtilsPkgObj = &UtilsPkgObjT{}
 // Note: the method accounts for `ref` occurring in `σ`, i.e. it will not generate the
 // unsatisfiable constraint `ref != ref`.
 func (u *UtilsPkgObjT) ComputeReferenceDisjointnesses(s *State, ref Term) []Term {
-	refs := rt.NewMutSet[Term]()
-	refSets := rt.NewMutSet[Term]()
-	refSeqs := rt.NewMutSet[Term]()
+	/* These list all calls of add, since hashSetOrder needs them */
+	var refs []Term
+	var refSets []Term
+	var refSeqs []Term
 
 	collect := func(t Term) {
 		switch srt := t.Sort().(type) {
 		case *RefT:
 			if !rt.Equal(t, ref) {
-				refs.Add(t)
+				refs = append(refs, t)
 			}
 		case *Set:
 			if rt.Equal(srt.ElementsSort(), Ref) {
-				refSets.Add(t)
+				refSets = append(refSets, t)
 			}
 		case *Seq:
 			if rt.Equal(srt.ElementsSort(), Ref) {
-				refSeqs.Add(t)
+				refSeqs = append(refSeqs, t)
 			}
 		}
 	}
@@ -75,13 +76,13 @@ func (u *UtilsPkgObjT) ComputeReferenceDisjointnesses(s *State, ref Term) []Term
 
 	disjointnessAssumptions := rt.NewBuffer[Term]()
 
-	for _, r := range refs.ToSeq() {
+	for _, r := range hashSetOrder(refs) {
 		disjointnessAssumptions.Append(ref.BangEqEq(r))
 	}
-	for _, rs := range refSets.ToSeq() {
+	for _, rs := range hashSetOrder(refSets) {
 		disjointnessAssumptions.Append(NotObj.Apply(SetInObj.Apply(rt.Tuple2[Term, Term]{F1: ref, F2: rs})))
 	}
-	for _, rs := range refSeqs.ToSeq() {
+	for _, rs := range hashSetOrder(refSeqs) {
 		disjointnessAssumptions.Append(NotObj.Apply(SeqInObj.Apply(rt.Tuple2[Term, Term]{F1: rs, F2: ref})))
 	}
 
@@ -90,23 +91,24 @@ func (u *UtilsPkgObjT) ComputeReferenceDisjointnesses(s *State, ref Term) []Term
 
 // ComputeReferenceDisjointnessesExp: def computeReferenceDisjointnessesExp(s: State, ref: ast.Exp): Seq[ast.Exp]
 func (u *UtilsPkgObjT) ComputeReferenceDisjointnessesExp(s *State, ref silver.Exp) []silver.Exp {
-	refs := rt.NewMutSet[silver.Exp]()
-	refSets := rt.NewMutSet[silver.Exp]()
-	refSeqs := rt.NewMutSet[silver.Exp]()
+	/* These list all calls of add, since hashSetOrder needs them */
+	var refs []silver.Exp
+	var refSets []silver.Exp
+	var refSeqs []silver.Exp
 
 	collect := func(e silver.Exp) {
 		switch e.Typ().(type) {
 		case *silver.RefT:
 			if !rt.Equal(e, ref) {
-				refs.Add(e)
+				refs = append(refs, e)
 			}
 		case *silver.SetType:
 			if rt.Equal(e.Typ().(*silver.SetType).ElementType(), silver.Ref) {
-				refSets.Add(e)
+				refSets = append(refSets, e)
 			}
 		case *silver.SeqType:
 			if rt.Equal(e.Typ().(*silver.SeqType).ElementType(), silver.Ref) {
-				refSeqs.Add(e)
+				refSeqs = append(refSeqs, e)
 			}
 		}
 	}
@@ -132,15 +134,15 @@ func (u *UtilsPkgObjT) ComputeReferenceDisjointnessesExp(s *State, ref silver.Ex
 
 	disjointnessAssumptions := rt.NewBuffer[silver.Exp]()
 
-	for _, r := range refs.ToSeq() {
+	for _, r := range hashSetOrder(refs) {
 		disjointnessAssumptions.Append(silver.NewNeCmp(ref, r, silver.NoPosition, silver.NoInfo, silver.NoTrafos))
 	}
-	for _, rs := range refSets.ToSeq() {
+	for _, rs := range hashSetOrder(refSets) {
 		disjointnessAssumptions.Append(silver.NewNot(
 			silver.NewAnySetContains(ref, rs, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
 			silver.NoPosition, silver.NoInfo, silver.NoTrafos))
 	}
-	for _, rs := range refSeqs.ToSeq() {
+	for _, rs := range hashSetOrder(refSeqs) {
 		disjointnessAssumptions.Append(silver.NewNot(
 			silver.NewSeqContains(ref, rs, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
 			silver.NoPosition, silver.NoInfo, silver.NoTrafos))
@@ -598,4 +600,13 @@ func applyOrElse(term Term, pf rt.PF[Term, Term]) Term {
 		return v
 	}
 	return term
+}
+
+// hashSetOrder lists the distinct elements of added in the iteration order of a mutable.HashSet to which
+// they were added. Elements without a reproducible Scala hash leave them in insertion order.
+func hashSetOrder[T any](added []T) []T {
+	if ordered, ok := rt.ScalaMutableHashSetOrder(added, func(x T) (uint32, bool) { return rt.ScalaHash(x) }); ok {
+		return ordered
+	}
+	return rt.Distinct(added)
 }

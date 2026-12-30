@@ -245,7 +245,7 @@ func (o *DomainInstancesT) FindNecessaryTypeInstances(p *Program, tcThreshold in
 	recursiveBottomUpEnqueue = func(tc TypeCoordinate) {
 		if done.Add(tc) {
 			rt.Assert(!inTodo(tc), nil)
-			for _, stc := range tc.SubTCs().ToSeq() {
+			for _, stc := range rt.ScalaSetOrder(tc.SubTCs().ToSeq(), false) {
 				if !inTodo(stc) {
 					recursiveBottomUpEnqueue(stc)
 				}
@@ -255,7 +255,7 @@ func (o *DomainInstancesT) FindNecessaryTypeInstances(p *Program, tcThreshold in
 		}
 	}
 
-	for _, gt := range allDirectGroundTypes.ToSeq() {
+	for _, gt := range rt.ScalaSetOrder(allDirectGroundTypes.ToSeq(), false) {
 		tc := o.MakeTypeCoordinate(gt)
 		recursiveBottomUpEnqueue(tc)
 		if !tcLuggage.Contains(tc) {
@@ -274,6 +274,7 @@ func (o *DomainInstancesT) FindNecessaryTypeInstances(p *Program, tcThreshold in
 		rt.Assert(done.Contains(tc), nil)
 		rt.Assert(tcLuggage.Contains(tc), nil)
 		ntcs := rt.NewMutSet[TypeCoordinate]()
+		var ntcsAdded []TypeCoordinate // the calls of ntcs.add, which decide its iteration order
 		switch x := tc.(type) {
 		case *AtomicTypeCoordinate:
 		case GenericInstanceTypeCoordinate:
@@ -285,7 +286,7 @@ func (o *DomainInstancesT) FindNecessaryTypeInstances(p *Program, tcThreshold in
 			} else {
 				types = x.CollectTypes(p)
 			}
-			types.Foreach(func(t Type) {
+			rt.Foreach(rt.ScalaSetOrder(types.ToSeq(), false), func(t Type) {
 				tc2 := o.MakeTypeCoordinate(t.Substitute(x.TypeSubstitution()))
 				if done.Contains(tc2) {
 					return
@@ -313,18 +314,34 @@ func (o *DomainInstancesT) FindNecessaryTypeInstances(p *Program, tcThreshold in
 					}
 					rt.Assert(tcLuggage.Contains(tc2), nil)
 					ntcs.Add(tc2)
+					ntcsAdded = append(ntcsAdded, tc2)
 				}
 			})
 		default:
 			panic(rt.NewMatchError(tc))
 		}
-		for _, ntc := range ntcs.ToSeq() {
+		for _, ntc := range domainInstancesHashSetOrder(ntcsAdded, ntcs) {
 			rt.Assert(ntc.SubTCs().Forall(func(tc TypeCoordinate) bool { return done.Contains(tc) || ntcs.Contains(tc) }), nil)
 			recursiveBottomUpEnqueue(ntc)
 		}
 	}
 
-	return done.ToSet().Map(TypeCoordinate.T)
+	// done.map(_.t) is a mutable.HashSet, and toSet copies it to an immutable Set
+	result := done.ToSet().Map(TypeCoordinate.T)
+	return rt.SetOf(rt.ScalaSetOrder(domainInstancesHashSetOrder(result.ToSeq(), result), false)...)
+}
+
+// domainInstancesTypes is m.values in iteration order.
+func domainInstancesTypes(m rt.Map[*TypeVar, Type]) []Type {
+	return rt.Map1(rt.ScalaMapEntries(m), func(kv rt.Tuple2[*TypeVar, Type]) Type { return kv.F2 })
+}
+
+// domainInstancesHashSetOrder lists a mutable.HashSet with the given elements and calls of add.
+func domainInstancesHashSetOrder[T any](added []T, elements interface{ ToSeq() []T }) []T {
+	if ordered, ok := rt.ScalaMutableHashSetOrder(added, func(x T) (uint32, bool) { return rt.ScalaHash(x) }); ok {
+		return ordered
+	}
+	return elements.ToSeq()
 }
 
 func (o *DomainInstancesT) Substitute[A Node](e A, s rt.Map[*TypeVar, Type], p *Program) A {
@@ -389,7 +406,7 @@ func (o *DomainInstancesT) GetFTVDepths(t Type) rt.Map[*TypeVar, int] {
 	switch x := t.(type) {
 	case *DomainType:
 		out := rt.EmptyMap[*TypeVar, int]()
-		for _, t := range x.TypVarsMap().Values() {
+		for _, t := range domainInstancesTypes(x.TypVarsMap()) {
 			out = out.PlusPlus(o.GetFTVDepths(t).MapValues(inc))
 		}
 		return out
@@ -412,7 +429,7 @@ func (o *DomainInstancesT) GetFTVDepths(t Type) rt.Map[*TypeVar, int] {
 func (*DomainInstancesT) Down1Types(t Type) rt.Set[Type] {
 	switch x := t.(type) {
 	case *DomainType:
-		return rt.SetOf(x.TypVarsMap().Values()...)
+		return rt.SetOf(domainInstancesTypes(x.TypVarsMap())...)
 	case CollectionType:
 		return rt.SetOf(x.ElementType())
 	case *MapType:
@@ -454,7 +471,7 @@ func (o *DomainInstancesT) CollectDomainTypes(n Node, p *Program) rt.Set[Type] {
 			return rt.Concat(
 				[]Type{x.Typ(), dt},
 				rt.FlatMap(x.Args(), func(a Exp) []Type { return o.CollectDomainTypes(a, p).ToSeq() }),
-				rt.FlatMap(x.TypVarMap().Values(), func(t Type) []Type { return o.CollectDomainTypes(t, p).ToSeq() })), true
+				rt.FlatMap(domainInstancesTypes(x.TypVarMap()), func(t Type) []Type { return o.CollectDomainTypes(t, p).ToSeq() })), true
 		}
 		return nil, false
 	}))...)

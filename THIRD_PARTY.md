@@ -40,8 +40,16 @@ These packages replace JVM libraries. No library archive is included.
 | `lsp4j/reader.go`, part of `lsp4j/codec.go` | Gson 2.10.1 | Apache 2.0 | `Apache-2.0.txt` |
 | `scallop` | Scallop 4.0.4 | MIT | `scallop-MIT.txt` |
 | `z3` | Java API of Z3 4.16.0 | MIT | `z3-MIT.txt` |
+| `jgrapht/jgrapht.go` | JGraphT 1.5.0 | EPL 2.0 (also offered under LGPL 2.1 or later) | `EPL-2.0.txt` |
+| `logging/appender_*.go`, `logging/status*.go`, part of `logging/logging.go` | Logback 1.2.3 | EPL 1.0 (also offered under LGPL 2.1) | `EPL-1.0.txt` |
 
-These are ports or bindings of the parts Viper uses, changed from the originals. `jgrapht`, `logging`, `pool` and the package `rt` are this project's own code under the MPL 2.0. They reproduce the behaviour Viper needs from JGraphT, Logback, Commons Pool and the Scala and Java standard libraries. They were written for that behaviour, not translated from those libraries' source.
+Two server files are of the same kind: `server/vsi_source_queue.go`, from Akka Streams 2.6.10, and `server/core/actor.go`, from Akka Actor 2.6.10, both Apache 2.0.
+
+These are ports or bindings of the parts Viper uses, changed from the originals. `pool` and the rest of `jgrapht` and `logging` are this project's own code under the MPL 2.0, written for the behaviour Viper needs from Commons Pool, the Java standard library and Logback, not translated from their source.
+
+## The package `rt`
+
+`rt/scala_*.go` is ported from the Scala 2.13.18 standard library, copyright EPFL and Lightbend, Inc. dba Akka, under the Apache License 2.0; see `licenses/Apache-2.0.txt` and `licenses/scala-NOTICE.txt`. It reproduces the hash codes and the iteration order of Scala's collections. The other files are this project's own code under the MPL 2.0.
 
 ## Needed but not included
 

@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 type IdeLanguageClient interface {
@@ -59,7 +60,7 @@ func newIdeLanguageClientProxy(endpoint lsp4j.Endpoint) IdeLanguageClient {
 // ideLanguageClientRequest sends a request and decodes its result; a JSON null is a nil response.
 func ideLanguageClientRequest[R any](endpoint lsp4j.Endpoint, method string, param any) JobFuture[*R] {
 	var response JobFuture[json.RawMessage] = endpoint.Request(method, param)
-	return jobFutureMap(onCallingThread, response, func(raw json.RawMessage) *R {
+	return jobFutureMap(core.OnCallingThread, response, func(raw json.RawMessage) *R {
 		var result *R
 		if err := lsp4j.Decode(raw, &result); err != nil {
 			panic(err)
@@ -82,7 +83,7 @@ func (p *ideLanguageClientProxy) RequestVprFileEndings() JobFuture[*GetViperFile
 
 func (p *ideLanguageClientProxy) RequestSetupProject(param *SetupProjectParams) UnitFuture {
 	var response JobFuture[json.RawMessage] = p.endpoint.Request(C2S_Commands.SetupProject(), param)
-	return lspUnitResult{jobFutureMap(onCallingThread, response, func(json.RawMessage) struct{} { return struct{}{} })}
+	return lspUnitResult{jobFutureMap(core.OnCallingThread, response, func(json.RawMessage) struct{} { return struct{}{} })}
 }
 
 func (p *ideLanguageClientProxy) NotifyLog(param *LogParams) {

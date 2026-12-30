@@ -3121,6 +3121,11 @@ func (b *PBinExpBase) HashCode() int32 {
 	return Common.GenerateHashCode(b.left, b.op.Rs().(POperator).Operator(), b.right)
 }
 
+// ScalaHashCode is hashCode with the Scala hashes of the three values.
+func (b *PBinExpBase) ScalaHashCode() (uint32, bool) {
+	return scalaGenerateHashCode(b.left, b.op.Rs().(POperator).Operator(), b.right)
+}
+
 // String is override def toString(): String = s"PBinExp($left,$op,$right)".
 func (b *PBinExpBase) String() string {
 	return "PBinExp(" + rt.Str(b.left) + "," + rt.Str(b.op) + "," + rt.Str(b.right) + ")"

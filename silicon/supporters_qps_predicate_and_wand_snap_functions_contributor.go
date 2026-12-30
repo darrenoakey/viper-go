@@ -51,6 +51,7 @@ type DefaultPredicateAndWandSnapFunctionsContributor struct {
 	config                   *Config
 	collectedPredicates      *InsertionOrderedSet[*silver.Predicate]
 	collectedWandIdentifiers rt.Set[*MagicWandIdentifier]
+	wandIdentifiersHashSet   bool // whether collectedWandIdentifiers is a HashSet in Scala
 	collectedSorts           *InsertionOrderedSet[Sort]
 	collectedFunctionDecls   []pawPreambleBlock
 	collectedAxioms          []pawPreambleBlock
@@ -89,6 +90,7 @@ func (*DefaultPredicateAndWandSnapFunctionsContributor) Is_PredicateSnapFunction
 /* Lifetime */
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) Reset() {
+	x.wandIdentifiersHashSet = false
 	x.collectedPredicates = InsertionOrderedSetObj_Empty[*silver.Predicate]()
 	x.collectedWandIdentifiers = rt.EmptySet[*MagicWandIdentifier]()
 	x.collectedSorts = InsertionOrderedSetObj_Empty[Sort]()
@@ -123,9 +125,11 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) Analyze(program *silve
 		return true
 	})
 
-	x.collectedWandIdentifiers =
-		silver.QuantifiedPermissions.QuantifiedMagicWands(program, program).
-			Map(func(w *silver.MagicWand) *MagicWandIdentifier { return MagicWandIdentifierObj.Apply(w, program) })
+	/* map and toSet keep the kind of the set, which determines the order */
+	wands, hashSet := silver.QuantifiedPermissions.QuantifiedMagicWands2(program, program)
+	x.wandIdentifiersHashSet = hashSet
+	x.collectedWandIdentifiers = rt.SetOf(rt.ScalaSetOrder(rt.Distinct(rt.Map1(wands,
+		func(w *silver.MagicWand) *MagicWandIdentifier { return MagicWandIdentifierObj.Apply(w, program) })), hashSet)...)
 
 	// WARNING: DefaultSetsContributor contributes a sort that is due to QPs over predicates and wands
 
@@ -134,8 +138,11 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) Analyze(program *silve
 		sup := x.predicateSnapGenerator.GetSnap(predicate)
 		sorts = sorts.Plus(NewPredicateSnapFunction(sup.F1, predicate.Name()))
 	}
-	for _, identifier := range x.collectedWandIdentifiers.ToSeq() {
-		sorts = sorts.Plus(NewPredicateSnapFunction(MagicWandSnapFunction, identifier.String()))
+	wandSorts := rt.Map1(x.collectedWandIdentifiers.ToSeq(), func(identifier *MagicWandIdentifier) Sort {
+		return NewPredicateSnapFunction(MagicWandSnapFunction, identifier.String())
+	})
+	for _, sort_ := range rt.ScalaSetOrder(wandSorts, hashSet) {
+		sorts = sorts.Plus(sort_)
 	}
 	x.collectedSorts = InsertionOrderedSetObj_Apply4[Sort](sorts.ToSeq())
 
@@ -210,7 +217,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) GenerateFunctionDecls(
 	}
 
 	// Both operands are sets of (comment, lines) pairs, hence duplicates are dropped.
-	return rt.Distinct(rt.Concat(predicatesPreamble, wandsPreamble))
+	return rt.Distinct(rt.Concat(predicatesPreamble, rt.ScalaSetOrder(rt.Distinct(wandsPreamble), x.wandIdentifiersHashSet)))
 }
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) GenerateAxioms() []pawPreambleBlock {
@@ -246,7 +253,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) GenerateAxioms() []paw
 	}
 
 	// Both operands are sets of (comment, lines) pairs, hence duplicates are dropped.
-	return rt.Distinct(rt.Concat(predicatesPreamble, wandsPreamble))
+	return rt.Distinct(rt.Concat(predicatesPreamble, rt.ScalaSetOrder(rt.Distinct(wandsPreamble), x.wandIdentifiersHashSet)))
 }
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) SortsAfterAnalysis() []Sort {

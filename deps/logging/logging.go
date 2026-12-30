@@ -1,5 +1,8 @@
-// SPDX-License-Identifier: MPL-2.0
-// Own implementation of the behaviour Viper needs from ch.qos.logback:logback-classic:1.2.3; see THIRD_PARTY.md.
+// SPDX-License-Identifier: MPL-2.0 AND EPL-1.0
+// Copyright (C) 1999-2015, QOS.ch. All rights reserved.
+// Own implementation of the behaviour Viper needs from ch.qos.logback:logback-classic:1.2.3. The appender lifecycle and
+// status messages and the logger hierarchy are ported from logback-core and logback-classic, changed from the original.
+// See THIRD_PARTY.md and licenses/.
 
 // Stand-in for logback-classic, slf4j-api and scalalogging as used by Viper.
 // The API is documented in API.md in this directory.
@@ -14,11 +17,15 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/darrenoakey/viper-go/rt"
 )
 
 // Level mirrors ch.qos.logback.classic.Level. LevelNull stands for Java null (unset).
@@ -106,15 +113,17 @@ type Appender interface {
 // AppenderBase is UnsynchronizedAppenderBase: state shared by appenders.
 // Embedders implement Append on their own struct.
 type AppenderBase struct {
-	context *LoggerContext
-	started bool
+	context        *LoggerContext
+	started        atomic.Bool
+	filters        appenderFilters
+	dispatchStatus appenderDispatchStatus
 }
 
 func (a *AppenderBase) SetContext(ctx *LoggerContext) { a.context = ctx }
 func (a *AppenderBase) GetContext() *LoggerContext    { return a.context }
-func (a *AppenderBase) Start()                        { a.started = true }
-func (a *AppenderBase) Stop()                         { a.started = false }
-func (a *AppenderBase) IsStarted() bool               { return a.started }
+func (a *AppenderBase) Start()                        { a.started.Store(true) }
+func (a *AppenderBase) Stop()                         { a.started.Store(false) }
+func (a *AppenderBase) IsStarted() bool               { return a.started.Load() }
 
 // PatternLayoutEncoder renders events with a logback pattern.
 type PatternLayoutEncoder struct {
@@ -263,35 +272,94 @@ func abbreviate(name string, width int) string {
 // ConsoleAppender writes to System.out or System.err.
 type ConsoleAppender struct {
 	AppenderBase
-	target  string
-	encoder *PatternLayoutEncoder
-	mu      sync.Mutex
+	target          string
+	activeTarget    string // output bound by Start; empty denotes System.out
+	encoder         *PatternLayoutEncoder
+	mu              sync.Mutex
+	noContextWarned bool
 }
 
-func (c *ConsoleAppender) SetTarget(target string) { c.target = target }
+// SetTarget keeps the previous setting for an unrecognized name, as Logback does.
+func (c *ConsoleAppender) SetTarget(target string) {
+	name := strings.TrimFunc(target, func(r rune) bool { return r <= 0x20 }) // Java String.trim
+	c.mu.Lock()
+	switch {
+	case strings.EqualFold(name, "System.out"):
+		c.target = "System.out"
+	case strings.EqualFold(name, "System.err"):
+		c.target = "System.err"
+	default:
+		c.mu.Unlock()
+		c.warnTarget(target)
+		return
+	}
+	c.mu.Unlock()
+}
+
+func (c *ConsoleAppender) warnTarget(target string) {
+	parent := newConsoleStatus(StatusWarn, "["+target+"] should be one of [System.out, System.err]", c)
+	parent.children = []*Status{newConsoleStatus(StatusWarn, "Using previously set target, System.out by default.", c)}
+	c.addStatus(parent)
+}
+
+func (c *ConsoleAppender) addStatus(status *Status) {
+	c.mu.Lock()
+	ctx := c.AppenderBase.GetContext()
+	warn := ctx == nil && !c.noContextWarned
+	if warn {
+		c.noContextWarned = true
+	}
+	c.mu.Unlock()
+	if warn {
+		fmt.Println("LOGBACK: No context given for ch.qos.logback.core.ConsoleAppender[null]")
+	}
+	if ctx != nil {
+		ctx.GetStatusManager().add(status)
+	}
+}
+
 func (c *ConsoleAppender) SetEncoder(e *PatternLayoutEncoder) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	c.encoder = e
 }
 
+// Start binds the configured target and activates only if an encoder is set.
 func (c *ConsoleAppender) Start() {
-	c.AppenderBase.Start()
+	c.mu.Lock()
+	c.activeTarget = c.target
+	missingEncoder := c.encoder == nil
+	if !missingEncoder {
+		c.AppenderBase.Start()
+	}
+	c.mu.Unlock()
+	if missingEncoder {
+		c.addStatus(newConsoleStatus(StatusError, `No encoder set for the appender named "null".`, c))
+	}
+}
+
+func (c *ConsoleAppender) Stop() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.AppenderBase.Stop()
+}
+
+func (c *ConsoleAppender) IsStarted() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.AppenderBase.IsStarted()
 }
 
 func (c *ConsoleAppender) Append(event *LoggingEvent) {
-	if !c.IsStarted() {
-		return
-	}
-	var w io.Writer
-	switch c.target {
-	case "", "System.out":
-		w = os.Stdout
-	case "System.err":
-		w = os.Stderr
-	default:
-		panic(fmt.Sprintf("logging: unsupported console target %q", c.target))
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if !c.AppenderBase.IsStarted() {
+		return
+	}
+	w := os.Stdout
+	if c.activeTarget == "System.err" {
+		w = os.Stderr
+	}
 	// Like logback, write failures go to its internal status, not to the caller.
 	_, _ = io.WriteString(w, c.encoder.Encode(event))
 }
@@ -343,10 +411,14 @@ func (f *FileAppender) Append(event *LoggingEvent) {
 
 // LoggerContext owns the named loggers and the root logger.
 type LoggerContext struct {
-	mu      sync.Mutex
-	loggers map[string]*Logger
-	root    *Logger
+	mu       sync.Mutex
+	loggers  map[string]*Logger
+	root     *Logger
+	statuses StatusManager
 }
+
+// GetStatusManager returns the context's separate Logback status store.
+func (c *LoggerContext) GetStatusManager() *StatusManager { return &c.statuses }
 
 const rootName = "ROOT"
 
@@ -355,7 +427,6 @@ const rootName = "ROOT"
 func NewLoggerContext() *LoggerContext {
 	c := &LoggerContext{loggers: map[string]*Logger{}}
 	c.root = &Logger{name: rootName, ctx: c, level: LevelInfo, additive: true}
-	c.loggers[rootName] = c.root
 
 	enc := &PatternLayoutEncoder{}
 	enc.SetContext(c)
@@ -380,39 +451,44 @@ func GetILoggerFactory() *LoggerContext { return defaultContext }
 // GetLogger returns the logger with the given name in the process-wide context.
 func GetLogger(name string) *Logger { return defaultContext.GetLogger(name) }
 
-// GetLogger returns the named logger, creating it on first use.
+// GetLogger returns the named logger. Like Logback, it creates intermediate
+// loggers at both '.' and '$' and keeps the root lookup case-insensitive.
 func (c *LoggerContext) GetLogger(name string) *Logger {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if l, ok := c.loggers[name]; ok {
+	if strings.EqualFold(name, rootName) {
+		return c.root
+	}
+	if l := c.loggers[name]; l != nil {
 		return l
 	}
-	l := &Logger{name: name, ctx: c, level: LevelNull, additive: true}
+	parent := c.root
+	for start := 0; ; {
+		sep := strings.IndexAny(name[start:], ".$")
+		if sep < 0 {
+			return c.childLogger(parent, name)
+		}
+		end := start + sep
+		parent = c.childLogger(parent, name[:end])
+		start = end + 1
+	}
+}
+
+// childLogger gets or creates one child with the context lock held. Root is
+// kept out of the child cache: ROOT.worker has an intermediate child named
+// ROOT, whereas a lookup of ROOT alone returns the true root.
+func (c *LoggerContext) childLogger(parent *Logger, name string) *Logger {
+	if l := c.loggers[name]; l != nil {
+		return l
+	}
+	l := &Logger{name: name, ctx: c, parent: parent, level: LevelNull, additive: true}
 	c.loggers[name] = l
 	return l
 }
 
-// parentOf returns the nearest existing dotted ancestor, or root. Caller holds c.mu.
-func (c *LoggerContext) parentOf(l *Logger) *Logger {
-	if l == c.root {
-		return nil
-	}
-	name := l.name
-	for {
-		i := strings.LastIndexByte(name, '.')
-		if i < 0 {
-			return c.root
-		}
-		name = name[:i]
-		if p, ok := c.loggers[name]; ok {
-			return p
-		}
-	}
-}
-
 // effectiveLevel walks up the hierarchy. Caller holds c.mu.
 func (c *LoggerContext) effectiveLevel(l *Logger) Level {
-	for cur := l; cur != nil; cur = c.parentOf(cur) {
+	for cur := l; cur != nil; cur = cur.parent {
 		if cur.level != LevelNull {
 			return cur.level
 		}
@@ -423,7 +499,7 @@ func (c *LoggerContext) effectiveLevel(l *Logger) Level {
 // appendersFor collects the appenders of l and, while additive, its ancestors. Caller holds c.mu.
 func (c *LoggerContext) appendersFor(l *Logger) []Appender {
 	var out []Appender
-	for cur := l; cur != nil; cur = c.parentOf(cur) {
+	for cur := l; cur != nil; cur = cur.parent {
 		out = append(out, cur.appenders...)
 		if !cur.additive {
 			break
@@ -436,6 +512,7 @@ func (c *LoggerContext) appendersFor(l *Logger) []Appender {
 type Logger struct {
 	name      string
 	ctx       *LoggerContext
+	parent    *Logger
 	level     Level
 	additive  bool
 	appenders []Appender
@@ -488,6 +565,19 @@ func (l *Logger) SetAdditive(additive bool) {
 func (l *Logger) AddAppender(a Appender) {
 	l.ctx.mu.Lock()
 	defer l.ctx.mu.Unlock()
+	v := reflect.ValueOf(a)
+	if !v.IsValid() || (v.Kind() == reflect.Pointer && v.IsNil()) {
+		panic(rt.NewIllegalArgumentException("Null argument disallowed"))
+	}
+	// Logback adds an appender only once per logger. Viper's appenders are
+	// reference objects; separately constructed appenders are still distinct.
+	if v.Kind() == reflect.Pointer {
+		for _, existing := range l.appenders {
+			if existing == a {
+				return
+			}
+		}
+	}
 	l.appenders = append(l.appenders, a)
 }
 
@@ -534,6 +624,6 @@ func (l *Logger) log(level Level, msg string, cause []error) {
 		ev.file = "?"
 	}
 	for _, a := range apps {
-		a.Append(ev)
+		appendWithFilters(a, ev)
 	}
 }

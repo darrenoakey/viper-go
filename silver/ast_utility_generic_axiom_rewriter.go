@@ -151,7 +151,7 @@ func (b *GenericAxiomRewriterBase[Typ, E, V, Q, TEq, TAnd, TImplies, P, M, T]) S
 	solved := rt.EmptyMap[V, rt.Set[rt.Tuple3[E, V, E]]]() // [XXX] Node instead of Exp?
 	unsolved := rt.EmptyMap[V, rt.Set[E]]()
 
-	for _, entry := range qvarsToInvalidTerms.Entries() {
+	for _, entry := range rt.ScalaMapEntries(qvarsToInvalidTerms) {
 		qvar, terms := entry.F1, entry.F2
 		for _, term := range terms.ToSeq() {
 
@@ -298,7 +298,7 @@ func (b *GenericAxiomRewriterBase[Typ, E, V, Q, TEq, TAnd, TImplies, P, M, T]) R
 	 *     to the body iff  x_i still occurs in the rewritten triggers
 	 */
 
-	equalityComponents := rt.FlatMap(solved.Entries(), func(entry rt.Tuple2[V, rt.Set[rt.Tuple3[E, V, E]]]) []E {
+	equalityComponents := rt.FlatMap(rt.ScalaMapEntries(solved), func(entry rt.Tuple2[V, rt.Set[rt.Tuple3[E, V, E]]]) []E {
 		qvar, entries := entry.F1, entry.F2
 		var components []E
 		if !rt.Contains(unusedQVars, qvar) {
@@ -324,8 +324,8 @@ func (b *GenericAxiomRewriterBase[Typ, E, V, Q, TEq, TAnd, TImplies, P, M, T]) R
 
 	newQVars := rt.Concat(
 		rt.FilterNot(self.Quantification_vars(quantification), func(qvar V) bool { return rt.Contains(unusedQVars, qvar) }),
-		rt.FlatMap(solved.Values(), func(entries rt.Set[rt.Tuple3[E, V, E]]) []V {
-			return entries.Map(func(t rt.Tuple3[E, V, E]) V { return t.F2 }).ToSeq()
+		rt.FlatMap(rt.ScalaMapEntries(solved), func(entry rt.Tuple2[V, rt.Set[rt.Tuple3[E, V, E]]]) []V {
+			return entry.F2.Map(func(t rt.Tuple3[E, V, E]) V { return t.F2 }).ToSeq()
 		}))
 
 	rewrittenTriggers := rt.Map1(rewrittenTriggerSets, func(set *TriggerSet[E]) T { return self.Trigger(set.Exps()) })

@@ -15,6 +15,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 // This class is a generic wrapper for a any sort of task a VerificationServer might
@@ -43,7 +44,7 @@ type MessageStreamingTask[T, A any] interface {
 
 type MessageStreamingTaskBase[T, A any] struct {
 	rt.SelfHolder
-	artifactPromise rt.Lazy[*jobPromise[T]]
+	artifactPromise rt.Lazy[*core.Promise[T]]
 	futureTask      rt.Lazy[FutureTask[T]]
 	// guards `callableStarted` and thereby synchronizes starting the task against `cancelledBeforeStart`
 	startSync       sync.Mutex
@@ -59,8 +60,8 @@ func (m *MessageStreamingTaskBase[T, A]) InitMessageStreamingTask(self MessageSt
 	m.newFutureTask = newFutureTask
 }
 func (*MessageStreamingTaskBase[T, A]) Is_MessageStreamingTask() {}
-func (m *MessageStreamingTaskBase[T, A]) getArtifactPromise() *jobPromise[T] {
-	return m.artifactPromise.Get(newJobPromise[T])
+func (m *MessageStreamingTaskBase[T, A]) getArtifactPromise() *core.Promise[T] {
+	return m.artifactPromise.Get(core.NewPromise[T])
 }
 func (m *MessageStreamingTaskBase[T, A]) Artifact() JobFuture[T] { return m.getArtifactPromise() }
 func (m *MessageStreamingTaskBase[T, A]) FutureTask() FutureTask[T] {
@@ -82,15 +83,17 @@ func (m *MessageStreamingTaskBase[T, A]) FutureTask() FutureTask[T] {
 			return m.Self().(MessageStreamingTask[T, A]).Call()
 		}, func() {
 			p := m.getArtifactPromise()
-			p.once.Do(func() {
-				defer close(p.done)
-				defer func() {
-					if cause := recover(); cause != nil {
-						p.err = rt.AsError(cause)
-					}
-				}()
-				p.value, p.err = m.FutureTask().Value()
+			// artifactPromise.complete(Try(get()))
+			var err error
+			value, thrown := rt.Try(func() T {
+				v, e := m.FutureTask().Value()
+				err = e
+				return v
 			})
+			if thrown != nil {
+				err = thrown
+			}
+			p.TryComplete(value, err)
 		})
 	})
 }
@@ -124,8 +127,12 @@ func (m *MessageStreamingTaskBase[T, A]) EnqueueMessage(msg Envelope, logger *lo
 		panic(rt.NewIllegalStateException("cannot enqueue message - message streaming task's end has already been registered"))
 	}
 	logger.Trace(fmt.Sprintf("enqueueMessage: %s", rt.Str(msg)))
-	// answer is a future that will resolve with the actor's response to the BackendReport request
-	answer := m.queueActor.(AskActorRef).Ask(NewBackendReport(msg), 5000*time.Millisecond)
+	// The actor replies with the queue's offer future; the ask timeout bounds only that reply.
+	answer := jobFutureMapTo[JobFuture[QueueOfferResult]](m.queueActor.(AskActorRef).Ask(NewBackendReport(msg), 5000*time.Millisecond))
+	// Scala's answer.flatten: await the combined result once, not the actor reply and the offer separately.
+	currentOffer := jobFutureFlatMap(core.OnCallingThread, answer, func(offer JobFuture[QueueOfferResult]) JobFuture[QueueOfferResult] {
+		return offer
+	})
 	defer func() {
 		if ex := recover(); ex != nil {
 			logger.Error(fmt.Sprintf("exception in enqueueMessage occurred: %s", rt.Str(ex)))
@@ -133,16 +140,8 @@ func (m *MessageStreamingTaskBase[T, A]) EnqueueMessage(msg Envelope, logger *lo
 			panic(ex)
 		}
 	}()
-	thread := nativeTaskInterruptState(m.FutureTask())
-	value, err := nativeInterruptibleValue(answer, thread)
-	if err != nil {
-		panic(err)
-	}
-	// currentOffer is the future that the actor will send in its response (assuming that no timeout occurred requesting it from the actor)
-	// currentOffer will resolve when the message is dequeued from the queue
-	currentOffer := value.(JobFuture[QueueOfferResult])
-	// note that an exception is thrown if the currentOffer future fails, e.g. because the askTimeout occurred
-	if _, err = nativeInterruptibleValue(currentOffer, thread); err != nil {
+	thread := core.TaskInterruptState(m.FutureTask())
+	if _, err := core.InterruptibleValue(currentOffer, thread); err != nil {
 		panic(err)
 	}
 }
@@ -160,20 +159,3 @@ func (m *MessageStreamingTaskBase[T, A]) RegisterTaskEnd(success bool, logger *l
 	logger.Trace(fmt.Sprintf("registerTaskEnd: %t", success))
 	m.queueActor.Tell(NewFinalBackendReport(success))
 }
-
-// Java FutureTask and Akka ask boundaries for the pending native runtime.
-type FutureTask[T any] interface {
-	JobFuture[T]
-	IsCancelled() bool
-	IsDone() bool
-	Cancel(mayInterruptIfRunning bool) bool
-	Run()
-}
-type AskActorRef interface {
-	ActorRef
-	Ask(msg any, timeout time.Duration) JobFuture[any]
-}
-type CancellationException struct{}
-
-// Error is Throwable.toString for the exception without a message.
-func (CancellationException) Error() string { return "java.util.concurrent.CancellationException" }

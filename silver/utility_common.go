@@ -68,6 +68,19 @@ func (*CommonT) GenerateHashCode(xs ...any) int32 {
 	return code
 }
 
+// scalaGenerateHashCode is GenerateHashCode with the Scala hashes of xs. False means that one is unknown.
+func scalaGenerateHashCode(xs ...any) (uint32, bool) {
+	var code uint32
+	for _, x := range xs {
+		h, ok := rt.ScalaHash(x)
+		if !ok {
+			return 0, false
+		}
+		code = code*41 + h
+	}
+	return code, true
+}
+
 // ToFile writes the `contents` to the given `file`. Existing content will be overwritten.
 //
 // contents: The content to write.
@@ -230,6 +243,11 @@ func (r *Common_Rational) Equals(obj any) bool {
 
 func (r *Common_Rational) HashCode() int32 {
 	return Common.GenerateHashCode(r.n, r.d)
+}
+
+// ScalaHashCode is hashCode with the Scala hashes of n and d.
+func (r *Common_Rational) ScalaHashCode() (uint32, bool) {
+	return scalaGenerateHashCode(r.n, r.d)
 }
 
 func (r *Common_Rational) String() string {

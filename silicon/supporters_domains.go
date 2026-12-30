@@ -62,11 +62,16 @@ func (x *DefaultDomainsContributor) Stop()  {}
 func (x *DefaultDomainsContributor) Analyze(program *silver.Program) {
 	/* Compute necessary instances of all user-declared Viper domains */
 	necessaryDomainTypes := []*silver.DomainType{}
-	for _, t := range program.GroundTypeInstances().ToSeq() {
+	groundTypeInstances := program.GroundTypeInstances().ToSeq()
+	for _, t := range groundTypeInstances {
 		if d, ok := t.(*silver.DomainType); ok {
 			necessaryDomainTypes = append(necessaryDomainTypes, d)
 		}
 	}
+
+	/* collect and map keep the kind of the set, which determines the order */
+	hashSet := len(groundTypeInstances) > 4
+	necessaryDomainTypes = rt.ScalaSetOrder(necessaryDomainTypes, hashSet)
 
 	/* A map from domain names to domain nodes */
 	domainNameMap := rt.EmptyMap[string, *silver.Domain]()
@@ -79,6 +84,8 @@ func (x *DefaultDomainsContributor) Analyze(program *silver.Program) {
 	for _, cdt := range necessaryDomainTypes {
 		instantiatedDomains = instantiatedDomains.Plus(domainNameMap.Apply(cdt.DomainName()).Instantiate(cdt, program))
 	}
+
+	instantiatedDomains = rt.SetOf(rt.ScalaSetOrder(instantiatedDomains.ToSeq(), hashSet)...)
 
 	x.collectDomainSorts(necessaryDomainTypes)
 	x.collectDomainMembers(instantiatedDomains, program)
@@ -169,8 +176,9 @@ func (x *DefaultDomainsContributor) EmitAxiomsAfterAnalysis(sink ProverLike) {
 }
 
 func (x *DefaultDomainsContributor) UniquenessAssumptionsAfterAnalysis() []Term {
-	return rt.Map1(x.uniqueSymbols.Map().Values(), func(set rt.Set[*DomainFun]) Term {
-		return DistinctObj.Apply(set)
+	/* MultiMap is built from Predef.Map and Predef.Set, not from Silicon's insertion-ordered Map */
+	return rt.Map1(rt.ScalaMapEntries(x.uniqueSymbols.Map()), func(e rt.Tuple2[Sort, rt.Set[*DomainFun]]) Term {
+		return DistinctObj.Apply(rt.SetOf(rt.ScalaSetOrder(e.F2.ToSeq(), false)...))
 	})
 }
 

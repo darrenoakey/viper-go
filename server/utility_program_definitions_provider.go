@@ -34,7 +34,9 @@ func (*ProgramDefinitionsProviderBase) Collect(program *silver.Program) []*silve
 		case *silver.Method:
 			result = append(result, silver.NewDefinition(t.Name(), silver.ViperMethod, t.Pos(), rt.None[silver.DefScope]()))
 			if p, ok := t.Pos().(silver.AbstractSourcePosition); ok {
-				for _, arg := range t.FormalArgs() {
+				for _, formal := range t.FormalArgs() {
+					// FormalArgs widens this member's []*LocalVarDecl to []AnyLocalVarDecl.
+					arg := formal.(*silver.LocalVarDecl)
 					result = append(result, silver.NewDefinition(arg.Name(), silver.NewViperArgument(arg.Typ()), arg.Pos(), rt.Some[silver.DefScope](p)))
 				}
 				for _, arg := range t.FormalReturns() {
@@ -48,7 +50,9 @@ func (*ProgramDefinitionsProviderBase) Collect(program *silver.Program) []*silve
 		case *silver.Function:
 			result = append(result, silver.NewDefinition(t.Name(), silver.ViperFunction, t.Pos(), rt.None[silver.DefScope]()))
 			if p, ok := t.Pos().(silver.AbstractSourcePosition); ok {
-				for _, arg := range t.FormalArgs() {
+				for _, formal := range t.FormalArgs() {
+					// FormalArgs widens this member's []*LocalVarDecl to []AnyLocalVarDecl.
+					arg := formal.(*silver.LocalVarDecl)
 					result = append(result, silver.NewDefinition(arg.Name(), silver.NewViperArgument(arg.Typ()), arg.Pos(), rt.Some[silver.DefScope](p)))
 				}
 			}
@@ -59,7 +63,9 @@ func (*ProgramDefinitionsProviderBase) Collect(program *silver.Program) []*silve
 		case *silver.Predicate:
 			result = append(result, silver.NewDefinition(t.Name(), silver.ViperPredicate, t.Pos(), rt.None[silver.DefScope]()))
 			if p, ok := t.Pos().(silver.AbstractSourcePosition); ok {
-				for _, arg := range t.FormalArgs() {
+				for _, formal := range t.FormalArgs() {
+					// FormalArgs widens this member's []*LocalVarDecl to []AnyLocalVarDecl.
+					arg := formal.(*silver.LocalVarDecl)
 					result = append(result, silver.NewDefinition(arg.Name(), silver.NewViperArgument(arg.Typ()), arg.Pos(), rt.Some[silver.DefScope](p)))
 				}
 			}

@@ -61,6 +61,20 @@ func NewClientAppender(coordinator *ClientCoordinator) *ClientAppender {
 	return &ClientAppender{coordinator: coordinator}
 }
 
+const clientAppenderStatusOrigin = "viper.server.frontends.lsp.ClientAppender[null]"
+
+// AdmitLogbackDispatch runs the inherited started check before filters and
+// before Append can send a notification to the IDE.
+func (a *ClientAppender) AdmitLogbackDispatch() bool {
+	return a.CheckStartedForDispatch(a, clientAppenderStatusOrigin)
+}
+
+// LogbackDispatchWithExceptionStatus handles ordinary dispatch exceptions on
+// the appender's separate status channel.
+func (a *ClientAppender) LogbackDispatchWithExceptionStatus(dispatch func()) {
+	a.WithDispatchExceptionStatus(a, clientAppenderStatusOrigin, dispatch)
+}
+
 func (a *ClientAppender) Append(event *logging.LoggingEvent) {
 	getParams := func(logLevel *rt.EnumValue) *LogParams {
 		return NewLogParams(event.GetMessage(), logLevel.Id())

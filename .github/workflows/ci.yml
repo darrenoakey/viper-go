@@ -57,7 +57,69 @@ jobs:
           git -C "$RUNNER_TEMP/silver" checkout -q "$commit"
       - name: Vet the library packages
         run: go vet ./rt ./deps/akkahttp ./deps/fastparse ./deps/jgrapht ./deps/liftjson ./deps/logging ./deps/lsp4j ./deps/pool ./deps/scallop
-      - name: Test the JSON codec
-        run: go test ./deps/lsp4j
+      - name: Test the packages that need no solver
+        run: go test ./deps/lsp4j ./deps/jgrapht ./server/core
       - name: Build and run the fixtures
         run: tools/build_and_test.sh "$RUNNER_TEMP/z3/z3" "$RUNNER_TEMP/silver" "$RUNNER_TEMP/out"
+      - name: Keep the test program for the suite
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: silicon-test
+          path: ${{ runner.temp }}/out/silicon.test
+          retention-days: 3
+
+  suite:
+    needs: fixtures
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        prover: [Z3, Z3-API]
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The test program looks for the Z3 library where the fixtures job unpacked it: the same directory as here.
+      - name: Official Z3 release
+        run: tools/get_z3.sh "$RUNNER_TEMP/z3"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: silicon-test
+          path: ${{ runner.temp }}/bin
+      - name: Pinned Silver and Silicon, for their test programs only
+        run: |
+          for name in silver silicon; do
+            commit=$(python3 -c 'import json, sys; print(json.load(open("upstream/baseline.json"))["components"][sys.argv[1]]["commit"])' "$name")
+            git init -q "$RUNNER_TEMP/$name"
+            git -C "$RUNNER_TEMP/$name" fetch -q --depth 1 --no-recurse-submodules "https://github.com/viperproject/$name.git" "$commit"
+            git -C "$RUNNER_TEMP/$name" checkout -q "$commit"
+          done
+      - name: Run a quarter of the main suite, and some of the others
+        env:
+          PROVER: ${{ matrix.prover }}
+          PART: ${{ matrix.part }}
+        run: |
+          chmod +x "$RUNNER_TEMP/bin/silicon.test"
+          status=0
+          run() {
+            python3 tools/run_upstream_suite.py --binary "$RUNNER_TEMP/bin/silicon.test" --z3 "$RUNNER_TEMP/z3/z3/bin/z3" \
+              --silver "$RUNNER_TEMP/silver" --silicon "$RUNNER_TEMP/silicon" --prover "$PROVER" --processes 3 \
+              --known upstream/suite-known.tsv --suite "$1" --part "$2" --out "$RUNNER_TEMP/results/$1" || status=1
+          }
+          run SiliconTests "$PART/4"
+          case "$PART" in
+            1) others="MaskHeapMode" ;;
+            2) others="Quasihavoc GreedyQP MoreCompleteExhale" ;;
+            3) others="MoreJoins ParallelBranches SIFPlugin" ;;
+            4) others="OldAxiomatization ConditionalizePermissions OldPermSemantics SimplifiedUnfold SmokeDetection" ;;
+          esac
+          for suite in $others; do run "SiliconTests$suite" 1/1; done
+          exit "$status"
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: suite-${{ matrix.prover }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/results

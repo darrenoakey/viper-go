@@ -14,6 +14,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 	"github.com/darrenoakey/viper-go/silver"
 )
 
@@ -40,11 +41,11 @@ type SeqActor struct {
 	jid        *VerJobId
 	logger     *logging.Logger
 	messages   []silver.Message
-	msgPromise *jobPromise[[]silver.Message]
+	msgPromise *core.Promise[[]silver.Message]
 }
 
 func NewSeqActor(jid *VerJobId, logger *logging.Logger) *SeqActor {
-	return &SeqActor{jid: jid, logger: logger, msgPromise: newJobPromise[[]silver.Message]()}
+	return &SeqActor{jid: jid, logger: logger, msgPromise: core.NewPromise[[]silver.Message]()}
 }
 func (a *SeqActor) Messages() []silver.Message     { return a.messages }
 func (a *SeqActor) SetMessages(v []silver.Message) { a.messages = v }
@@ -71,7 +72,7 @@ func (a *SeqActor) Receive(ctx ActorContext, msg any) bool {
 
 // completeMsgPromise is Promise.success or Promise.failure, which throw if the promise is already completed.
 func (a *SeqActor) completeMsgPromise(messages []silver.Message, cause error) {
-	if !a.msgPromise.tryComplete(messages, cause) {
+	if !a.msgPromise.TryComplete(messages, cause) {
 		panic(rt.NewIllegalStateException("Promise already completed."))
 	}
 }
@@ -82,17 +83,17 @@ func (a *SeqActor) completeMsgPromise(messages []silver.Message, cause error) {
 // an instance of an actor system must be provided.
 //
 // Deletes the jobHandle on completion.
-func (*ViperCoreServerUtilsT) GetMessagesFuture(core ViperCoreServer, jid *VerJobId, executor VerificationExecutionContext) JobFuture[[]silver.Message] {
-	actor := executor.ActorSystem().ActorOf(SeqActorObj.Props(jid, core.GlobalLogger()))
-	complete_future := core.StreamMessages(jid, actor, true).GetOrElse(func() UnitFuture {
-		failed := newUnitPromise()
-		failed.tryComplete(JobNotFoundException)
+func (*ViperCoreServerUtilsT) GetMessagesFuture(server ViperCoreServer, jid *VerJobId, executor VerificationExecutionContext) JobFuture[[]silver.Message] {
+	actor := executor.ActorSystem().ActorOf(SeqActorObj.Props(jid, server.GlobalLogger()))
+	complete_future := server.StreamMessages(jid, actor, true).GetOrElse(func() UnitFuture {
+		failed := core.NewUnitPromise()
+		failed.TryComplete(JobNotFoundException)
 		return failed
 	})
 	return unitFutureFlatMapTo(executor.Execute, complete_future, func() JobFuture[[]silver.Message] {
-		askTimeout := time.Duration(core.Config().ActorCommunicationTimeout().Apply()) * time.Millisecond
+		askTimeout := time.Duration(server.Config().ActorCommunicationTimeout().Apply()) * time.Millisecond
 		reply := jobFutureMapTo[JobFuture[[]silver.Message]](actor.(AskActorRef).Ask(Result, askTimeout))
-		return jobFutureFlatMap(onCallingThread, reply, func(messages JobFuture[[]silver.Message]) JobFuture[[]silver.Message] { return messages })
+		return jobFutureFlatMap(core.OnCallingThread, reply, func(messages JobFuture[[]silver.Message]) JobFuture[[]silver.Message] { return messages })
 	})
 }
 

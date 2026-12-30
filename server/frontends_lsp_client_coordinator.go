@@ -16,23 +16,24 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 // The scala.concurrent.Future combinators used by the LSP frontend, over the
 // existing JobFuture and UnitFuture boundaries. Continuations run on `ec`.
 
-func lspFutureComplete[T any](p *jobPromise[T], value T, err error) {
-	p.once.Do(func() { p.value, p.err = value, err; close(p.done) })
+func lspFutureComplete[T any](p *core.Promise[T], value T, err error) {
+	p.TryComplete(value, err)
 }
 
 func lspFutureSuccessful[T any](value T) JobFuture[T] {
-	p := newJobPromise[T]()
+	p := core.NewPromise[T]()
 	lspFutureComplete(p, value, nil)
 	return p
 }
 
 func lspFutureFailed[T any](err error) JobFuture[T] {
-	p := newJobPromise[T]()
+	p := core.NewPromise[T]()
 	var zero T
 	lspFutureComplete(p, zero, err)
 	return p
@@ -47,7 +48,7 @@ func newLspNonLocalReturnControl() *lspNonLocalReturnControl {
 
 // lspFutureMap is Future.map: a failure is passed on, an exception thrown by f fails the result.
 func lspFutureMap[A, B any](future JobFuture[A], f func(A) B, ec VerificationExecutionContext) JobFuture[B] {
-	p := newJobPromise[B]()
+	p := core.NewPromise[B]()
 	go func() {
 		<-future.Done()
 		ec.Execute(func() {
@@ -71,7 +72,7 @@ func lspFutureMap[A, B any](future JobFuture[A], f func(A) B, ec VerificationExe
 
 // lspFutureRecover is Future.recover with a total handler.
 func lspFutureRecover[A any](future JobFuture[A], f func(error) A, ec VerificationExecutionContext) JobFuture[A] {
-	p := newJobPromise[A]()
+	p := core.NewPromise[A]()
 	go func() {
 		<-future.Done()
 		ec.Execute(func() {
@@ -85,27 +86,86 @@ func lspFutureRecover[A any](future JobFuture[A], f func(error) A, ec Verificati
 	return p
 }
 
-// lspFutureSequence is Future.sequence: results are awaited in order and the first failure wins.
+// lspFutureSequence is Future.sequence: fold with fail-fast zipWith. Success
+// preserves input order; a failure need not wait for earlier inputs to settle.
 func lspFutureSequence[A any](futures []JobFuture[A]) JobFuture[[]A] {
-	p := newJobPromise[[]A]()
-	go func() {
-		values := []A{}
-		for _, future := range futures {
-			value, err := future.Value()
-			if err != nil {
-				lspFutureComplete(p, nil, err)
-				return
-			}
-			values = append(values, value)
+	prefix := lspFutureSuccessful(make([]A, 0, len(futures)))
+	if len(futures) == 0 {
+		return prefix
+	}
+	result := core.NewPromise[[]A]()
+	for _, next := range futures {
+		prefix = lspSequenceAppend(prefix, next, result.Done())
+	}
+	result.CompleteWith(prefix)
+	return result
+}
+
+// lspSequenceAppend is the zipWith step of Future.sequence. A failed, already
+// resolved prefix takes precedence. While the prefix is pending, either side
+// can fail the pair. Stopping these listeners does not cancel any input future.
+func lspSequenceAppend[A any](prefix JobFuture[[]A], next JobFuture[A], finished <-chan struct{}) JobFuture[[]A] {
+	prefixDone, nextDone := prefix.Done(), next.Done()
+	var values []A
+	select {
+	case <-prefixDone:
+		var err error
+		values, err = prefix.Value()
+		if err != nil {
+			return prefix
 		}
-		lspFutureComplete(p, values, nil)
+		prefixDone = nil
+	default:
+	}
+
+	var value A
+	if prefixDone == nil {
+		// zipWith maps the right side when the prefix is already successful.
+		// Scala's map returns an already failed promise without scheduling it.
+		select {
+		case <-nextDone:
+			var err error
+			value, err = next.Value()
+			if err != nil {
+				return lspFutureFailed[[]A](err)
+			}
+			nextDone = nil
+		default:
+		}
+	}
+
+	p := core.NewPromise[[]A]()
+	go func() {
+		for prefixDone != nil || nextDone != nil {
+			select {
+			case <-finished:
+				return
+			case <-prefixDone:
+				var err error
+				values, err = prefix.Value()
+				if err != nil {
+					p.TryComplete(nil, err)
+					return
+				}
+				prefixDone = nil
+			case <-nextDone:
+				var err error
+				value, err = next.Value()
+				if err != nil {
+					p.TryComplete(nil, err)
+					return
+				}
+				nextDone = nil
+			}
+		}
+		p.TryComplete(append(values, value), nil)
 	}()
 	return p
 }
 
 // lspFutureFirstCompletedOf is Future.firstCompletedOf.
 func lspFutureFirstCompletedOf[A any](futures []JobFuture[A]) JobFuture[A] {
-	p := newJobPromise[A]()
+	p := core.NewPromise[A]()
 	for _, future := range futures {
 		go func() {
 			value, err := future.Value()

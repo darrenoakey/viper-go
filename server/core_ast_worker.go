@@ -17,6 +17,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 	"github.com/darrenoakey/viper-go/silver"
 )
 
@@ -97,7 +98,7 @@ type AstWorker struct {
 
 func NewAstWorker(file string, args []string, logger *logging.Logger, config *ViperConfig, loader rt.Option[silver.FileLoader], executor VerificationExecutionContext) *AstWorker {
 	w := &AstWorker{file: file, args: args, logger: logger, config: config, loader: loader, executor: executor}
-	w.InitMessageStreamingTask(w, NewNativeFutureTask[rt.Option[*silver.Program]])
+	w.InitMessageStreamingTask(w, core.NewFutureTask[rt.Option[*silver.Program]])
 	return w
 }
 

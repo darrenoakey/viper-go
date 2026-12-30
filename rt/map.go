@@ -4,13 +4,14 @@ package rt
 
 import "slices"
 
-// Map is an immutable map with Scala key equality: a persistent hash trie.
-// Iteration follows insertion order; Scala does the same up to four entries
-// and leaves larger maps unspecified.
+// Map is an immutable map with structural key equality. The default adapter
+// uses insertion order. The Scala Int and String constructors opt into the
+// respective pinned Scala key traversal.
 type Map[K, V any] struct {
-	root *trie[K, V]
-	n    int
-	next uint64
+	root  *trie[K, V]
+	n     int
+	next  uint64
+	order mapIterationOrder
 }
 
 type entry[K, V any] struct {
@@ -109,6 +110,14 @@ func MapOf[K, V any](es ...Tuple2[K, V]) Map[K, V] {
 
 func (m Map[K, V]) entries() []entry[K, V] {
 	es := m.root.collect(make([]entry[K, V], 0, m.n))
+	switch m.order {
+	case scalaIntCHAMPOrder:
+		return scalaIntCHAMPEntries(es)
+	case scalaStringCHAMPOrder:
+		return scalaCHAMPEntries(es, func(k K) uint32 {
+			return improveScalaCHAMPHash(scalaStringMapHash(any(k).(string)))
+		})
+	}
 	slices.SortFunc(es, func(a, b entry[K, V]) int {
 		if a.seq < b.seq {
 			return -1
@@ -168,12 +177,27 @@ func (m Map[K, V]) Contains(k K) bool { _, ok := m.Lookup(k); return ok }
 
 // Updated is m + (k -> v).
 func (m Map[K, V]) Updated(k K, v V) Map[K, V] {
+	switch m.order {
+	case scalaIntSmallMapOrder, scalaIntCHAMPOrder:
+		scalaIntMapKey(any(k))
+	case scalaStringSmallMapOrder, scalaStringCHAMPOrder:
+		checkScalaStringMapKey(any(k).(string))
+	}
 	root, added := m.root.with(spread(Hash(k)), 0, k, v, m.next)
 	n := m.n
 	if added {
 		n++
 	}
-	return Map[K, V]{root, n, m.next + 1}
+	order := m.order
+	if n > 4 {
+		switch order {
+		case scalaIntSmallMapOrder:
+			order = scalaIntCHAMPOrder
+		case scalaStringSmallMapOrder:
+			order = scalaStringCHAMPOrder
+		}
+	}
+	return Map[K, V]{root: root, n: n, next: m.next + 1, order: order}
 }
 
 // Removed is m - k.
@@ -181,7 +205,7 @@ func (m Map[K, V]) Removed(k K) Map[K, V] {
 	if !m.Contains(k) {
 		return m
 	}
-	return Map[K, V]{m.root.without(spread(Hash(k)), 0, k), m.n - 1, m.next}
+	return Map[K, V]{root: m.root.without(spread(Hash(k)), 0, k), n: m.n - 1, next: m.next, order: m.order}
 }
 
 // RemovedAll is m -- ks.

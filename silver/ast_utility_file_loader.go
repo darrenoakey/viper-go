@@ -29,7 +29,7 @@ func (*DiskLoaderBase) Is_DiskLoader() {}
 
 func (b *DiskLoaderBase) LoadContent(path *rt.Path) (string, error) {
 	return rt.Try(func() string {
-		return path.ReadString()
+		return path.ReadSourceString()
 	})
 }
 

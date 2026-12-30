@@ -542,7 +542,8 @@ func (dc *DefaultStateConsolidator) AssumeUpperPermissionBoundForQPFields2(s *St
 		// Iterate over all fields f and effectively assume "forall x :: {x.f} perm(x.f) <= write"
 		// for each field. Nearly identical to what the evaluator does for perm(x.f) if f is
 		// a QP field.
-		chunksPerField.Foreach(func(fieldName string, fieldChunks []*QuantifiedFieldChunk) {
+		rt.Foreach(rt.ScalaGroupByEntries(chunksPerField), func(group rt.Tuple2[string, []*QuantifiedFieldChunk]) {
+			fieldName, fieldChunks := group.F1, group.F2
 			field := s.Program().FindField(fieldName)
 			sn, smDef, pmDef := QuantifiedChunkSupporter.HeapSummarisingMaps(si, field, args, rt.Up[QuantifiedBasicChunk](fieldChunks), v, rt.None[Term](), rt.None[[]Term]())
 			sf := sn

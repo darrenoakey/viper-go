@@ -15,6 +15,7 @@ import (
 	"github.com/darrenoakey/viper-go/deps/alloy"
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 	"github.com/darrenoakey/viper-go/silver"
 )
 
@@ -46,14 +47,14 @@ func (x *ViperHttpServer) Start2() UnitFuture {
 	x.SetPort(x.Config().Port().ToOption().GetOrElse(func() int { return 0 })) // 0 causes HTTP server to automatically select a free port
 	// we call here `ViperCoreServer.start()` (which internally calls `VerificationServer.start(activeJobs)`)
 	// Note that `VerificationServer.start(activeJobs)` is overridden in VerificationServerHttp.
-	done := newUnitPromise()
-	unitFutureOnComplete(x.Executor().Execute, x.ViperCoreServerBase.Start2(), func(failure any) {
+	done := core.NewUnitPromise()
+	core.UnitFutureOnComplete(x.Executor().Execute, x.ViperCoreServerBase.Start2(), func(failure any) {
 		if failure != nil {
-			done.tryComplete(rt.AsError(failure))
+			done.TryComplete(rt.AsError(failure))
 			return
 		}
 		fmt.Printf("ViperServer online at http://localhost:%d\n", x.Port())
-		done.tryComplete(nil)
+		done.TryComplete(nil)
 	})
 	return done
 }

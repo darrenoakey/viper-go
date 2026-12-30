@@ -9,6 +9,9 @@
 package silver
 
 import (
+	"slices"
+	"unicode/utf16"
+
 	"github.com/darrenoakey/viper-go/deps/jgrapht"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -111,7 +114,7 @@ func (o *FunctionsT) Heights(program *Program, considerUnfoldings bool) rt.Map[s
 
 	// Get all strongly connected components (SCCs) of the call-graph, represented as
 	// sets of functions.
-	stronglyConnectedSets := jgrapht.NewGabowStrongConnectivityInspector(callGraph).StronglyConnectedSets()
+	stronglyConnectedSets := jgrapht.NewGabowStrongConnectivityInspector(callGraph, functions_javaHashCode, functions_javaCompareTo).StronglyConnectedSets()
 
 	// Will represent the condensation of the call-graph, i.e., the call-graph,
 	// but where each strongly connected component has been condensed into a
@@ -260,5 +263,25 @@ func (*FunctionsT) findCycles(graph *jgrapht.DefaultDirectedGraph[string], func_
 	if len(cycle) == 0 {
 		return rt.None[rt.Tuple2[string, rt.Set[string]]]()
 	}
+	// cycle.toSet: a Set with more than four elements is a HashSet
+	if len(cycle) > 4 {
+		if ordered, ok := rt.ScalaHashSetOrder(cycle, rt.ScalaStringHash); ok {
+			cycle = ordered
+		}
+	}
 	return rt.Some(rt.T2(func_.Name(), rt.SetOf(cycle...)))
+}
+
+// functions_javaHashCode is String.hashCode of a function name.
+func functions_javaHashCode(name string) int32 {
+	h, ok := rt.ScalaStringHash(name)
+	if !ok {
+		panic(rt.NewIllegalArgumentException("function name is not valid UTF-8"))
+	}
+	return int32(h)
+}
+
+// functions_javaCompareTo is String.compareTo, which compares UTF-16 code units.
+func functions_javaCompareTo(a, b string) int {
+	return slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b)))
 }
