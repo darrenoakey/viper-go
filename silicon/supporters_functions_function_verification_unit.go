@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/supporters/functions/FunctionVerificationUnit.scala
 
@@ -28,11 +28,11 @@ type Phase1Data struct {
 	bcsPre    []rt.Tuple2[Term, rt.Option[int]]
 	bcsPreExp []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]]
 	pcsPre    []rt.Tuple2[Term, rt.Option[int]]
-	pcsPreExp rt.Option[*InsertionOrderedSet[DebugExp]]
+	pcsPreExp rt.Option[*InsertionOrderedSet[AnyDebugNode]]
 }
 
 func NewPhase1Data(sPre *State, bcsPre []rt.Tuple2[Term, rt.Option[int]], bcsPreExp []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]],
-	pcsPre []rt.Tuple2[Term, rt.Option[int]], pcsPreExp rt.Option[*InsertionOrderedSet[DebugExp]]) *Phase1Data {
+	pcsPre []rt.Tuple2[Term, rt.Option[int]], pcsPreExp rt.Option[*InsertionOrderedSet[AnyDebugNode]]) *Phase1Data {
 	return &Phase1Data{sPre: sPre, bcsPre: bcsPre, bcsPreExp: bcsPreExp, pcsPre: pcsPre, pcsPreExp: pcsPreExp}
 }
 
@@ -45,7 +45,7 @@ func (p *Phase1Data) SPre() *State                                              
 func (p *Phase1Data) BcsPre() []rt.Tuple2[Term, rt.Option[int]]                 { return p.bcsPre }
 func (p *Phase1Data) BcsPreExp() []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]] { return p.bcsPreExp }
 func (p *Phase1Data) PcsPre() []rt.Tuple2[Term, rt.Option[int]]                 { return p.pcsPre }
-func (p *Phase1Data) PcsPreExp() rt.Option[*InsertionOrderedSet[DebugExp]]      { return p.pcsPreExp }
+func (p *Phase1Data) PcsPreExp() rt.Option[*InsertionOrderedSet[AnyDebugNode]]  { return p.pcsPreExp }
 
 // DefaultFunctionVerificationUnitProvider is trait DefaultFunctionVerificationUnitProvider extends VerifierComponent.
 type DefaultFunctionVerificationUnitProvider interface {
@@ -420,7 +420,7 @@ func (b *FunctionsSupporterBase) checkSpecificationWelldefinedness(sInit *State,
 	})
 	s0 := s
 	if Evaluator.DebugOn() {
-		s0 = b.verifier.StartKeyHeap(s, "nil", InhalePre)
+		s0 = b.verifier.StartKeyHeap(s, DummyLabel, InhalePre)
 	}
 
 	analysisInfosPrecondition := b.verifier.Decider().DefaultAnalysisInfos().WithJoinInfo(silver.NewEvalStackDependencyAnalysisJoin(silver.JoinType.Sink(), silver.EdgeType.Up()))
@@ -439,11 +439,11 @@ func (b *FunctionsSupporterBase) checkSpecificationWelldefinedness(sInit *State,
 				s2a = b.verifier.FinishKeyHeap(s2)
 			}
 			relevantPCS := b.verifier.Decider().Pcs().After(preMark)
-			var pcsPreExp rt.Option[*InsertionOrderedSet[DebugExp]]
+			var pcsPreExp rt.Option[*InsertionOrderedSet[AnyDebugNode]]
 			if Evaluator.DebugOn() {
 				pcsPreExp = rt.Some(relevantPCS.AssumptionExps())
 			} else {
-				pcsPreExp = rt.None[*InsertionOrderedSet[DebugExp]]()
+				pcsPreExp = rt.None[*InsertionOrderedSet[AnyDebugNode]]()
 			}
 			phase1Data = rt.Append(phase1Data, NewPhase1Data(s2a, relevantPCS.BranchConditionsWithNodeIds(),
 				relevantPCS.BranchConditionExps(), relevantPCS.AssumptionsWithNodeIds(), pcsPreExp))
@@ -507,33 +507,33 @@ func (b *FunctionsSupporterBase) verify(function *silver.Function, phase1data []
 				for _, pc := range phase.PcsPre() {
 					labelledPcsTerms = append(labelledPcsTerms, b.verifier.Decider().AnalysisHooks().WithLabel(pc.F1, pc.F2))
 				}
-				var pcsDebug rt.Option[DebugExp]
+				var pcsDebug rt.Option[DebugGroupNode]
 				if Evaluator.DebugOn() {
-					pcsDebug = rt.Some(DebugExpObj.CreateInstance3("precondition of "+function.Name(), phase.PcsPreExp().Get()))
+					pcsDebug = rt.Some[DebugGroupNode](DebugGroupObj.Apply("precondition of "+function.Name(), phase.PcsPreExp().Get()))
 				} else {
-					pcsDebug = rt.None[DebugExp]()
+					pcsDebug = rt.None[DebugGroupNode]()
 				}
 				b.verifier.Decider().Assume4(labelledPcsTerms, pcsDebug, false, precondAnalysisSourceInfos)
 				b.verifier.Decider().Prover().Saturate2(VerifierObj.Config().ProverSaturationTimeouts().AfterContract())
 
 				s1a := s1
 				if Evaluator.DebugOn() {
-					s1a = b.verifier.StartKeyHeap(s1, "nil", NewEvalExp(body))
+					s1a = b.verifier.StartKeyHeap(s1, DummyLabel, NewEvalExp(body))
 				}
 				return Evaluator.Eval(s1a, body, silver.Errors.FunctionNotWellformed(function), b.verifier, analysisInfosBody, func(s2 *State, tBody Term, bodyNew rt.Option[silver.Exp], _ Verifier) VerificationResult {
-					var debugExp rt.Option[DebugExp]
+					var debugExp rt.Option[PreDebugAssumption]
 					if Evaluator.DebugOn() {
 						e := silver.NewEqCmp(silver.NewResult(function.Typ(), silver.NoPosition, silver.NoInfo, silver.NoTrafos), body, function.Pos(), function.Info(), function.ErrT())
 						eNew := silver.NewEqCmp(silver.NewResult(function.Typ(), silver.NoPosition, silver.NoInfo, silver.NoTrafos), bodyNew.Get(), function.Pos(), function.Info(), function.ErrT())
-						debugExp = rt.Some(DebugExpObj.CreateInstance7(e, eNew))
+						debugExp = rt.Some(DebugExpObj.AwaitTerm2(e, eNew))
 					} else {
-						debugExp = rt.None[DebugExp]()
+						debugExp = rt.None[PreDebugAssumption]()
 					}
-					b.verifier.Decider().Assume2(BuiltinEqualsObj.Apply(rt.T2[Term, Term](data.FormalResult(), tBody)), debugExp, analysisInfosBody)
+					b.verifier.Decider().Assume(BuiltinEqualsObj.Apply(rt.T2[Term, Term](data.FormalResult(), tBody)), debugExp, analysisInfosBody, false)
 					s2a := s2
 					if Evaluator.DebugOn() {
 						tmp := b.verifier.FinishKeyHeap(s2)
-						s2a = b.verifier.StartKeyHeap(tmp, b.verifier.GetDebugHeapLabel(tmp, rt.None[Heap]()).GetOrElse(func() string { return "missingFunctionHeap" }), ExhalePost)
+						s2a = b.verifier.StartKeyHeap(tmp, b.verifier.GetDebugHeapLabel(tmp, rt.None[Heap]()).GetOrElse(func() HeapLabel { return MissingLabel }), ExhalePost)
 					}
 					return Consumer.Consumes(s2a, posts, false, func(e silver.Exp) silver.PartialVerificationError {
 						return silver.Errors.PostconditionViolated(e, function)

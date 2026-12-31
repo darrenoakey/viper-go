@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/SymbolicExecutionRules.scala
 
@@ -18,14 +18,15 @@ type SymbolicExecutionRules interface {
 	Is_SymbolicExecutionRules()
 	DebugOn() bool
 	RecordFailedAssertion(s *State, v Verifier, failedAssert Term, e rt.Option[silver.Exp], finalExp rt.Option[silver.Exp], analysisInfos AnalysisInfos)
+	RecordFailedAssertion2(s *State, v Verifier, failedAssert Term, debugAssumption rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos)
 	RecordFailedFalseAssertion(s *State, v Verifier, analysisInfos AnalysisInfos)
-	CreateFailure(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDescription string, generateNewModel bool) *Failure
 	CreateFailure2(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDescription string) *Failure
+	CreateFailure(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDescription string, generateNewModel bool) *Failure
 	CreateFailure3(ve silver.VerificationError, v Verifier, s *State, missingTermDescription string) *Failure
 	CreateFailure4(ve silver.VerificationError, v Verifier, s *State, missingTermDescription string, generateNewModel bool) *Failure
 	CreateFailure5(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertExp rt.Option[silver.Exp]) *Failure
 	CreateFailure6(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, generateNewModel bool, failedAssertExp rt.Option[silver.Exp]) *Failure
-	CreateFailure7(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertExp rt.Option[DebugExp], generateNewModel bool) *Failure
+	CreateFailure7(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDebug rt.Option[*DebugExp], generateNewModel bool) *Failure
 }
 
 // SymbolicExecutionRulesBase holds the state and the concrete members of the trait SymbolicExecutionRules.
@@ -51,8 +52,17 @@ func (b *SymbolicExecutionRulesBase) DebugOn() bool {
  * failure: a failure in an earlier attempt may still be resolved by a subsequent retry and is thus not final.
  */
 func (b *SymbolicExecutionRulesBase) RecordFailedAssertion(s *State, v Verifier, failedAssert Term, e rt.Option[silver.Exp], finalExp rt.Option[silver.Exp], analysisInfos AnalysisInfos) {
+	debugAssumption := rt.None[PreDebugAssumption]()
+	if b.DebugOn() {
+		debugAssumption = rt.Some(DebugExpObj.AwaitTerm3(e, finalExp))
+	}
+	b.Self().(SymbolicExecutionRules).RecordFailedAssertion2(s, v, failedAssert, debugAssumption, analysisInfos)
+}
+
+/** Like the above, for failed assertions that have no corresponding expressions, such as injectivity checks. */
+func (b *SymbolicExecutionRulesBase) RecordFailedAssertion2(s *State, v Verifier, failedAssert Term, debugAssumption rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos) {
 	if s.RetryLevel() == 0 {
-		v.Decider().HandleFailedAssertion(failedAssert, e, finalExp, analysisInfos, v.ReportFurtherErrors())
+		v.Decider().HandleFailedAssertion(failedAssert, debugAssumption, analysisInfos, v.ReportFurtherErrors())
 	}
 }
 
@@ -65,57 +75,43 @@ func (b *SymbolicExecutionRulesBase) RecordFailedFalseAssertion(s *State, v Veri
 	b.Self().(SymbolicExecutionRules).RecordFailedAssertion(s, v, FalseObj, falseExp, falseExp, analysisInfos)
 }
 
-func (b *SymbolicExecutionRulesBase) CreateFailure(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDescription string, generateNewModel bool) *Failure {
-	var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-	if b.DebugOn() {
-		debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4(failedAssertDescription))
-	}
-	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, failedAssert, debugExp, generateNewModel)
+func (b *SymbolicExecutionRulesBase) CreateFailure2(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDescription string) *Failure {
+	return b.Self().(SymbolicExecutionRules).CreateFailure(ve, v, s, failedAssert, failedAssertDescription, false)
 }
 
-func (b *SymbolicExecutionRulesBase) CreateFailure2(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDescription string) *Failure {
-	var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+func (b *SymbolicExecutionRulesBase) CreateFailure(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDescription string, generateNewModel bool) *Failure {
+	debugFail := rt.None[*DebugExp]()
 	if b.DebugOn() {
-		debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4(failedAssertDescription))
+		debugFail = rt.Some(DebugExpObj.Apply(rt.Some(failedAssertDescription), false, failedAssert, rt.None[silver.Exp](), rt.None[silver.Exp]()))
 	}
-	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, failedAssert, debugExp, false)
+	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, failedAssert, debugFail, generateNewModel)
 }
 
 func (b *SymbolicExecutionRulesBase) CreateFailure3(ve silver.VerificationError, v Verifier, s *State, missingTermDescription string) *Failure {
-	debugExp := rt.None[DebugExp]()
-	if b.DebugOn() {
-		debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4(
-			"Asserted term for '" + missingTermDescription + "' not available, substituting false."))
-	}
-	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, FalseObj, debugExp, false)
+	return b.Self().(SymbolicExecutionRules).CreateFailure4(ve, v, s, missingTermDescription, false)
 }
 
 func (b *SymbolicExecutionRulesBase) CreateFailure4(ve silver.VerificationError, v Verifier, s *State, missingTermDescription string, generateNewModel bool) *Failure {
-	debugExp := rt.None[DebugExp]()
+	debugFail := rt.None[*DebugExp]()
 	if b.DebugOn() {
-		debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance4(
-			"Asserted term for '" + missingTermDescription + "' not available, substituting false."))
+		debugFail = rt.Some(DebugExpObj.Apply(rt.Some("Asserted term for '"+missingTermDescription+"' not available, substituting false."), false, FalseObj, rt.None[silver.Exp](), rt.None[silver.Exp]()))
 	}
-	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, FalseObj, debugExp, generateNewModel)
+	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, FalseObj, debugFail, generateNewModel)
 }
 
 func (b *SymbolicExecutionRulesBase) CreateFailure5(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertExp rt.Option[silver.Exp]) *Failure {
-	debugExp := rt.None[DebugExp]()
-	if b.DebugOn() {
-		debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance8(failedAssertExp, failedAssertExp))
-	}
-	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, failedAssert, debugExp, false)
+	return b.Self().(SymbolicExecutionRules).CreateFailure6(ve, v, s, failedAssert, false, failedAssertExp)
 }
 
 func (b *SymbolicExecutionRulesBase) CreateFailure6(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, generateNewModel bool, failedAssertExp rt.Option[silver.Exp]) *Failure {
-	debugExp := rt.None[DebugExp]()
+	debugFail := rt.None[*DebugExp]()
 	if b.DebugOn() {
-		debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance8(failedAssertExp, failedAssertExp))
+		debugFail = rt.Some(DebugExpObj.Apply(rt.Some("Failed assertion"), false, failedAssert, failedAssertExp, failedAssertExp))
 	}
-	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, failedAssert, debugExp, generateNewModel)
+	return b.Self().(SymbolicExecutionRules).CreateFailure7(ve, v, s, failedAssert, debugFail, generateNewModel)
 }
 
-func (b *SymbolicExecutionRulesBase) CreateFailure7(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertExp rt.Option[DebugExp], generateNewModel bool) *Failure {
+func (b *SymbolicExecutionRulesBase) CreateFailure7(ve silver.VerificationError, v Verifier, s *State, failedAssert Term, failedAssertDebug rt.Option[*DebugExp], generateNewModel bool) *Failure {
 	if s.RetryLevel() == 0 && !ve.IsExpected() {
 		if VerifierObj.Config().GenerateBlockMessages().Apply() {
 			if memberOpt := s.CurrentMember(); memberOpt.IsDefined() {
@@ -200,7 +196,7 @@ func (b *SymbolicExecutionRulesBase) CreateFailure7(ve silver.VerificationError,
 		res.SetFailureContexts([]silver.FailureContext{
 			NewSiliconDebuggingFailureContext(v.Decider().Pcs().BranchConditions(), bcExps,
 				counterexample, reasonUnknown, rt.Some(s), rt.Some(v), v.Decider().Prover().GetAllEmits(), v.Decider().Prover().PreambleAssumptions(),
-				v.Decider().MacroDecls(), v.Decider().FunctionDecls(), assumptions, failedAssert, failedAssertExp.Get()),
+				v.Decider().MacroDecls(), v.Decider().FunctionDecls(), assumptions, failedAssert, failedAssertDebug.Get()),
 		})
 	} else {
 		res.SetFailureContexts([]silver.FailureContext{

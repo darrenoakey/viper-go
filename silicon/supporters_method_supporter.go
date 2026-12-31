@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/supporters/MethodSupporter.scala
 
@@ -141,13 +141,13 @@ func (b *MethodSupporterBase) Verify2(sInit *State, method *silver.Method) []Ver
 		c.g = g
 		c.h = v.HeapSupporter().GetEmptyHeap(sInit.Program(), v, true)
 		c.oldHeaps = rt.EmptyMap[string, Heap]()
-		c.debugOldHeaps = rt.EmptyMap[string, *HeapRecord]()
+		c.debugOldHeaps = rt.EmptyMap[HeapLabel, *HeapRecord]()
 		c.methodCfg = body
 	})
 
 	s0 := s
 	if Producer.DebugOn() {
-		s0 = v.StartKeyHeap(s, "nil", InhalePre)
+		s0 = v.StartKeyHeap(s, DummyLabel, InhalePre)
 	}
 	emptyPCS := v.Decider().Pcs().Duplicate()
 
@@ -175,8 +175,8 @@ func (b *MethodSupporterBase) Verify2(sInit *State, method *silver.Method) []Ver
 			s2b := s2a
 			if Producer.DebugOn() {
 				tmp := v2.FinishKeyHeap(s2a)
-				parentLabel := v2.GetDebugHeapLabel(tmp, rt.None[Heap]()).GetOrElse(func() string { return "nil" })
-				s2b = v2.RecordHeap2(tmp, VerifierObj.PRE_STATE_LABEL(), parentLabel, CreateLabel, emptyPCS)
+				parentLabel := v2.GetDebugHeapLabel(tmp, rt.None[Heap]()).GetOrElse(func() HeapLabel { return MissingLabel })
+				s2b = v2.RecordHeap2(tmp, NewNamedLabel(VerifierObj.PRE_STATE_LABEL()), parentLabel, CreateLabel, emptyPCS)
 			}
 			postResult := ExecutionFlowController.Locally(s2b, v2, func(s3 *State, v3 Verifier) VerificationResult {
 				s3a := s3.Copy(func(c *StateFields) {
@@ -194,7 +194,7 @@ func (b *MethodSupporterBase) Verify2(sInit *State, method *silver.Method) []Ver
 			return postResult.AndAnd(func() VerificationResult {
 				return ExecutionFlowController.Locally(s2b, v2, func(s3 *State, v3 Verifier) VerificationResult {
 					return Executor.Exec(s3, body, v3, func(s4 *State, v4 Verifier) VerificationResult {
-						currentLabel := v4.GetDebugHeapLabel(s4, rt.None[Heap]()).GetOrElse(func() string { return "finalHeapMissing" })
+						currentLabel := v4.GetDebugHeapLabel(s4, rt.None[Heap]()).GetOrElse(func() HeapLabel { return MissingLabel })
 						s4a := s4
 						if Producer.DebugOn() {
 							s4a = v4.StartKeyHeap(s4, currentLabel, ExhalePost)

@@ -31,6 +31,8 @@ cat "$out/libraries.txt"
 if grep -iE 'jvm|libz3java' "$out/libraries.txt"; then echo "a JVM library is linked" >&2; exit 1; fi
 
 cd "$out"
+./silicon.test -test.v -test.run '^(TestDebug|TestReference)' -test.count=1
+
 # Silicon's own test harness passes this name; the file only has to exist.
 : >dummy-file-to-prevent-cli-parser-from-complaining-about-missing-file-name.silver
 for prover in Z3 Z3-API; do
@@ -43,5 +45,27 @@ for prover in Z3 Z3-API; do
         -viper.fixture-root="$fixtures" -viper.z3-exe="$z3/bin/z3" -viper.prover="$prover" | tee "test-$prover.txt"
     grep -q '^--- PASS: TestUpstreamCoreFixtures ' "test-$prover.txt"
 done
+
+echo "== interactive debugger"
+# Open failure 1, change the print configuration, then leave both menus.
+# The verdict must be the same as without debugging.
+status=0
+printf '1\nc\nfalse\nfalse\n3\ntop\ntrue\nfalse\nq\nq\n' | ./silicon --enableDebugging --z3Exe "$z3/bin/z3" --timeout 60 "$fixtures/fold.vpr" >debugger.txt 2>&1 || status=$?
+head -c 20000 debugger.txt
+[[ $status == 1 ]] || { echo "debugger: exit status $status, expected 1" >&2; exit 1; }
+grep -q 'Silicon found 3 errors' debugger.txt
+grep -q 'Assertion r.f == 0 might not hold' debugger.txt
+grep -q '^Assumptions: $' debugger.txt
+# The order and number of prompts must match Silicon #1040.
+sed -n 's/^Enter the new value for \(.*\):$/\1/p' debugger.txt >debugger-prompts.txt
+diff -u - debugger-prompts.txt <<'EOF'
+isPrintInternalEnabled
+printInternalTermRepresentation
+nChildrenToShow
+printHierarchyLevel
+printOldHeaps
+isPrintAxiomsEnabled
+EOF
+if grep -iE 'panic|exception|goroutine|Unexpected error|Invalid input' debugger.txt; then echo "the debugger failed" >&2; exit 1; fi
 fixture_hashes
 echo "both fixtures pass through both Z3 routes; fixture files unchanged"

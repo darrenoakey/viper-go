@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2025 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/HeapSupporter.scala
 
@@ -66,7 +66,7 @@ type HeapSupportRules interface {
 		eArgs rt.Option[[]silver.Exp],
 		snapshot *MagicWandSnapshot,
 		v Verifier,
-		analysisInfos AnalysisInfos) (Chunk, []Term, rt.Option[[]DebugExp])
+		analysisInfos AnalysisInfos) (Chunk, []Term, rt.Option[[]*DebugExp])
 
 	// The argument with which a predicate's function-unfold trigger is applied for the
 	// instance with snapshot `snap`; `hLookup` is a heap in which the instance's chunk can
@@ -151,8 +151,8 @@ type HeapSupportRules interface {
 		tTriggers []*Trigger,
 		auxGlobals []Term,
 		auxNonGlobals []*Quantification,
-		auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-		auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+		auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+		auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 		tCond Term,
 		eCond rt.Option[silver.Exp],
 		tArgs []Term,
@@ -195,8 +195,8 @@ type HeapSupportRules interface {
 		tTriggers []*Trigger,
 		auxGlobals []Term,
 		auxNonGlobals []*Quantification,
-		auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-		auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+		auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+		auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 		tCond Term,
 		eCond rt.Option[silver.Exp],
 		tArgs []Term,
@@ -325,10 +325,10 @@ func (hs *DefaultHeapSupportRulesBase) ExecFieldAssign(s *State,
 				h3 := HeapObj.Apply2(rt.Concat(rt.Up[Chunk](remainingChunks), rt.Up[Chunk](untouchedChunks), otherChunks))
 				sm, smValueDef := QuantifiedChunkSupporter.SingletonSnapshotMap(s3, field, []Term{tRcvr}, tRhs, v1)
 				v1.Decider().Prover().Comment(func() string { return "Definitional axioms for singleton-FVF's value" })
-				debugExp := executorWhen(debugOn, func() DebugExp {
-					return DebugExpObj.CreateInstance5("Definitional axioms for singleton-FVF's value", true)
+				debugExp := executorWhen(debugOn, func() PreDebugAssumption {
+					return DebugExpObj.AwaitTerm("Definitional axioms for singleton-FVF's value", true)
 				})
-				v1.Decider().AssumeDefinition2(smValueDef, debugExp, analysisInfos)
+				v1.Decider().AssumeDefinition(smValueDef, debugExp, analysisInfos)
 				ch := QuantifiedChunkSupporter.CreateSingletonQuantifiedChunk([]*Var{qr},
 					executorWhen(debugOn, func() []*silver.LocalVarDecl {
 						return []*silver.LocalVarDecl{silver.NewLocalVarDecl("r", silver.Ref, ass.Pos(), ass.Info(), ass.ErrT())}
@@ -337,11 +337,11 @@ func (hs *DefaultHeapSupportRulesBase) ExecFieldAssign(s *State,
 					executorWhen(debugOn, func() silver.Exp { return silver.NewFullPerm(ass.Pos(), ass.Info(), ass.ErrT()) }),
 					sm, newTag, s1.Program(), v, lhsSourceInfos.OverrideDependencyType2(silver.InternalObj).ForChunk())
 				if s3.HeapDependentTriggers().Contains(field) {
-					debugExp2 := executorWhen(debugOn, func() DebugExp {
-						return DebugExpObj.CreateInstance4(fmt.Sprintf("FieldTrigger(%s.%s)", rt.Str(eRcvrNew), field.Name()))
+					debugExp2 := executorWhen(debugOn, func() PreDebugAssumption {
+						return DebugExpObj.AwaitTerm(fmt.Sprintf("FieldTrigger(%s.%s)", rt.Str(eRcvrNew), field.Name()), true)
 					})
-					v1.Decider().Assume2(FieldTriggerObj.Apply(rt.T3[string, Term, Term](field.Name(), sm, tRcvr)), debugExp2,
-						lhsSourceInfos.OverrideDependencyType2(silver.TriggerObj))
+					v1.Decider().Assume(FieldTriggerObj.Apply(rt.T3[string, Term, Term](field.Name(), sm, tRcvr)), debugExp2,
+						lhsSourceInfos.OverrideDependencyType2(silver.TriggerObj), false)
 				}
 				s4 := s3.Copy(func(c *StateFields) { c.h = h3.Plus(ch) })
 				s5 := s4
@@ -429,7 +429,7 @@ func (hs *DefaultHeapSupportRulesBase) EvalCurrentPerm(s *State,
 		if s2_.IsUsedAsTrigger(res) {
 			trigger := ResourceTriggerFunction.Apply(res, smDef.Sm(), tArgs, s.Program())
 			argsString := rt.MkString(eArgs.ToSeq(), "", ", ", "")
-			v.Decider().Assume2(trigger, executorWhen(debugOn, func() DebugExp {
+			v.Decider().Assume(trigger, executorWhen(debugOn, func() PreDebugAssumption {
 				var name string
 				switch r := res.(type) {
 				case *silver.Field:
@@ -441,8 +441,8 @@ func (hs *DefaultHeapSupportRulesBase) EvalCurrentPerm(s *State,
 				default:
 					panic(rt.NewMatchError(res))
 				}
-				return DebugExpObj.CreateInstance5(fmt.Sprintf("Resource trigger(%s(%s))", name, argsString), true)
-			}), analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+				return DebugExpObj.AwaitTerm(fmt.Sprintf("Resource trigger(%s(%s))", name, argsString), true)
+			}), analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 		}
 
 		currentPermAmount_ := ResourcePermissionLookup.Apply(res, pmDef.Pm(), tArgs, s2_.Program())
@@ -452,15 +452,16 @@ func (hs *DefaultHeapSupportRulesBase) EvalCurrentPerm(s *State,
 				return fmt.Sprintf("perm(%s)  ~~>  assume upper permission bound", rt.Str(resAcc))
 			})
 			debugLabel := v.GetDebugOldLabel(s2_, resAcc.Pos(), rt.Some(h))
-			exp := executorWhen(debugOn, func() silver.Exp {
-				return silver.NewPermLeCmp(
+			debugExp := executorWhen(debugOn, func() PreDebugAssumption {
+				exp := silver.NewPermLeCmp(
 					silver.NewDebugLabelledOld(silver.NewCurrentPerm(resAcc, silver.NoPosition, silver.NoInfo, silver.NoTrafos), debugLabel,
 						silver.NoPosition, silver.NoInfo, silver.NoTrafos),
 					silver.NewFullPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos),
 					silver.NoPosition, silver.NoInfo, silver.NoTrafos)
+				return DebugExpObj.AwaitTerm4("Permission upper bound", exp, s2_.SubstituteVarsInExp(exp), false)
 			})
-			v.Decider().Assume(PermAtMostObj.Apply(rt.T2[Term, Term](currentPermAmount_, FullPerm)), exp, exp.Map(s2_.SubstituteVarsInExp),
-				analysisInfos.OverrideDependencyType2(silver.InternalObj))
+			v.Decider().Assume(PermAtMostObj.Apply(rt.T2[Term, Term](currentPermAmount_, FullPerm)), debugExp,
+				analysisInfos.OverrideDependencyType2(silver.InternalObj), false)
 		}
 
 		s2, currentPermAmount = s2_, currentPermAmount_
@@ -512,15 +513,15 @@ func (hs *DefaultHeapSupportRulesBase) EvalFieldAccess(s *State,
 			 * quantifier in whose body field 'fa.field' was accessed)
 			 * which is protected by a trigger term that we currently don't have.
 			 */
-			v.Decider().Assume2(AndObj.Apply2(fvfDef.ValueDefinitions()),
-				executorWhen(debugOn, func() DebugExp { return DebugExpObj.CreateInstance5("Value definitions", true) }),
-				analysisInfos.OverrideDependencyType2(silver.InternalObj))
+			v.Decider().Assume(AndObj.Apply2(fvfDef.ValueDefinitions()),
+				executorWhen(debugOn, func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Value definitions", true) }),
+				analysisInfos.OverrideDependencyType2(silver.InternalObj), false)
 			if s.HeapDependentTriggers().Contains(fa.Field()) {
 				trigger := FieldTriggerObj.Apply(rt.T3[string, Term, Term](fieldName, fvfDef.Sm(), tRcvr))
-				triggerExp := executorWhen(debugOn, func() DebugExp {
-					return DebugExpObj.CreateInstance4(fmt.Sprintf("FieldTrigger(%s.%s)", rt.Str(eRcvr), fieldName))
+				triggerExp := executorWhen(debugOn, func() PreDebugAssumption {
+					return DebugExpObj.AwaitTerm(fmt.Sprintf("FieldTrigger(%s.%s)", rt.Str(eRcvr), fieldName), true)
 				})
-				v.Decider().Assume2(trigger, triggerExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+				v.Decider().Assume(trigger, triggerExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 			}
 			if s.TriggerExp() {
 				fvfLookup := LookupObj.Apply(rt.T3[string, Term, Term](fieldName, fvfDef.Sm(), tRcvr))
@@ -582,10 +583,10 @@ func (hs *DefaultHeapSupportRulesBase) EvalFieldAccess(s *State,
 		}
 		if s2.HeapDependentTriggers().Contains(fa.Field()) {
 			trigger := FieldTriggerObj.Apply(rt.T3[string, Term, Term](fieldName, sm, tRcvr))
-			triggerExp := executorWhen(debugOn, func() DebugExp {
-				return DebugExpObj.CreateInstance4(fmt.Sprintf("FieldTrigger(%s.%s)", rt.Str(eRcvr), fieldName))
+			triggerExp := executorWhen(debugOn, func() PreDebugAssumption {
+				return DebugExpObj.AwaitTerm(fmt.Sprintf("FieldTrigger(%s.%s)", rt.Str(eRcvr), fieldName), true)
 			})
-			v.Decider().Assume2(trigger, triggerExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+			v.Decider().Assume(trigger, triggerExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 		}
 		var permCheck Term
 		var permCheckExp rt.Option[silver.Exp]
@@ -675,11 +676,10 @@ func (hs *DefaultHeapSupportRulesBase) TriggerResourceIfNeeded(s *State,
 	smDef1, smCache1 := QuantifiedChunkSupporter.SummarisingSnapshotMap(
 		s, resource, tFormalArgs, relevantChunks, v, rt.None[Term](), rt.None[[]Term]())
 	eArgsStr := rt.MkString(eArgs.ToSeq(), "", ", ", "")
-	debugExp := executorWhen(hs.DebugOn(), func() DebugExp {
-		return DebugExpObj.CreateInstance(rt.Some(fmt.Sprintf("Resource trigger(%s(%s))", name, eArgsStr)), rt.Some[silver.Exp](resAcc),
-			rt.Some[silver.Exp](resAcc), rt.None[Term](), true, InsertionOrderedSetObj_Empty[DebugExp]())
+	debugExp := executorWhen(hs.DebugOn(), func() PreDebugAssumption {
+		return DebugExpObj.AwaitTerm4(fmt.Sprintf("Resource trigger(%s(%s))", name, eArgsStr), resAcc, resAcc, true)
 	})
-	v.Decider().Assume2(trigger(smDef1.Sm()), debugExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+	v.Decider().Assume(trigger(smDef1.Sm()), debugExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 	return s.Copy(func(c *StateFields) {
 		c.smCache = smCache1
 		c.functionRecorder = s.FunctionRecorder().RecordFvfAndDomain(smDef1)
@@ -692,7 +692,7 @@ func (hs *DefaultHeapSupportRulesBase) CreateWandChunk(s *State,
 	eArgs rt.Option[[]silver.Exp],
 	snapshot *MagicWandSnapshot,
 	v Verifier,
-	analysisInfos AnalysisInfos) (Chunk, []Term, rt.Option[[]DebugExp]) {
+	analysisInfos AnalysisInfos) (Chunk, []Term, rt.Option[[]*DebugExp]) {
 
 	debugOn := hs.DebugOn()
 	if s.IsQuantifiedResource(wand) {
@@ -701,19 +701,19 @@ func (hs *DefaultHeapSupportRulesBase) CreateWandChunk(s *State,
 		// The singleton snapshot map maps the wand's arguments to its magic wand snap function.
 		sm, smValueDef := QuantifiedChunkSupporter.SingletonSnapshotMap(s, wand, tArgs, snapshot.Mwsf(), v)
 		v.Decider().Prover().Comment(func() string { return "Definitional axioms for singleton-SM's value" })
-		debugExp := executorWhen(debugOn, func() DebugExp {
-			return DebugExpObj.CreateInstance5("Definitional axioms for singleton-SM's value", true)
+		debugExp := executorWhen(debugOn, func() PreDebugAssumption {
+			return DebugExpObj.AwaitTerm("Definitional axioms for singleton-SM's value", true)
 		})
-		v.Decider().AssumeDefinition2(smValueDef, debugExp, analysisInfos)
+		v.Decider().AssumeDefinition(smValueDef, debugExp, analysisInfos)
 		chunk := QuantifiedChunkSupporter.CreateSingletonQuantifiedChunk(formalVars, formalVarExps, wand, tArgs,
 			eArgs, FullPerm, executorWhen(debugOn, func() silver.Exp {
 				return silver.NewFullPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 			}), sm, rt.None[int](), s.Program(), v, analysisInfos.ForChunk())
-		return chunk, []Term{smValueDef}, executorWhen(debugOn, func() []DebugExp { return []DebugExp{debugExp.Get()} })
+		return chunk, []Term{smValueDef}, executorWhen(debugOn, func() []*DebugExp { return []*DebugExp{debugExp.Get()(smValueDef).(*DebugExp)} })
 	}
 	chunk := v.ChunkFactory().CreateMagicWandChunk(MagicWandIdentifierObj.Apply(wand, s.Program()), s.G().Values(), tArgs, eArgs, snapshot, FullPerm,
 		executorWhen(debugOn, func() silver.Exp { return silver.NewFullPerm(wand.Pos(), wand.Info(), wand.ErrT()) }), rt.None[int](), analysisInfos.ForChunk())
-	return chunk, []Term{}, executorWhen(debugOn, func() []DebugExp { return []DebugExp{} })
+	return chunk, []Term{}, executorWhen(debugOn, func() []*DebugExp { return []*DebugExp{} })
 }
 
 func (hs *DefaultHeapSupportRulesBase) TriggerWandIfNeeded(s *State, wand *silver.MagicWand, chWand Chunk, v Verifier, analysisInfos AnalysisInfos) *State {
@@ -772,11 +772,11 @@ func (hs *DefaultHeapSupportRulesBase) ProduceSingle(s *State,
 				rt.Equal(s2.FunctionRecorder(), NoopFunctionRecorder) &&
 				!VerifierObj.Config().DisableFunctionUnfoldTrigger().Apply() {
 				argsString := rt.MkString(eArgs.ToSeq(), "", ", ", "")
-				debugExp := executorWhen(debugOn, func() DebugExp {
-					return DebugExpObj.CreateInstance5(fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), argsString), true)
+				debugExp := executorWhen(debugOn, func() PreDebugAssumption {
+					return DebugExpObj.AwaitTerm(fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), argsString), true)
 				})
-				v2.Decider().Assume2(AppObj.Apply2(s2.PredicateData().Apply(predicate.Name()).TriggerFunction(), rt.Prepend(snap1, tArgs)), debugExp,
-					analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+				v2.Decider().Assume(AppObj.Apply2(s2.PredicateData().Apply(predicate.Name()).TriggerFunction(), rt.Prepend(snap1, tArgs)), debugExp,
+					analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 			}
 			return Q(s2.Copy(func(c *StateFields) { c.h = h2 }), v2)
 		})
@@ -836,8 +836,8 @@ func (hs *DefaultHeapSupportRulesBase) ProduceQuantified(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -905,8 +905,8 @@ func (hs *DefaultHeapSupportRulesBase) ConsumeQuantified(s *State,
 	tTriggers []*Trigger,
 	auxGlobals []Term,
 	auxNonGlobals []*Quantification,
-	auxGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
-	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[DebugExp]],
+	auxGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
+	auxNonGlobalsExp rt.Option[*InsertionOrderedSet[AnyDebugNode]],
 	tCond Term,
 	eCond rt.Option[silver.Exp],
 	tArgs []Term,
@@ -1084,8 +1084,8 @@ func (hs *DefaultHeapSupportRulesBase) havocQuantifiedResource(s *State,
 		)
 
 		v.Decider().Prover().Comment(func() string { return "axiomatized snapshot map after havoc" })
-		debugExp := executorWhen(hs.DebugOn(), func() DebugExp { return DebugExpObj.CreateInstance5("havoc new axiom", true) })
-		v.Decider().Assume2(newAxiom, debugExp, analysisInfos)
+		debugExp := executorWhen(hs.DebugOn(), func() PreDebugAssumption { return DebugExpObj.AwaitTerm("havoc new axiom", true) })
+		v.Decider().Assume(newAxiom, debugExp, analysisInfos, false)
 
 		return v.ChunkFactory().WithSnapshotMap(ch, newSm, analysisInfos.ForChunk())
 	})

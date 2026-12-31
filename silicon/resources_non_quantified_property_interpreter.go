@@ -111,15 +111,25 @@ func (n *NonQuantifiedPropertyInterpreter) BuildPathConditionForResource(resourc
 	return PropertyInterpreter_BuildPathCondition[Kind](n, property.Expression(), NewInfo(rt.EmptyMap[ChunkPlaceholder, GeneralChunk](), resourceID))
 }
 
-func (n *NonQuantifiedPropertyInterpreter) BuildPathConditionsForChunk2(chunk NonQuantifiedChunk, properties []*Property) []rt.Tuple2[Term, rt.Option[silver.Exp]] {
-	return rt.Map1(properties, func(p *Property) rt.Tuple2[Term, rt.Option[silver.Exp]] {
-		return n.BuildPathConditionForChunk(chunk, p)
+func (n *NonQuantifiedPropertyInterpreter) BuildPathConditionsForChunk2(chunk NonQuantifiedChunk, properties []*Property) []rt.Tuple2[Term, rt.Option[PreDebugAssumption]] {
+	return rt.Map1(properties, func(p *Property) rt.Tuple2[Term, rt.Option[PreDebugAssumption]] {
+		termExp := n.BuildPathConditionForChunk(chunk, p)
+		debugExp := rt.None[PreDebugAssumption]()
+		if e, ok := termExp.F2.Unpack(); ok {
+			debugExp = rt.Some(DebugExpObj.AwaitTerm4(p.Description(), e, e, false))
+		}
+		return rt.T2(termExp.F1, debugExp)
 	})
 }
 
-func (n *NonQuantifiedPropertyInterpreter) BuildPathConditionsForResource(resourceID ResourceID, properties []*Property) []rt.Tuple2[Term, rt.Option[silver.Exp]] {
-	return rt.Map1(properties, func(p *Property) rt.Tuple2[Term, rt.Option[silver.Exp]] {
-		return n.BuildPathConditionForResource(resourceID, p)
+func (n *NonQuantifiedPropertyInterpreter) BuildPathConditionsForResource(resourceID ResourceID, properties []*Property) []rt.Tuple2[Term, rt.Option[PreDebugAssumption]] {
+	return rt.Map1(properties, func(p *Property) rt.Tuple2[Term, rt.Option[PreDebugAssumption]] {
+		termExp := n.BuildPathConditionForResource(resourceID, p)
+		debugExp := rt.None[PreDebugAssumption]()
+		if e, ok := termExp.F2.Unpack(); ok {
+			debugExp = rt.Some(DebugExpObj.AwaitTerm4(p.Description(), e, e, false))
+		}
+		return rt.T2(termExp.F1, debugExp)
 	})
 }
 
@@ -213,7 +223,8 @@ func (n *NonQuantifiedPropertyInterpreter) BuildForEach(chunkVariables []*ChunkV
 		return rt.T2[Term, rt.Option[silver.Exp]](
 			AndObj.Apply(rt.Map1(conds, func(p rt.Tuple2[Term, rt.Option[silver.Exp]]) Term { return p.F1 })...),
 			optionWhenExp(n.WithExp(), func() silver.Exp {
-				return Ast.BigAnd(rt.Map1(conds, func(p rt.Tuple2[Term, rt.Option[silver.Exp]]) silver.Exp { return p.F2.Get() }))
+				conjuncts := rt.FlatMap(conds, func(p rt.Tuple2[Term, rt.Option[silver.Exp]]) []silver.Exp { return p.F2.Get().TopLevelConjuncts() })
+				return Ast.BigAnd(rt.Distinct(rt.FilterNot(conjuncts, func(e silver.Exp) bool { _, ok := e.(*silver.TrueLit); return ok })))
 			}))
 	}
 }

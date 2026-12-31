@@ -204,11 +204,7 @@ func (cs *ChunkSupporterT) consumeGreedy(s *State,
 		resource := Resources.ResourceDescriptions().Apply(chunk.ResourceID())
 		pathCond := interpreter.BuildPathConditionsForChunk2(chunk, resource.InstanceProperties(s.MayAssumeUpperBounds()))
 		for _, pc := range pathCond {
-			var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-			if cs.DebugOn() {
-				debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance8(pc.F2, pc.F2))
-			}
-			v.Decider().Assume2(pc.F1, debugExp, analysisInfos)
+			v.Decider().Assume(pc.F1, pc.F2, analysisInfos, false)
 		}
 	}
 
@@ -251,11 +247,11 @@ func (cs *ChunkSupporterT) consumeGreedy(s *State,
 			if pe, ok := permsExp.Unpack(); ok {
 				constraintExp = rt.Some[silver.Exp](silver.NewPermLtCmp(pe, nonQCh.PermExp().Get(), pe.Pos(), pe.Info(), pe.ErrT()))
 			}
-			var permLessDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+			var permLessDebug rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 			if cs.DebugOn() {
-				permLessDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance8(constraintExp, constraintExp))
+				permLessDebug = rt.Some(DebugExpObj.AwaitTerm3(constraintExp, constraintExp))
 			}
-			v.Decider().Assume2(PermLessObj.Apply(rt.T2[Term, Term](perms, nonQCh.Perm())), permLessDebug, analysisInfos)
+			v.Decider().Assume(PermLessObj.Apply(rt.T2[Term, Term](perms, nonQCh.Perm())), permLessDebug, analysisInfos, false)
 			var newPermExp rt.Option[silver.Exp] = rt.None[silver.Exp]()
 			if pe, ok := permsExp.Unpack(); ok {
 				newPermExp = rt.Some[silver.Exp](silver.NewPermSub(nonQCh.PermExp().Get(), pe, pe.Pos(), pe.Info(), pe.ErrT()))
