@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/MoreCompleteExhaleSupporter.scala
 
@@ -259,11 +259,11 @@ func (mw *MoreCompleteExhaleSupporterT) summarise(s *State,
 
 	sum := mw.summariseOnly(s, relevantChunks, resource, args, argsExp, knownValue, v)
 	s1, taggedSnap, snapDefs, permSum, permSumExp := sum.F1, sum.F2, sum.F3, sum.F4, sum.F5
-	var snapDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+	var snapDebug rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 	if mw.DebugOn() {
-		snapDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance5("Snapshot", true))
+		snapDebug = rt.Some(DebugExpObj.AwaitTerm("Snapshot", true))
 	}
-	v.Decider().AssumeDefinition2(AndObj.Apply(snapDefs...), snapDebug, analysisInfos.OverrideDependencyType2(silver.InternalObj))
+	v.Decider().AssumeDefinition(AndObj.Apply(snapDefs...), snapDebug, analysisInfos.OverrideDependencyType2(silver.InternalObj))
 	//    v.decider.assume(PermAtMost(permSum, FullPerm())) /* Done in StateConsolidator instead */
 
 	var s2 *State
@@ -549,11 +549,7 @@ func (mw *MoreCompleteExhaleSupporterT) actualConsumeComplete(s *State,
 		resource2 := Resources.ResourceDescriptions().Apply(ch.ResourceID())
 		pathCond := interpreter.BuildPathConditionsForChunk2(ch, resource2.InstanceProperties(s.MayAssumeUpperBounds()))
 		for _, p := range pathCond {
-			var debugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-			if mw.DebugOn() {
-				debugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance8(p.F2, p.F2))
-			}
-			v.Decider().Assume2(p.F1, debugExp, analysisInfos)
+			v.Decider().Assume(p.F1, p.F2, analysisInfos, false)
 		}
 	}
 	newHeap := HeapObj.Apply2(allChunks)
@@ -682,11 +678,11 @@ func (mw *MoreCompleteExhaleSupporterT) actualConsumeCompleteConstrainable(s *St
 			}))
 		}
 
-		var constraintDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+		var constraintDebug rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 		if mw.DebugOn() {
-			constraintDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance8(constraintExp, constraintExp))
+			constraintDebug = rt.Some(DebugExpObj.AwaitTerm3(constraintExp, constraintExp))
 		}
-		v.Decider().Assume2(constraint, constraintDebug, analysisInfos)
+		v.Decider().Assume(constraint, constraintDebug, analysisInfos, false)
 
 		newFr = newFr.RecordPathSymbol(permTaken.Applicable().(Function)).RecordConstraint(constraint)
 
@@ -715,7 +711,11 @@ func (mw *MoreCompleteExhaleSupporterT) actualConsumeCompleteConstrainable(s *St
 			silver.NoPosition, silver.NoInfo, silver.NoTrafos))
 	}
 
-	v.Decider().Assume(totalTakenBounds, constraintExp, constraintExp, analysisInfos)
+	var debugAssumption rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
+	if mw.DebugOn() {
+		debugAssumption = rt.Some(DebugExpObj.AwaitTerm4("Permission taken in consume", constraintExp.Get(), constraintExp.Get(), true))
+	}
+	v.Decider().Assume(totalTakenBounds, debugAssumption, analysisInfos, false)
 
 	newFr = newFr.RecordConstraint(totalTakenBounds)
 
@@ -731,11 +731,12 @@ func (mw *MoreCompleteExhaleSupporterT) actualConsumeCompleteConstrainable(s *St
 			if pe, ok := permsExp.Unpack(); ok {
 				ce = rt.Some[silver.Exp](silver.NewEqCmp(pe, totalPermTakenExp.Get(), silver.NoPosition, silver.NoInfo, silver.NoTrafos))
 			}
-			var ceDebug rt.Option[DebugExp] = rt.None[DebugExp]()
+			var ceDebug rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 			if mw.DebugOn() {
-				ceDebug = rt.Some[DebugExp](DebugExpObj.CreateInstance8(ce, ce))
+				ceDebug = rt.Some(DebugExpObj.AwaitTerm3(ce, ce))
 			}
-			v.Decider().Assume2(EqualsObj.Apply(perms, totalPermTaken), ceDebug, analysisInfos)
+			v.Decider().Assume(EqualsObj.Apply(perms, totalPermTaken), ceDebug, analysisInfos, false)
+			v.Decider().FinishDebugSubExp(fmt.Sprintf("consume permissions for %s", rt.Str(resource)))
 			if returnSnap {
 				return mw.summarise(s1, relevantChunks, resource, args, argsExp, rt.None[rt.Option[Term]](), v,
 					func(s2 *State, snap Term, _ Term, _ rt.Option[silver.Exp], v1 Verifier) VerificationResult {
@@ -806,7 +807,12 @@ func (mw *MoreCompleteExhaleSupporterT) AssumeFieldPermissionUpperBounds(h Heap,
 				replaced := Ast.ReplaceVarsInExp(pse, []string{freeReceiverExp.Name()}, []silver.Exp{chunk.ArgsExp().Get()[0]})
 				exp = rt.Some[silver.Exp](silver.NewPermLeCmp(replaced, silver.NewFullPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos), silver.NoPosition, silver.NoInfo, silver.NoTrafos))
 			}
-			v.Decider().Assume(PermAtMostObj.Apply(rt.T2[Term, Term](instantiatedPermSum, FullPerm)), exp, exp, analysisInfos.OverrideDependencyType2(silver.InternalObj))
+			var debugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
+			if mw.DebugOn() {
+				debugExp = rt.Some(DebugExpObj.AwaitTerm3(exp, exp))
+			}
+			v.Decider().Assume(PermAtMostObj.Apply(rt.T2[Term, Term](instantiatedPermSum, FullPerm)), debugExp,
+				analysisInfos.OverrideDependencyType2(silver.InternalObj), false)
 		}
 	})
 }

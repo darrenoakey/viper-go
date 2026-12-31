@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/Consumer.scala
 
@@ -387,10 +387,10 @@ func (cons *ConsumerT) consumeTlc(s *State, h Heap, a silver.Exp, returnSnap boo
 					return v1.HeapSupporter().ConsumeQuantified(
 						s1, h, resource, qvars, qvarExps, tFormalArgs, eFormalArgs, qid, optTrigger, tTriggers,
 						auxGlobals, auxNonGlobals,
-						consumerMapOpt(auxExps, func(p rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]) *InsertionOrderedSet[DebugExp] {
+						consumerMapOpt(auxExps, func(p rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]) *InsertionOrderedSet[AnyDebugNode] {
 							return p.F1
 						}),
-						consumerMapOpt(auxExps, func(p rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]) *InsertionOrderedSet[DebugExp] {
+						consumerMapOpt(auxExps, func(p rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]) *InsertionOrderedSet[AnyDebugNode] {
 							return p.F2
 						}),
 						tCond, consumerMapOpt(condNew, func(x []silver.Exp) silver.Exp { return x[0] }), tArgs, consumerMapOpt(permArgsNew, func(x []silver.Exp) []silver.Exp { return x[1:] }),
@@ -533,20 +533,20 @@ func (cons *ConsumerT) evalAndAssert(s *State, e silver.Exp, returnSnap bool, pv
 						} else {
 							comment = "Function preconditions hold in quantifier"
 						}
-						var dbg rt.Option[DebugExp]
+						var dbg rt.Option[PreDebugAssumption]
 						if cons.DebugOn() {
-							dbg = rt.Some(DebugExpObj.CreateInstance5(comment, true))
+							dbg = rt.Some(DebugExpObj.AwaitTerm(comment, true))
 						}
-						v2.Decider().Assume2(QuantificationObj.Apply6(q.Q(), q.Vars(), transformed, q.Triggers(), q.Name()+"_precondition", q.IsGlobal(), q.Weight()), dbg, analysisInfos)
+						v2.Decider().Assume(QuantificationObj.Apply6(q.Q(), q.Vars(), transformed, q.Triggers(), q.Name()+"_precondition", q.IsGlobal(), q.Weight()), dbg, analysisInfos, false)
 						termToAssert = QuantificationObj.Apply6(q.Q(), q.Vars(), ImpliesObj.Apply(rt.T2[Term, Term](transformed, q.Body())), q.Triggers(), q.Name(), q.IsGlobal(), q.Weight())
 					}
 					return v2.Decider().Assert(termToAssert, analysisInfos, func(ok bool) VerificationResult {
 						if ok {
-							var dbgE rt.Option[silver.Exp]
+							var da rt.Option[PreDebugAssumption]
 							if cons.DebugOn() {
-								dbgE = rt.Some(e)
+								da = rt.Some(DebugExpObj.AwaitTerm2(e, eNew.Get()))
 							}
-							v2.Decider().Assume(t, dbgE, eNew, analysisInfos.OverrideDependencyType2(silver.InternalObj))
+							v2.Decider().Assume(t, da, analysisInfos.OverrideDependencyType2(silver.InternalObj), false)
 							return QS(s2, v2)
 						}
 						failure := cons.CreateFailure5(pve.DueTo(silver.NewAssertionFalse(e)), v2, s2, termToAssert, eNew)

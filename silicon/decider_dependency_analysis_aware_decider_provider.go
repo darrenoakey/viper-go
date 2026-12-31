@@ -101,7 +101,7 @@ func (d *DADeciderT) GetDependencyAnalyzer() DependencyAnalyzer { return d.depen
 
 func (d *DADeciderT) AnalysisHooks() AnalysisHooks { return d.hooks }
 
-func (d *DADeciderT) AssumeWithoutSmokeChecks(terms *InsertionOrderedSet[Term], analysisInfos AnalysisInfos, isDefinition bool) {
+func (d *DADeciderT) AssumeWithoutSmokeChecks(terms *InsertionOrderedSet[Term], isDefinition bool, analysisInfos AnalysisInfos) {
 	/* The assumptions are registered first since the resulting node ids are needed to label the terms in the prover. */
 	nodeIds := d.registerAssumptions(terms, analysisInfos)
 	d.AssumeWithoutSmokeChecksInternal(terms, isDefinition, func(t Term) rt.Option[int] { return nodeIds.Apply(t) },
@@ -185,9 +185,9 @@ func (d *DADeciderT) CheckSmoke(analysisInfos AnalysisInfos, isAssert bool) bool
 	return result
 }
 
-func (d *DADeciderT) HandleFailedAssertion(failedAssertion Term, e rt.Option[silver.Exp], finalExp rt.Option[silver.Exp], analysisInfos AnalysisInfos, assumeFailedAssertion bool) {
+func (d *DADeciderT) HandleFailedAssertion(failedAssertion Term, debugAssumption rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos, assumeFailedAssertion bool) {
 	d.dependencyAnalyzer.AddAssertionFailedNode(failedAssertion, analysisInfos)
-	d.AbstractDeciderBase.HandleFailedAssertion(failedAssertion, e, finalExp, analysisInfos, assumeFailedAssertion)
+	d.AbstractDeciderBase.HandleFailedAssertion(failedAssertion, debugAssumption, analysisInfos, assumeFailedAssertion)
 }
 
 func (d *DADeciderT) HandleInfeasiblePath(hasAssertions bool, hasAssumptions bool, analysisInfos AnalysisInfos) {

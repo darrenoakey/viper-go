@@ -4,6 +4,9 @@
 Without --upstream only the repository itself is checked. With it, DIR/<component> must be a git repository that holds
 the commit in upstream/baseline.json; the SHA-256 of every recorded origin is then compared with that commit. Moving a
 pin therefore fails until each changed upstream file has been reviewed, ported and recorded again.
+
+provenance/ahead.tsv lists the files that were ported from a commit after the pin. They are compared with that commit,
+which DIR/<component> must also hold. A row whose file is the same at the pin is an error: it has to be removed.
 """
 import argparse
 import csv
@@ -20,6 +23,7 @@ FIELDS = ["path", "kind", "license", "component", "origin", "origin_sha256"]
 LICENSES = {"MPL-2.0", "MS-PL", "Apache-2.0", "EPL-1.0", "EPL-2.0", "MIT", "MPL-2.0 AND EPL-1.0", "EPL-2.0 OR BSD-3-Clause",
             "(EPL-2.0 OR BSD-3-Clause) AND Apache-2.0"}
 KINDS = {"translation", "fragment", "verbatim", "library", "own"}
+SHA = re.compile(r"[0-9a-f]{40}")
 MAIN = re.compile(r"([a-z]+/)?src/main/")
 
 
@@ -29,6 +33,25 @@ def read_rows(root):
         if reader.fieldnames != FIELDS:
             raise ValueError("provenance/files.tsv: unexpected columns")
         return list(reader)
+
+
+def read_ahead(root):
+    with open(root / "provenance/ahead.tsv", newline="") as stream:
+        reader = csv.DictReader(stream, delimiter="	")
+        if reader.fieldnames != ["component", "origin", "commit", "change"]:
+            raise ValueError("provenance/ahead.tsv: unexpected columns")
+        ahead = {}
+        for row in reader:
+            key = (row["component"], row["origin"])
+            if key in ahead or not SHA.fullmatch(row["commit"]) or not row["change"]:
+                raise ValueError(f"provenance/ahead.tsv: bad or repeated row for {row['origin']}")
+            ahead[key] = row["commit"]
+        return ahead
+
+
+def read_blob(repo, commit, path):
+    run = subprocess.run(["git", "-C", str(repo), "cat-file", "blob", f"{commit}:{path}"], capture_output=True)
+    return run.stdout if run.returncode == 0 else None
 
 
 def tracked(root):
@@ -60,10 +83,13 @@ def check_upstream(root, rows, upstream):
     problems = []
     components = json.loads((root / "upstream/baseline.json").read_text())["components"]
     unported = {tuple(line.split("\t")[:2]) for line in (root / "provenance/unported.tsv").read_text().splitlines()[1:]}
+    ahead = read_ahead(root)
     recorded = {}
     for row in rows:
         if row["component"] in components:
             recorded.setdefault(row["component"], {})[row["origin"]] = row["origin_sha256"]
+    problems += [f"{component}: listed as ported ahead but not ported: {origin}"
+                 for component, origin in sorted(ahead) if origin not in recorded.get(component, {})]
     for component, origins in sorted(recorded.items()):
         repo, commit = upstream / component, components[component]["commit"]
         listing = subprocess.run(["git", "-C", str(repo), "ls-tree", "-r", "-z", "--name-only", commit],
@@ -72,12 +98,19 @@ def check_upstream(root, rows, upstream):
             if MAIN.match(path) and path not in origins and (component, path) not in unported:
                 problems.append(f"{component}: neither ported nor listed as unported: {path}")
         for origin, expected in sorted(origins.items()):
+            if (component, origin) in ahead:
+                newer = read_blob(repo, ahead[component, origin], origin)
+                if newer is None:
+                    problems.append(f"{component}: not at the commit it was ported from: {origin}")
+                elif hashlib.sha256(newer).hexdigest() != expected:
+                    problems.append(f"{component}: differs from the commit it was ported from: {origin}")
+                elif newer == read_blob(repo, commit, origin):
+                    problems.append(f"{component}: no longer ahead of the pin, remove it from ahead.tsv: {origin}")
+                continue
             if origin not in listing:
                 problems.append(f"{component}: not at the pinned commit: {origin}")
                 continue
-            blob = subprocess.run(["git", "-C", str(repo), "cat-file", "blob", f"{commit}:{origin}"],
-                                  check=True, capture_output=True).stdout
-            if hashlib.sha256(blob).hexdigest() != expected:
+            if hashlib.sha256(read_blob(repo, commit, origin)).hexdigest() != expected:
                 problems.append(f"{component}: changed upstream since it was reviewed: {origin}")
     return problems
 

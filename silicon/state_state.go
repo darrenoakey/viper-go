@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/state/State.scala
 
@@ -26,8 +26,8 @@ type StateFields struct {
 	predicateData                rt.Map[string, *PredicateData]
 	functionData                 rt.Map[string, *FunctionData]
 	oldHeaps                     rt.Map[string, Heap]
-	debugOldHeaps                rt.Map[string, *HeapRecord]
-	temporaryHeapRecord          rt.Option[rt.Tuple4[string, HeapCause, PathConditionStack, rt.Map[string, *IntermediateHeapRecord]]]
+	debugOldHeaps                rt.Map[HeapLabel, *HeapRecord]
+	temporaryHeapRecord          rt.Option[rt.Tuple4[HeapLabel, HeapCause, PathConditionStack, rt.Map[HeapLabel, *IntermediateHeapRecord]]]
 	parallelizeBranches          bool
 	recordVisited                bool
 	visited                      []*silver.Predicate
@@ -93,8 +93,8 @@ func NewState(
 	predicateData rt.Map[string, *PredicateData],
 	functionData rt.Map[string, *FunctionData],
 	oldHeaps rt.Map[string, Heap],
-	debugOldHeaps rt.Map[string, *HeapRecord],
-	temporaryHeapRecord rt.Option[rt.Tuple4[string, HeapCause, PathConditionStack, rt.Map[string, *IntermediateHeapRecord]]],
+	debugOldHeaps rt.Map[HeapLabel, *HeapRecord],
+	temporaryHeapRecord rt.Option[rt.Tuple4[HeapLabel, HeapCause, PathConditionStack, rt.Map[HeapLabel, *IntermediateHeapRecord]]],
 	parallelizeBranches bool,
 	recordVisited bool,
 	visited []*silver.Predicate,
@@ -216,8 +216,8 @@ func (s *State) CurrentBlock() rt.Option[rt.Tuple2[string, int]] { return s.curr
 func (s *State) PredicateData() rt.Map[string, *PredicateData]   { return s.predicateData }
 func (s *State) FunctionData() rt.Map[string, *FunctionData]     { return s.functionData }
 func (s *State) OldHeaps() rt.Map[string, Heap]                  { return s.oldHeaps }
-func (s *State) DebugOldHeaps() rt.Map[string, *HeapRecord]      { return s.debugOldHeaps }
-func (s *State) TemporaryHeapRecord() rt.Option[rt.Tuple4[string, HeapCause, PathConditionStack, rt.Map[string, *IntermediateHeapRecord]]] {
+func (s *State) DebugOldHeaps() rt.Map[HeapLabel, *HeapRecord]   { return s.debugOldHeaps }
+func (s *State) TemporaryHeapRecord() rt.Option[rt.Tuple4[HeapLabel, HeapCause, PathConditionStack, rt.Map[HeapLabel, *IntermediateHeapRecord]]] {
 	return s.temporaryHeapRecord
 }
 func (s *State) ParallelizeBranches() bool                     { return s.parallelizeBranches }
@@ -482,6 +482,55 @@ func (s *State) String() string { return "State(...)" }
  * Heap causes
  */
 
+// HeapLabel: sealed trait HeapLabel
+type HeapLabel interface {
+	Is_HeapLabel()
+	Label() string
+}
+
+// NamedLabel: case class NamedLabel(label: String) extends HeapLabel
+type NamedLabel struct{ label string }
+
+func NewNamedLabel(label string) *NamedLabel { return &NamedLabel{label: label} }
+
+func (*NamedLabel) Is_HeapLabel()            {}
+func (x *NamedLabel) Label() string          { return x.label }
+func (*NamedLabel) ProductPrefix() string    { return "NamedLabel" }
+func (x *NamedLabel) ProductElements() []any { return []any{x.label} }
+
+// DebugLabel: case class DebugLabel(number: Int) extends HeapLabel
+type DebugLabel struct{ number int }
+
+func NewDebugLabel(number int) *DebugLabel { return &DebugLabel{number: number} }
+
+func (*DebugLabel) Is_HeapLabel()            {}
+func (x *DebugLabel) Number() int            { return x.number }
+func (x *DebugLabel) Label() string          { return fmt.Sprintf("debug@%d", x.number) }
+func (*DebugLabel) ProductPrefix() string    { return "DebugLabel" }
+func (x *DebugLabel) ProductElements() []any { return []any{x.number} }
+
+// MissingLabelT: case object MissingLabel extends HeapLabel
+type MissingLabelT struct{ _ byte }
+
+var MissingLabel = &MissingLabelT{}
+
+func (*MissingLabelT) Is_HeapLabel()          {}
+func (*MissingLabelT) Label() string          { return "missingHeapLabel" }
+func (*MissingLabelT) ProductPrefix() string  { return "MissingLabel" }
+func (*MissingLabelT) ProductElements() []any { return nil }
+
+// DummyLabelT: case object DummyLabel extends HeapLabel
+//
+// The first heap of a method/loop has no parent, so we use DummyLabel
+type DummyLabelT struct{ _ byte }
+
+var DummyLabel = &DummyLabelT{}
+
+func (*DummyLabelT) Is_HeapLabel()          {}
+func (*DummyLabelT) Label() string          { return "nil" }
+func (*DummyLabelT) ProductPrefix() string  { return "DummyLabel" }
+func (*DummyLabelT) ProductElements() []any { return nil }
+
 // HeapCause: sealed trait HeapCause
 type HeapCause interface {
 	Is_HeapCause()
@@ -570,21 +619,21 @@ func (x *EvalExp) ProductElements() []any { return []any{x.exp} }
 // HeapRecord: case class HeapRecord(heap, parentLabel, cause, branchConds, intermediateHeaps)
 type HeapRecord struct {
 	heap              Heap
-	parentLabel       string
+	parentLabel       HeapLabel
 	cause             HeapCause
 	branchConds       []rt.Tuple2[silver.Exp, Term]
-	intermediateHeaps rt.Map[string, *IntermediateHeapRecord]
+	intermediateHeaps rt.Map[HeapLabel, *IntermediateHeapRecord]
 }
 
-func NewHeapRecord(heap Heap, parentLabel string, cause HeapCause, branchConds []rt.Tuple2[silver.Exp, Term], intermediateHeaps rt.Map[string, *IntermediateHeapRecord]) *HeapRecord {
+func NewHeapRecord(heap Heap, parentLabel HeapLabel, cause HeapCause, branchConds []rt.Tuple2[silver.Exp, Term], intermediateHeaps rt.Map[HeapLabel, *IntermediateHeapRecord]) *HeapRecord {
 	return &HeapRecord{heap: heap, parentLabel: parentLabel, cause: cause, branchConds: branchConds, intermediateHeaps: intermediateHeaps}
 }
 
 func (x *HeapRecord) Heap() Heap                                 { return x.heap }
-func (x *HeapRecord) ParentLabel() string                        { return x.parentLabel }
+func (x *HeapRecord) ParentLabel() HeapLabel                     { return x.parentLabel }
 func (x *HeapRecord) Cause() HeapCause                           { return x.cause }
 func (x *HeapRecord) BranchConds() []rt.Tuple2[silver.Exp, Term] { return x.branchConds }
-func (x *HeapRecord) IntermediateHeaps() rt.Map[string, *IntermediateHeapRecord] {
+func (x *HeapRecord) IntermediateHeaps() rt.Map[HeapLabel, *IntermediateHeapRecord] {
 	return x.intermediateHeaps
 }
 func (*HeapRecord) ProductPrefix() string { return "HeapRecord" }
@@ -593,7 +642,7 @@ func (x *HeapRecord) ProductElements() []any {
 }
 
 // Copy: case class copy(intermediateHeaps = ...)
-func (x *HeapRecord) Copy(intermediateHeaps rt.Map[string, *IntermediateHeapRecord]) *HeapRecord {
+func (x *HeapRecord) Copy(intermediateHeaps rt.Map[HeapLabel, *IntermediateHeapRecord]) *HeapRecord {
 	return NewHeapRecord(x.heap, x.parentLabel, x.cause, x.branchConds, intermediateHeaps)
 }
 
@@ -626,8 +675,8 @@ func (x *IntermediateHeapRecord) ProductElements() []any {
 type StateOldHeaps = rt.Map[string, Heap]
 
 // State.DebugOldHeaps / TemporaryRecord type aliases (expanded at use sites).
-type stateDebugOldHeaps = rt.Map[string, *HeapRecord]
-type stateTemporaryRecord = rt.Tuple4[string, HeapCause, PathConditionStack, rt.Map[string, *IntermediateHeapRecord]]
+type stateDebugOldHeaps = rt.Map[HeapLabel, *HeapRecord]
+type stateTemporaryRecord = rt.Tuple4[HeapLabel, HeapCause, PathConditionStack, rt.Map[HeapLabel, *IntermediateHeapRecord]]
 
 // StateObjT: object State
 type StateObjT struct{ _ byte }
@@ -714,16 +763,16 @@ func (*StateObjT) Merge(s1 *State, s2 *State) *State {
 			label1, cause1, pcs1, heaps1 := t1.Get().F1, t1.Get().F2, t1.Get().F3, t1.Get().F4
 			label2, cause2 := t2.Get().F1, t2.Get().F2
 			heaps2 := t2.Get().F4
-			if label1 == label2 && rt.Equal(cause1, cause2) {
+			if rt.Equal(label1, label2) && rt.Equal(cause1, cause2) {
 				h := heaps1
 				for _, e := range heaps2.Entries() {
 					h = h.Updated(e.F1, e.F2)
 				}
-				return rt.Some(rt.Tuple4[string, HeapCause, PathConditionStack, rt.Map[string, *IntermediateHeapRecord]]{
+				return rt.Some(rt.Tuple4[HeapLabel, HeapCause, PathConditionStack, rt.Map[HeapLabel, *IntermediateHeapRecord]]{
 					F1: label1, F2: cause1, F3: pcs1, F4: h})
 			}
 			// This case should not occur if heaps have been recorded correctly
-			SiliconRunner.Logger().Warn(fmt.Sprintf("Attempted to merge states with different temporary heap records: %s and %s", label1, label2))
+			SiliconRunner.Logger().Warn(fmt.Sprintf("Attempted to merge states with different temporary heap records: %s and %s", rt.Str(label1), rt.Str(label2)))
 			return rt.None[stateTemporaryRecord]()
 		}
 		if t1.IsDefined() {
@@ -1081,16 +1130,16 @@ func (*StateObjT) Merge3(s1 *State, conditions1 Term, conditions1Exp rt.Option[s
 			label1, cause1, pcs1, heaps1 := t1.Get().F1, t1.Get().F2, t1.Get().F3, t1.Get().F4
 			label2, cause2 := t2.Get().F1, t2.Get().F2
 			heaps2 := t2.Get().F4
-			if label1 == label2 && rt.Equal(cause1, cause2) {
+			if rt.Equal(label1, label2) && rt.Equal(cause1, cause2) {
 				h := heaps1
 				for _, e := range heaps2.Entries() {
 					h = h.Updated(e.F1, e.F2)
 				}
-				return rt.Some(rt.Tuple4[string, HeapCause, PathConditionStack, rt.Map[string, *IntermediateHeapRecord]]{
+				return rt.Some(rt.Tuple4[HeapLabel, HeapCause, PathConditionStack, rt.Map[HeapLabel, *IntermediateHeapRecord]]{
 					F1: label1, F2: cause1, F3: pcs1, F4: h})
 			}
 			// This case should not occur if heaps have been recorded correctly
-			SiliconRunner.Logger().Warn(fmt.Sprintf("Attempted to merge states with different temporary heap records: %s and %s", label1, label2))
+			SiliconRunner.Logger().Warn(fmt.Sprintf("Attempted to merge states with different temporary heap records: %s and %s", rt.Str(label1), rt.Str(label2)))
 			return rt.None[stateTemporaryRecord]()
 		}
 		if t1.IsDefined() {

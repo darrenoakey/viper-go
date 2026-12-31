@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/Evaluator.scala
 
@@ -44,7 +44,7 @@ type EvaluationRules interface {
 		v Verifier,
 		analysisInfos AnalysisInfos,
 		Q func(*State, []*Var, rt.Option[[]*silver.LocalVarDecl], []Term, rt.Option[[]silver.Exp],
-			rt.Option[rt.Tuple5[[]Term, rt.Option[[]silver.Exp], []*Trigger, rt.Tuple2[[]Term, []*Quantification], rt.Option[rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]]]],
+			rt.Option[rt.Tuple5[[]Term, rt.Option[[]silver.Exp], []*Trigger, rt.Tuple2[[]Term, []*Quantification], rt.Option[rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]]]],
 			Verifier) VerificationResult) VerificationResult
 }
 
@@ -217,10 +217,10 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 
 		arp := v.Decider().FreshARP("$k")
 		tVar, tConstraints, eVar := arp.F1, arp.F2, arp.F3
-		constraintExp := OptionWhenDeciderDecider(debugOn, func() DebugExp {
-			return DebugExpObj.CreateInstance5(fmt.Sprintf("%s > none", rt.Str(eVar.Get())), true)
+		constraintExp := OptionWhenDeciderDecider(debugOn, func() PreDebugAssumption {
+			return DebugExpObj.AwaitTerm(fmt.Sprintf("%s > none", rt.Str(eVar.Get())), true)
 		})
-		v.Decider().AssumeDefinition2(tConstraints, constraintExp, analysisInfos)
+		v.Decider().AssumeDefinition(tConstraints, constraintExp, analysisInfos)
 		/* TODO: Only record wildcards in State.constrainableARPs that are used in exhale
 		 *       position. Currently, wildcards used in inhale position (only) may not be removed
 		 *       from State.constrainableARPs (potentially inefficient, but should be sound).
@@ -316,12 +316,12 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 		return ev.Eval(s, e0, pve, v, analysisInfos, func(s1 *State, t0 Term, e0New rt.Option[silver.Exp], v1 Verifier) VerificationResult {
 			t := v1.Decider().AppliedFresh("letvar", v1.SymbolConverter().ToSort(x.Typ()),
 				rt.Map1(s1.RelevantQuantifiedVariables3(), func(p rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]]) Term { return p.F1 }))
-			debugExp := OptionWhenDeciderDecider(debugOn, func() DebugExp {
-				return DebugExpObj.CreateInstance3("letvar assignment", InsertionOrderedSetObj_Apply2(DebugExpObj.CreateInstance7(
+			debugExp := OptionWhenDeciderDecider(debugOn, func() PreDebugAssumption {
+				return DebugExpObj.AwaitTerm4("letvar assignment",
 					silver.NewEqCmp(x.LocalVar(), e0, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
-					silver.NewEqCmp(x.LocalVar(), e0New.Get(), silver.NoPosition, silver.NoInfo, silver.NoTrafos))))
+					silver.NewEqCmp(x.LocalVar(), e0New.Get(), silver.NoPosition, silver.NoInfo, silver.NoTrafos), false)
 			})
-			v1.Decider().AssumeDefinition2(BuiltinEqualsObj.Apply(rt.T2[Term, Term](t, t0)), debugExp, analysisInfos)
+			v1.Decider().AssumeDefinition(BuiltinEqualsObj.Apply(rt.T2[Term, Term](t, t0)), debugExp, analysisInfos)
 			newFuncRec := s1.FunctionRecorder().RecordFreshSnapshot(t.Applicable().(Function)).EnterLet(e)
 			possibleTriggersBefore := rt.EmptyMap[silver.Exp, Term]()
 			if s1.RecordPossibleTriggers() {
@@ -775,7 +775,7 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 		s0 := s.Copy(func(c *StateFields) { c.functionRecorder = s.FunctionRecorder().EnterQuantifiedExp(e) })
 		return ev.EvalQuantified(s0, qantOp, eQuant.Variables(), []silver.Exp{}, []silver.Exp{body}, rt.Some(eTriggers), name, pve, v, analysisInfos,
 			func(s1 *State, tVars []*Var, eVars rt.Option[[]*silver.LocalVarDecl], _ []Term, _ rt.Option[[]silver.Exp],
-				aux rt.Option[rt.Tuple5[[]Term, rt.Option[[]silver.Exp], []*Trigger, rt.Tuple2[[]Term, []*Quantification], rt.Option[rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]]]],
+				aux rt.Option[rt.Tuple5[[]Term, rt.Option[[]silver.Exp], []*Trigger, rt.Tuple2[[]Term, []*Quantification], rt.Option[rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]]]],
 				v1 Verifier) VerificationResult {
 
 				if au, ok := aux.Unpack(); ok {
@@ -787,22 +787,24 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 					tAuxHeapIndep := rt.FlatMap(tAux, func(q *Quantification) []*Quantification {
 						return v.QuantifierSupporter().MakeTriggersHeapIndependent(q, v1.Decider().Fresh)
 					})
-					auxGlobalsExp := auxExps.Map(func(p rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]) *InsertionOrderedSet[DebugExp] {
+					auxGlobalsExp := auxExps.Map(func(p rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]) *InsertionOrderedSet[AnyDebugNode] {
 						return p.F1
 					})
-					auxNonGlobalsExp := auxExps.Map(func(p rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]) *InsertionOrderedSet[DebugExp] {
+					auxNonGlobalsExp := auxExps.Map(func(p rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]) *InsertionOrderedSet[AnyDebugNode] {
 						return p.F2
 					})
+					auxAnalysisInfos := analysisInfos.OverrideDependencyType2(silver.InternalObj).WithMergeInfo(silver.NewNoDependencyAnalysisMerge())
+
 					commentGlobal := "Nested auxiliary terms: globals (aux)"
 					v1.Decider().Prover().Comment(func() string { return commentGlobal })
-					auxAnalysisInfos := analysisInfos.OverrideDependencyType2(silver.InternalObj).WithMergeInfo(silver.NewNoDependencyAnalysisMerge())
-					v1.Decider().Assume4(tAuxGlobal, OptionWhenDeciderDecider(debugOn, func() DebugExp { return DebugExpObj.CreateInstance3(commentGlobal, auxGlobalsExp.Get()) }),
-						false, auxAnalysisInfos)
+					debugAuxGlobals := OptionWhenDeciderDecider(debugOn, func() DebugGroupNode { return DebugGroupObj.Apply(commentGlobal, auxGlobalsExp.Get()) })
+					v1.Decider().Assume4(tAuxGlobal, debugAuxGlobals, false, auxAnalysisInfos)
+
 					commentNonGlobals := "Nested auxiliary terms: non-globals (aux)"
 					v1.Decider().Prover().Comment(func() string { return commentNonGlobals })
-					v1.Decider().Assume4(rt.Up[Term](tAuxHeapIndep), /*tAux*/
-						OptionWhenDeciderDecider(debugOn, func() DebugExp { return DebugExpObj.CreateInstance3(commentNonGlobals, auxNonGlobalsExp.Get()) }),
-						false, auxAnalysisInfos)
+					debugAux := OptionWhenDeciderDecider(debugOn, func() DebugGroupNode { return DebugGroupObj.Apply(commentNonGlobals, auxNonGlobalsExp.Get()) })
+					v1.Decider().Assume4(rt.Up[Term](tAuxHeapIndep) /*tAux*/, debugAux, false, auxAnalysisInfos)
+
 					if rt.Same(qantOp, Exists) {
 						// For universal quantification, the non-global auxiliary assumptions will contain the information that
 						// forall vars :: all function preconditions are fulfilled.
@@ -810,12 +812,12 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 						// all function preconditions hold. This is not enough: We need to know (and have checked that)
 						// function preconditions hold for *all* possible values of the quantified variables.
 						// So we explicitly add this assumption here.
-						debugExp := OptionWhenDeciderDecider(debugOn, func() DebugExp {
+						debugExp := OptionWhenDeciderDecider(debugOn, func() PreDebugAssumption {
 							expNew := silver.NewForall(eQuant.Variables(), eTriggers, rt.Head(bodyNew.Get()), e.Pos(), e.Info(), e.ErrT())
 							exp := silver.NewForall(eQuant.Variables(), eTriggers, body, e.Pos(), e.Info(), e.ErrT())
-							return DebugExpObj.CreateInstance7(exp, expNew)
+							return DebugExpObj.AwaitTerm2(exp, expNew)
 						})
-						v1.Decider().Assume2(QuantificationObj.Apply4(Forall, tVars, FunctionPreconditionTransformer.Transform(tBody, s1.Program()), tTriggers, name, quantWeight), debugExp, analysisInfos)
+						v1.Decider().Assume(QuantificationObj.Apply4(Forall, tVars, FunctionPreconditionTransformer.Transform(tBody, s1.Program()), tTriggers, name, quantWeight), debugExp, analysisInfos, false)
 					}
 
 					tQuant := QuantificationObj.Apply4(qantOp, tVars, tBody, tTriggers, name, quantWeight)
@@ -875,7 +877,14 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 				}
 				// bookkeeper.functionApplications += 1
 				joinFunctionArgs := tArgs //++ c2a.quantifiedVariables.filterNot(tArgs.contains)
-				debugLabel := v1.GetDebugOldLabel(s1a, fapp.Pos(), rt.None[Heap]())
+				debugLabel := "n/a"
+				if debugOn {
+					debugLabel = v1.GetDebugOldLabel(s1a, fapp.Pos(), rt.None[Heap]())
+				}
+				var heapLabel HeapLabel = MissingLabel
+				if debugOn {
+					heapLabel = v1.GetDebugHeapLabel(s1a, rt.None[Heap]()).GetOrElse(func() HeapLabel { return MissingLabel })
+				}
 
 				funcAppNew := eArgsNew.Map(func(args []silver.Exp) silver.Exp {
 					return silver.NewFuncApp(funcName, args, fapp.Pos(), fapp.Info(), fapp.Typ(), fapp.ErrT())
@@ -972,13 +981,11 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 							func(s3 *State, snap rt.Option[Term], v3 Verifier) VerificationResult {
 								stateArgs, snapToRecord := v3.HeapSupporter().FunctionAppSnapArgs(s2a, fn, tArgs, snap.Get(), v3)
 								preFApp := AppObj.Apply2(FunctionSupporter.PreconditionVersion(v3.SymbolConverter().ToFunction3(fn, s.Program())), rt.Concat(stateArgs, tArgs))
-								preExp := rt.None[DebugExp]()
+								preExp := rt.None[PreDebugAssumption]()
 								if debugOn {
-									preExp = rt.Some(DebugExpObj.CreateInstance2(
-										rt.Some(fmt.Sprintf("precondition of %s(%s) holds", fn.Name(), rt.MkString(eArgsNew.Get(), "", ", ", ""))),
-										rt.None[silver.Exp](), rt.None[silver.Exp](), InsertionOrderedSetObj_Empty[DebugExp]()))
+									preExp = rt.Some(DebugPreconditionObj.AwaitTerm(fapp, eArgsNew, heapLabel))
 								}
-								v3.Decider().Assume2(preFApp, preExp, analysisInfos)
+								v3.Decider().Assume(preFApp, preExp, analysisInfos, false)
 								funcAnn := silver.Info_GetUniqueInfo[*silver.AnnotationInfo](fn.Info())
 								var tFApp *App
 								if a, ok := funcAnn.Unpack(); ok && a.Values().Contains("opaque") {
@@ -1045,7 +1052,10 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 							if debugOn && s1.IsRecordingHeaps() {
 								s2a = v2.RecordIntermediateHeap2(s2, NewEvalExp(uf))
 							}
-							s2Label := v2.GetDebugHeapLabel(s2a, rt.None[Heap]()).GetOrElse(func() string { return "missingUnfoldingHeap" })
+							s2Label := "missingUnfoldingHeap"
+							if label, ok := v2.GetDebugHeapLabel(s2a, rt.None[Heap]()).Unpack(); ok {
+								s2Label = label.Label()
+							}
 							unfoldingNew := eArgsNew.Map(func(args []silver.Exp) silver.Exp {
 								return silver.NewUnfolding(
 									silver.NewPredicateAccessPredicate(
@@ -1093,13 +1103,13 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 													if !VerifierObj.Config().DisableFunctionUnfoldTrigger().Apply() {
 														// Option.mkString: the sequence itself is the only element.
 														eArgsString := rt.MkString(eArgsNew.ToSeq(), "", ", ", "")
-														debugExp := rt.None[DebugExp]()
+														debugExp := rt.None[PreDebugAssumption]()
 														if debugOn {
-															debugExp = rt.Some(DebugExpObj.CreateInstance5(fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eArgsString), true))
+															debugExp = rt.Some(DebugExpObj.AwaitTerm(fmt.Sprintf("PredicateTrigger(%s(%s))", predicate.Name(), eArgsString), true))
 														}
-														v4.Decider().Assume2(AppObj.Apply2(s.PredicateData().Apply(predicate.Name()).TriggerFunction(),
-															rt.Prepend(v4.HeapSupporter().PredicateTriggerSnapArg(s4, predicate, snap.Get(), s4.H()), tArgs)), debugExp,
-															analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+														triggerTerm := AppObj.Apply2(s.PredicateData().Apply(predicate.Name()).TriggerFunction(),
+															rt.Prepend(v4.HeapSupporter().PredicateTriggerSnapArg(s4, predicate, snap.Get(), s4.H()), tArgs))
+														v4.Decider().Assume(triggerTerm, debugExp, analysisInfos.OverrideDependencyType2(silver.TriggerObj), false)
 													}
 													body := predicate.Body().Get() /* Only non-abstract predicates can be unfolded */
 													s4b := s4a.ScalePermissionFactor(tPerm, ePermNew)
@@ -1362,7 +1372,7 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 				tSeq := rt.FoldLeft(rt.Tail(tEs), Term(SeqSingletonObj.Apply(rt.Head(tEs))), func(tSeq Term, te Term) Term {
 					return SeqAppendObj.Apply(rt.T2[Term, Term](tSeq, SeqSingletonObj.Apply(te)))
 				})
-				debugExp := rt.None[DebugExp]()
+				debugExp := rt.None[PreDebugAssumption]()
 				if Evaluator.DebugOn() {
 					expNew := silver.NewEqCmp(
 						silver.NewSeqLength(silver.NewExplicitSeq(esNew.Get(), silver.NoPosition, silver.NoInfo, silver.NoTrafos), silver.NoPosition, silver.NoInfo, silver.NoTrafos),
@@ -1372,9 +1382,9 @@ func (ev *EvaluatorT) Eval2(s *State, e silver.Exp, pve silver.PartialVerificati
 						silver.NewSeqLength(seq, silver.NoPosition, silver.NoInfo, silver.NoTrafos),
 						silver.NewIntLit(big.NewInt(int64(len(es))), silver.NoPosition, silver.NoInfo, silver.NoTrafos),
 						seq.Pos(), seq.Info(), seq.ErrT())
-					debugExp = rt.Some(DebugExpObj.CreateInstance7(exp, expNew))
+					debugExp = rt.Some(DebugExpObj.AwaitTerm2(exp, expNew))
 				}
-				v1.Decider().Assume2(SeqLengthObj.Apply(tSeq).EqEqEq(IntLiteralObj.Apply(big.NewInt(int64(len(es))))), debugExp, analysisInfos)
+				v1.Decider().Assume(SeqLengthObj.Apply(tSeq).EqEqEq(IntLiteralObj.Apply(big.NewInt(int64(len(es))))), debugExp, analysisInfos, false)
 				return Q(s1, tSeq, esNew.Map(func(en []silver.Exp) silver.Exp {
 					return silver.NewExplicitSeq(en, e.Pos(), e.Info(), e.ErrT())
 				}), v1)
@@ -1734,7 +1744,7 @@ func (ev *EvaluatorT) assertSeqIndexBounds(tIndex Term, tSeq Term, eIndex silver
 //	F3 triggers from optTriggers
 //	F4 global and non-global auxiliary assumptions
 //	F5 global and non-global auxiliary debug expressions
-type evaluatorQuantifiedAux = rt.Tuple5[[]Term, rt.Option[[]silver.Exp], []*Trigger, rt.Tuple2[[]Term, []*Quantification], rt.Option[rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]]]
+type evaluatorQuantifiedAux = rt.Tuple5[[]Term, rt.Option[[]silver.Exp], []*Trigger, rt.Tuple2[[]Term, []*Quantification], rt.Option[rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]]]
 
 // evaluatorQuantifiedResult is the local `type R` of evalQuantified. Scala's six-tuple of es2 and trigger
 // terms is represented by its first five components and, separately, the additional possible triggers.
@@ -1816,7 +1826,7 @@ func (e *EvaluatorT) EvalQuantified(s *State,
 								func(s5 *State, tTriggers []*Trigger, _ Verifier) VerificationResult { // TODO: v4 isn't forward - problem?
 									auxGlobals, auxNonGlobalQuants :=
 										v3.Decider().Pcs().After(preMark).Quantified(quant, tVars, tTriggers, fmt.Sprintf("%s-aux", name), false, bc)
-									auxExps := rt.None[rt.Tuple2[*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]]]()
+									auxExps := rt.None[rt.Tuple2[*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]]]()
 									if e.DebugOn() {
 										qvarExps := rt.Map1(varPairs, func(p rt.Tuple2[*Var, rt.Option[*silver.LocalVarWithVersion]]) silver.Exp { return p.F2.Get() })
 										auxGlobalExps, auxNonGlobalExps := v3.Decider().Pcs().After(preMark).QuantifiedExp(quant, qvarExps, tVars,
@@ -2134,7 +2144,7 @@ func (e *EvaluatorT) evalTrigger(s *State, exps []silver.Exp, pve silver.Partial
 	preMark := v.Decider().SetPathConditionMark()
 	numberOfErrorsBefore := v.ErrorsReportedSoFar().Get()
 	pcDelta := InsertionOrderedSetObj_Empty[Term]()
-	pcDeltaExp := InsertionOrderedSetObj_Empty[DebugExp]()
+	pcDeltaExp := InsertionOrderedSetObj_Empty[AnyDebugNode]()
 	functionRecorder := s.FunctionRecorder()
 
 	/* TODO: Evaluate as many remaining expressions as possible, i.e. don't
@@ -2192,9 +2202,9 @@ func (e *EvaluatorT) evalTrigger(s *State, exps []silver.Exp, pve silver.Partial
 	if _, isSuccess := r.(*Success); isSuccess && optRemainingTriggerTerms.IsDefined() {
 		remainingTriggerTerms := optRemainingTriggerTerms.Get()
 		// TODO ake: wrap pcDelta with labels?
-		pcDeltaDebugExp := rt.None[DebugExp]()
+		pcDeltaDebugExp := rt.None[DebugGroupNode]()
 		if e.DebugOn() {
-			pcDeltaDebugExp = rt.Some(DebugExpObj.CreateInstance3("pcDeltaExp", pcDeltaExp))
+			pcDeltaDebugExp = rt.Some[DebugGroupNode](DebugGroupObj.Apply("pcDeltaExp", pcDeltaExp))
 		}
 		v.Decider().Assume4(pcDelta.Iterator(), pcDeltaDebugExp, false, analysisInfos.OverrideDependencyType2(silver.InternalObj))
 		return Q(s.Copy(func(c *StateFields) { c.functionRecorder = functionRecorder }),
@@ -2266,7 +2276,11 @@ func (e *EvaluatorT) join(joinType silver.Type,
 		sJoined = sJoined.Copy(func(c *StateFields) { c.functionRecorder = joinedRecorder })
 
 		for _, def := range joinDefEqs {
-			v.Decider().Assume(def.F1, def.F2, def.F3, analysisInfos)
+			debugExp := rt.None[PreDebugAssumption]()
+			if Evaluator.DebugOn() {
+				debugExp = rt.Some(DebugExpObj.AwaitTerm3(def.F2, def.F3))
+			}
+			v.Decider().Assume(def.F1, debugExp, analysisInfos, false)
 		}
 
 		return sJoined, rt.T2[Term, rt.Option[silver.Exp]](joinTerm, joinedExp)
@@ -2306,11 +2320,11 @@ func (e *EvaluatorT) EvalHeapTrigger(s *State, exps []silver.Exp, pve silver.Par
 	}
 
 	triggerString := rt.MkString(exps, "", ", ", "")
-	triggerDebugExp := rt.None[DebugExp]()
+	triggerDebugExp := rt.None[PreDebugGroup]()
 	if e.DebugOn() {
-		triggerDebugExp = rt.Some(DebugExpObj.CreateInstance4(fmt.Sprintf("Heap Triggers (%s)", triggerString)))
+		triggerDebugExp = rt.Some(DebugGroupObj.AwaitChildren(fmt.Sprintf("Heap Triggers (%s)", triggerString)))
 	}
-	v.Decider().Assume4(triggerAxioms, triggerDebugExp, false, analysisInfos.OverrideDependencyType2(silver.TriggerObj))
+	v.Decider().Assume2(triggerAxioms, triggerDebugExp, true, false, analysisInfos.OverrideDependencyType2(silver.TriggerObj))
 	fr := sCur.FunctionRecorder()
 	for _, smDef := range smDefs {
 		fr = fr.RecordFvfAndDomain(smDef)

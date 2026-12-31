@@ -23,9 +23,12 @@ jobs:
       - name: Fetch the pinned upstream commits as data
         run: |
           python3 - <<'PY' > "$RUNNER_TEMP/pins"
-          import json
-          for name, c in json.load(open("upstream/baseline.json"))["components"].items():
-              print(name, c["url"], c["commit"])
+          import csv, json
+          components = json.load(open("upstream/baseline.json"))["components"]
+          commits = {(name, c["commit"]) for name, c in components.items()}
+          commits |= {(row["component"], row["commit"]) for row in csv.DictReader(open("provenance/ahead.tsv"), delimiter="\t")}
+          for name, commit in sorted(commits):
+              print(name, components[name]["url"], commit)
           PY
           while read -r name url commit; do
             git init -q --bare "$RUNNER_TEMP/upstream/$name"
@@ -59,6 +62,8 @@ jobs:
         run: go vet ./rt ./deps/akkahttp ./deps/fastparse ./deps/jgrapht ./deps/liftjson ./deps/logging ./deps/lsp4j ./deps/pool ./deps/scallop
       - name: Test the packages that need no solver
         run: go test ./deps/lsp4j ./deps/jgrapht ./server/core
+      - name: Control flow graph tests, with upstream's programs
+        run: go test ./silver -timeout 20m -v -viper.silver-root="$RUNNER_TEMP/silver"
       - name: Build and run the fixtures
         run: tools/build_and_test.sh "$RUNNER_TEMP/z3/z3" "$RUNNER_TEMP/silver" "$RUNNER_TEMP/out"
       - name: Keep the test program for the suite

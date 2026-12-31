@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/supporters/SnapshotSupporter.scala
 
@@ -218,11 +218,11 @@ func (x *DefaultSnapshotSupporter) createSnapshotPair(s *State, snap Term, a0 si
 	snap1 := SecondObj.Apply(snap)
 	snapshotEq := EqualsObj.Apply(snap, CombineObj.Apply(rt.T2(snap0, snap1)))
 
-	debugExp := rt.None[DebugExp]()
+	debugExp := rt.None[PreDebugAssumption]()
 	if VerifierObj.Config().EnableDebugging().Apply() {
-		debugExp = rt.Some(DebugExpObj.CreateInstance5("Snapshot", true))
+		debugExp = rt.Some(DebugExpObj.AwaitTerm("Snapshot", true))
 	}
-	v.Decider().Assume2(snapshotEq, debugExp, analysisInfos)
+	v.Decider().Assume(snapshotEq, debugExp, analysisInfos, false)
 
 	return rt.T2[Term, Term](snap0, snap1)
 }

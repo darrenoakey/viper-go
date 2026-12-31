@@ -1858,6 +1858,7 @@ func (*FalseObjT) ProductElements() []any { return nil }
 // Quantifier: sealed trait Quantifier
 type Quantifier interface {
 	Is_Quantifier()
+	FullName() string
 }
 
 // ForallT: case object Forall extends Quantifier
@@ -1944,6 +1945,7 @@ func (*ForallT) Unapply(q *Quantification) rt.Option[rt.Tuple5[[]*Var, Term, []*
 }
 
 // String: override lazy val toString = "QA"
+func (*ForallT) FullName() string       { return "forall" }
 func (*ForallT) String() string         { return "QA" }
 func (*ForallT) ProductPrefix() string  { return "Forall" }
 func (*ForallT) ProductElements() []any { return nil }
@@ -1996,6 +1998,7 @@ func (e *ExistsT) Apply3(qvars []*Var, tBody Term, triggers []*Trigger) *Quantif
 }
 
 // String: override lazy val toString = "QE"
+func (*ExistsT) FullName() string       { return "exists" }
 func (*ExistsT) String() string         { return "QE" }
 func (*ExistsT) ProductPrefix() string  { return "Exists" }
 func (*ExistsT) ProductElements() []any { return nil }

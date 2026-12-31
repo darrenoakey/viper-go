@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/supporters/PredicateVerificationUnit.scala
 
@@ -250,7 +250,7 @@ func (x *PredicateSupporterObjT) Verify(sInit *State, predicate *silver.Predicat
 	})
 	s0 := s
 	if Producer.DebugOn() {
-		s0 = x.verifier.StartKeyHeap(s, "nil", InhalePre)
+		s0 = x.verifier.StartKeyHeap(s, DummyLabel, InhalePre)
 	}
 
 	err := silver.Errors.PredicateNotWellformed(predicate)

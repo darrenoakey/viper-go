@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/decider/Decider.scala
 
@@ -35,11 +35,24 @@ type Decider interface {
 	CheckSmoke(analysisInfos AnalysisInfos, isAssert bool) bool
 	SetCurrentBranchCondition(t Term, te rt.Tuple2[silver.Exp, rt.Option[silver.Exp]], analysisInfos AnalysisInfos)
 	SetPathConditionMark() int
-	FinishDebugSubExp(description string)
 	StartDebugSubExp()
-	DebuggerAssume(terms []Term, de DebugExp)
+	FinishDebugSubExp(description string)
 	/** The interface for reporting to the analysis of this run, which does nothing if there is none. */
 	AnalysisHooks() AnalysisHooks
+	// Assume a single term with its debugAssumption
+	Assume(t Term, debugAssumption rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos, enforceAssumption bool)
+	// Assumes terms, and puts them into the debug group as generic assumptions
+	Assume2(terms []Term, group rt.Option[PreDebugGroup], isInternal bool, enforceAssumption bool, analysisInfos AnalysisInfos)
+	// Assumes each term; in debug mode, create a generic assumption from the Exp and add it to the group
+	Assume3(termsAndExps []rt.Tuple2[Term, rt.Option[silver.Exp]], debugGroup rt.Option[PreDebugGroup], analysisInfos AnalysisInfos)
+	// Separately assumes terms and adds the debugGroup, when we can't easily
+	// align each term to a leaf in the debugGroup
+	Assume4(terms []Term, debugGroup rt.Option[DebugGroupNode], enforceAssumption bool, analysisInfos AnalysisInfos)
+	AssumeDefinition(t Term, debugExp rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos)
+	AssumeDefinition2(terms []Term, debugExp rt.Option[PreDebugGroup], analysisInfos AnalysisInfos)
+	Check(t Term, timeout int, analysisInfos AnalysisInfos) bool
+	/** Like `check`, but also returns the id of the dependency analysis node of a successful check, if there is one. */
+	CheckWithNodeId(t Term, timeout int, analysisInfos AnalysisInfos) rt.Tuple2[bool, rt.Option[int]]
 	/**
 	 * Whether dependencies are recorded for the member currently being verified. Always false if the analysis is not
 	 * enabled overall (Config#isDependencyAnalysisEnabled).
@@ -47,15 +60,6 @@ type Decider interface {
 	IsDependencyAnalysisEnabledForMember() bool
 	IsPathMarkedInfeasible() bool
 	HandleInfeasiblePath(hasAssertions bool, hasAssumptions bool, analysisInfos AnalysisInfos)
-	Assume(t Term, e rt.Option[silver.Exp], finalExp rt.Option[silver.Exp], analysisInfos AnalysisInfos)
-	Assume2(t Term, debugExp rt.Option[DebugExp], analysisInfos AnalysisInfos)
-	Assume3(terms []Term, debugExps rt.Option[[]DebugExp], analysisInfos AnalysisInfos)
-	AssumeDefinition(terms []Term, debugExp rt.Option[DebugExp], analysisInfos AnalysisInfos)
-	AssumeDefinition2(t Term, debugExp rt.Option[DebugExp], analysisInfos AnalysisInfos)
-	Assume4(terms []Term, debugExp rt.Option[DebugExp], enforceAssumption bool, analysisInfos AnalysisInfos)
-	Check(t Term, timeout int, analysisInfos AnalysisInfos) bool
-	/** Like `check`, but also returns the id of the dependency analysis node of a successful check, if there is one. */
-	CheckWithNodeId(t Term, timeout int, analysisInfos AnalysisInfos) rt.Tuple2[bool, rt.Option[int]]
 	/* TODO: Consider changing assert such that
 	 *         1. It passes State and Operations to the continuation
 	 *         2. The implementation reacts to a failing assertion by e.g. a state consolidation
@@ -85,7 +89,7 @@ type Decider interface {
 	DeclareAndRecordAsFreshMacros(functions []*MacroDecl)
 	SetPcs(other PathConditionStack)
 	Statistics() rt.Map[string, string]
-	HandleFailedAssertion(failedAssertion Term, e rt.Option[silver.Exp], finalExp rt.Option[silver.Exp], analysisInfos AnalysisInfos, assumeFailedAssertion bool)
+	HandleFailedAssertion(failedAssertion Term, debugAssumption rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos, assumeFailedAssertion bool)
 	DefaultAnalysisInfos() AnalysisInfos
 }
 
@@ -171,9 +175,9 @@ type AbstractDecider interface {
 	SetPathConditionsState(p PathConditionStack)
 	SetDebugVariableTypes(v rt.Map[string, silver.PType])
 	GetProver(prover string) Prover
-	AddDebugExp(e DebugExp)
-	Assume5(assumptions *InsertionOrderedSet[rt.Tuple2[Term, rt.Option[DebugExp]]], enforceAssumption bool, isDefinition bool, analysisInfos AnalysisInfos)
-	AssumeWithoutSmokeChecks(terms *InsertionOrderedSet[Term], analysisInfos AnalysisInfos, isDefinition bool)
+	AddDebugNode(debugNode AnyDebugNode)
+	DebuggerAssume(terms []Term, de AnyDebugNode)
+	AssumeWithoutSmokeChecks(terms *InsertionOrderedSet[Term], isDefinition bool, analysisInfos AnalysisInfos)
 	AssumeWithoutSmokeChecksInternal(terms *InsertionOrderedSet[Term], isDefinition bool, nodeIds func(Term) rt.Option[int], proverAssume func(Term))
 	CheckSmokeInternal(isAssert bool) bool
 	FailedAssertionInfos(analysisInfos AnalysisInfos) AnalysisInfos
@@ -370,13 +374,11 @@ func (b *AbstractDeciderBase) PopScope() {
 func (b *AbstractDeciderBase) SetCurrentBranchCondition(t Term, te rt.Tuple2[silver.Exp, rt.Option[silver.Exp]], analysisInfos AnalysisInfos) {
 	if !b.self_.IsPathMarkedInfeasible() {
 		b.pathConditions.SetCurrentBranchCondition(t, te)
-		var e rt.Option[silver.Exp]
+		debugBC := rt.None[PreDebugAssumption]()
 		if te.F2.IsDefined() {
-			e = rt.Some(te.F1)
-		} else {
-			e = rt.None[silver.Exp]()
+			debugBC = rt.Some(DebugExpObj.AwaitTerm4("Branch condition", te.F1, te.F2.Get(), false))
 		}
-		b.self_.Assume(t, e, te.F2, analysisInfos)
+		b.self_.Assume(t, debugBC, analysisInfos, false)
 	}
 }
 
@@ -409,10 +411,8 @@ func (b *AbstractDeciderBase) IsPathMarkedInfeasible() bool {
 func (b *AbstractDeciderBase) HandleInfeasiblePath(hasAssertions bool, hasAssumptions bool, analysisInfos AnalysisInfos) {
 }
 
-func (b *AbstractDeciderBase) AddDebugExp(e DebugExp) {
-	if b.verifier.DebugMode() {
-		b.pathConditions.AddDebugExp(e)
-	}
+func (b *AbstractDeciderBase) AddDebugNode(debugNode AnyDebugNode) {
+	b.pathConditions.AddDebugNode(debugNode)
 }
 
 /* Asserting facts */
@@ -435,9 +435,9 @@ func (b *AbstractDeciderBase) CheckSmokeInternal(isAssert bool) bool {
 	return result
 }
 
-func (b *AbstractDeciderBase) HandleFailedAssertion(failedAssertion Term, e rt.Option[silver.Exp], finalExp rt.Option[silver.Exp], analysisInfos AnalysisInfos, assumeFailedAssertion bool) {
+func (b *AbstractDeciderBase) HandleFailedAssertion(failedAssertion Term, debugAssumption rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos, assumeFailedAssertion bool) {
 	if assumeFailedAssertion {
-		b.self_.Assume(failedAssertion, e, finalExp, b.self_.FailedAssertionInfos(analysisInfos))
+		b.self_.Assume(failedAssertion, debugAssumption, b.self_.FailedAssertionInfos(analysisInfos), false)
 		if _, ok := failedAssertion.(*FalseObjT); ok {
 			b.self_.CheckSmoke(analysisInfos, false)
 		}
@@ -702,93 +702,105 @@ func OptionWhenDeciderDecider[T any](cond bool, f func() T) rt.Option[T] {
 	return rt.None[T]()
 }
 
-func (b *AbstractDeciderBase) Assume5(assumptions *InsertionOrderedSet[rt.Tuple2[Term, rt.Option[DebugExp]]], enforceAssumption bool, isDefinition bool, analysisInfos AnalysisInfos) {
-	var filteredAssumptions *InsertionOrderedSet[rt.Tuple2[Term, rt.Option[DebugExp]]]
-	if enforceAssumption {
-		filteredAssumptions = assumptions
-	} else {
-		filteredAssumptions = InsertionOrderedSetObj_Empty[rt.Tuple2[Term, rt.Option[DebugExp]]]()
-		for _, a := range assumptions.Iterator() {
-			if !b.self_.IsKnownToBeTrue(a.F1) {
-				filteredAssumptions = filteredAssumptions.Incl(a)
-			}
-		}
-	}
-
-	if b.verifier.DebugMode() {
-		for _, a := range filteredAssumptions.Iterator() {
-			b.self_.AddDebugExp(a.F2.Get().WithTerm(a.F1))
-		}
-	}
-
-	if !filteredAssumptions.IsEmpty() {
-		terms := InsertionOrderedSetObj_Empty[Term]()
-		for _, a := range filteredAssumptions.Iterator() {
-			terms = terms.Incl(a.F1)
-		}
-		b.self_.AssumeWithoutSmokeChecks(terms, analysisInfos, isDefinition)
-	}
+// Assume a single term with its debugAssumption
+func (b *AbstractDeciderBase) Assume(term Term, debugAssumption rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos, enforceAssumption bool) {
+	b.assumeSingle(term, debugAssumption, false, enforceAssumption, analysisInfos)
 }
 
-func (b *AbstractDeciderBase) Assume3(assumptions []Term, debugExps rt.Option[[]DebugExp], analysisInfos AnalysisInfos) {
-	b.self_.AssumeWithoutSmokeChecks(InsertionOrderedSetObj_Apply4[Term](assumptions), analysisInfos, false)
-	if b.verifier.DebugMode() {
-		for _, e := range debugExps.Get() {
-			b.self_.AddDebugExp(e)
-		}
-	}
+// Assumes terms, and puts them into the debug group as generic assumptions
+func (b *AbstractDeciderBase) Assume2(terms []Term, debugGroup rt.Option[PreDebugGroup], isInternal bool, enforceAssumption bool, analysisInfos AnalysisInfos) {
+	b.assumeGroup(terms, debugGroup, isInternal, false, enforceAssumption, analysisInfos)
 }
 
-func (b *AbstractDeciderBase) Assume4(terms []Term, debugExp rt.Option[DebugExp], enforceAssumption bool, analysisInfos AnalysisInfos) {
-	var filteredTerms []Term
-	if enforceAssumption {
-		filteredTerms = terms
-	} else {
-		filteredTerms = rt.FilterNot(terms, func(t Term) bool { return b.self_.IsKnownToBeTrue(t) })
-	}
-
-	if len(filteredTerms) > 0 {
+// Assumes each term; in debug mode, create a generic assumption from the Exp and add it to the group
+func (b *AbstractDeciderBase) Assume3(termsAndExps []rt.Tuple2[Term, rt.Option[silver.Exp]], debugGroup rt.Option[PreDebugGroup], analysisInfos AnalysisInfos) {
+	filteredTermExps := rt.FilterNot(termsAndExps, func(te rt.Tuple2[Term, rt.Option[silver.Exp]]) bool { return b.self_.IsKnownToBeTrue(te.F1) })
+	if len(filteredTermExps) > 0 {
+		filteredTerms := InsertionOrderedSetObj_Apply4(rt.Map1(filteredTermExps, func(te rt.Tuple2[Term, rt.Option[silver.Exp]]) Term { return te.F1 }))
+		b.self_.AssumeWithoutSmokeChecks(filteredTerms, false, analysisInfos)
 		if b.verifier.DebugMode() {
-			b.self_.AddDebugExp(debugExp.Get().WithTerm(AndObj.Apply2(filteredTerms)))
+			children := rt.Map1(filteredTermExps, func(te rt.Tuple2[Term, rt.Option[silver.Exp]]) AnyDebugNode {
+				return DebugExpObj.Apply2(te.F1, te.F2, te.F2, te.F2.IsEmpty())
+			})
+			b.addDebugGroup(debugGroup, InsertionOrderedSetObj_Apply4(children), filteredTerms)
 		}
-
-		b.self_.AssumeWithoutSmokeChecks(InsertionOrderedSetObj_Apply4[Term](filteredTerms), analysisInfos, false)
 	}
 }
 
-func (b *AbstractDeciderBase) Assume(t Term, e rt.Option[silver.Exp], finalExp rt.Option[silver.Exp], analysisInfos AnalysisInfos) {
-	if finalExp.IsDefined() {
-		assumption := rt.T2[Term, rt.Option[DebugExp]](t, rt.Some(DebugExpObj.CreateInstance7(e.Get(), finalExp.Get())))
-		b.self_.Assume5(InsertionOrderedSetObj_Apply2(assumption), false, false, analysisInfos)
+// Separately assumes terms and adds the debugGroup, when we can't easily
+// align each term to a leaf in the debugGroup
+func (b *AbstractDeciderBase) Assume4(terms []Term, debugGroup rt.Option[DebugGroupNode], enforceAssumption bool, analysisInfos AnalysisInfos) {
+	filteredTerms := b.termsToAssume(terms, enforceAssumption)
+	if filteredTerms.NonEmpty() {
+		b.self_.AssumeWithoutSmokeChecks(filteredTerms, false, analysisInfos)
+		// Record the terms actually assumed, which can differ from those of the group's children, even if
+		// no child describes them: the debugger replays assumptions from the recorded nodes.
+		if b.verifier.DebugMode() {
+			group := debugGroup.GetOrElse(func() DebugGroupNode {
+				return DebugGroupObj.Apply("Unknown Group", genericDebugNodes(filteredTerms, true))
+			})
+			b.self_.AddDebugNode(group.WithTerms(filteredTerms))
+		}
+	}
+}
+
+func (b *AbstractDeciderBase) AssumeDefinition(term Term, debugExp rt.Option[PreDebugAssumption], analysisInfos AnalysisInfos) {
+	b.assumeSingle(term, debugExp, true, false, analysisInfos)
+}
+
+// Note, definitions are always assumed to be internal
+func (b *AbstractDeciderBase) AssumeDefinition2(terms []Term, debugGroup rt.Option[PreDebugGroup], analysisInfos AnalysisInfos) {
+	b.assumeGroup(terms, debugGroup, true, true, false, analysisInfos)
+}
+
+func (b *AbstractDeciderBase) assumeSingle(term Term, debugExp rt.Option[PreDebugAssumption], isDefinition bool, enforceAssumption bool, analysisInfos AnalysisInfos) {
+	if enforceAssumption || !b.self_.IsKnownToBeTrue(term) {
+		b.self_.AssumeWithoutSmokeChecks(InsertionOrderedSetObj_Apply2(term), isDefinition, analysisInfos)
+		if b.verifier.DebugMode() {
+			assumption := debugExp.GetOrElse(func() PreDebugAssumption { return DebugExpObj.AwaitTerm("Unknown internal assumption", true) })
+			b.self_.AddDebugNode(assumption(term))
+		}
+	}
+}
+
+func (b *AbstractDeciderBase) assumeGroup(terms []Term, debugGroup rt.Option[PreDebugGroup], isInternal bool, isDefinition bool, enforceAssumption bool, analysisInfos AnalysisInfos) {
+	filteredTerms := b.termsToAssume(terms, enforceAssumption)
+	if filteredTerms.NonEmpty() {
+		b.self_.AssumeWithoutSmokeChecks(filteredTerms, isDefinition, analysisInfos)
+		if b.verifier.DebugMode() {
+			b.addDebugGroup(debugGroup, genericDebugNodes(filteredTerms, isInternal), filteredTerms)
+		}
+	}
+}
+
+// termsToAssume is InsertionOrderedSet(if (enforceAssumption) terms else terms.filterNot(isKnownToBeTrue)).
+func (b *AbstractDeciderBase) termsToAssume(terms []Term, enforceAssumption bool) *InsertionOrderedSet[Term] {
+	if !enforceAssumption {
+		terms = rt.FilterNot(terms, b.self_.IsKnownToBeTrue)
+	}
+	return InsertionOrderedSetObj_Apply4(terms)
+}
+
+// genericDebugNodes is terms.map[AnyDebugNode](DebugExp(_, None, None, isInternal)).
+func genericDebugNodes(terms *InsertionOrderedSet[Term], isInternal bool) *InsertionOrderedSet[AnyDebugNode] {
+	return InsertionOrderedSetObj_Apply4(rt.Map1(terms.Iterator(), func(t Term) AnyDebugNode {
+		return DebugExpObj.Apply2(t, rt.None[silver.Exp](), rt.None[silver.Exp](), isInternal)
+	}))
+}
+
+// addDebugGroup adds the group made of the children, or a group of unknown origin, as the record of the given terms.
+func (b *AbstractDeciderBase) addDebugGroup(debugGroup rt.Option[PreDebugGroup], children *InsertionOrderedSet[AnyDebugNode], terms *InsertionOrderedSet[Term]) {
+	var group DebugGroupNode
+	if g, ok := debugGroup.Unpack(); ok {
+		group = g(children)
 	} else {
-		assumption := rt.T2[Term, rt.Option[DebugExp]](t, rt.None[DebugExp]())
-		b.self_.Assume5(InsertionOrderedSetObj_Apply2(assumption), false, false, analysisInfos)
+		group = DebugGroupObj.Apply("Unknown Group", children)
 	}
+	b.self_.AddDebugNode(group.WithTerms(terms))
 }
 
-func (b *AbstractDeciderBase) Assume2(t Term, debugExp rt.Option[DebugExp], analysisInfos AnalysisInfos) {
-	assumption := rt.T2[Term, rt.Option[DebugExp]](t, debugExp)
-	b.self_.Assume5(InsertionOrderedSetObj_Apply2(assumption), false, false, analysisInfos)
-}
-
-func (b *AbstractDeciderBase) AssumeDefinition2(t Term, debugExp rt.Option[DebugExp], analysisInfos AnalysisInfos) {
-	assumption := rt.T2[Term, rt.Option[DebugExp]](t, debugExp)
-	b.self_.Assume5(InsertionOrderedSetObj_Apply2(assumption), false, true, analysisInfos)
-}
-
-func (b *AbstractDeciderBase) AssumeDefinition(terms []Term, debugExp rt.Option[DebugExp], analysisInfos AnalysisInfos) {
-	filteredTerms := rt.FilterNot(terms, func(t Term) bool { return b.self_.IsKnownToBeTrue(t) })
-
-	if b.verifier.DebugMode() && len(filteredTerms) > 0 {
-		b.self_.AddDebugExp(debugExp.Get().WithTerm(AndObj.Apply2(filteredTerms)))
-	}
-
-	if len(filteredTerms) > 0 {
-		b.self_.AssumeWithoutSmokeChecks(InsertionOrderedSetObj_Apply4[Term](filteredTerms), analysisInfos, true)
-	}
-}
-
-func (b *AbstractDeciderBase) DebuggerAssume(terms []Term, de DebugExp) {
+// Used in the interactive debugger session
+func (b *AbstractDeciderBase) DebuggerAssume(terms []Term, de AnyDebugNode) {
 	for _, t := range terms {
 		if !b.debuggerAssumedTerms.Contains(t) {
 			b.debuggerAssumedTerms.Add(t)
@@ -798,7 +810,7 @@ func (b *AbstractDeciderBase) DebuggerAssume(terms []Term, de DebugExp) {
 	}
 }
 
-func (b *AbstractDeciderBase) AssumeWithoutSmokeChecks(terms *InsertionOrderedSet[Term], analysisInfos AnalysisInfos, isDefinition bool) {
+func (b *AbstractDeciderBase) AssumeWithoutSmokeChecks(terms *InsertionOrderedSet[Term], isDefinition bool, analysisInfos AnalysisInfos) {
 	b.self_.AssumeWithoutSmokeChecksInternal(terms, isDefinition, func(Term) rt.Option[int] { return rt.None[int]() }, func(t Term) { b.prover_.Assume(t) })
 }
 

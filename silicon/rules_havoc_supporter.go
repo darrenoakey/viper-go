@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2022 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/HavocSupporter.scala
 
@@ -187,17 +187,19 @@ func (h *HavocSupporterT) ExecHavocall(havocall *silver.Quasihavocall,
 			v.Decider().Prover().Comment(func() string { return "Check havocall receiver injectivity" })
 			notInjectiveReason := silver.NewQuasihavocallNotInjective(havocall)
 			comment := "QP receiver injectivity check is well-defined"
-			var injectivityDebugExp rt.Option[DebugExp] = rt.None[DebugExp]()
+			var injectivityDebugExp rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
 			if h.DebugOn() {
-				injectivityDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5(comment, true))
+				injectivityDebugExp = rt.Some(DebugExpObj.AwaitTerm(comment, true))
 			}
-			v.Decider().Assume2(FunctionPreconditionTransformer.Transform(receiverInjectivityCheck, s.Program()), injectivityDebugExp, analysisInfos)
+			v.Decider().Assume(FunctionPreconditionTransformer.Transform(receiverInjectivityCheck, s.Program()), injectivityDebugExp, analysisInfos, false)
 			return v.Decider().Assert(receiverInjectivityCheck, analysisInfos, func(holds bool) VerificationResult {
 				if !holds {
 					failure := h.Self().(SymbolicExecutionRules).CreateFailure2(pve.DueTo(notInjectiveReason), v, s1, receiverInjectivityCheck, "QP receiver injective")
-					h.Self().(SymbolicExecutionRules).RecordFailedAssertion(s1, v, receiverInjectivityCheck,
-						optionFlatMapExp(injectivityDebugExp, func(d DebugExp) rt.Option[silver.Exp] { return d.OriginalExp() }),
-						optionFlatMapExp(injectivityDebugExp, func(d DebugExp) rt.Option[silver.Exp] { return d.FinalExp() }), analysisInfos)
+					var debugFail rt.Option[PreDebugAssumption] = rt.None[PreDebugAssumption]()
+					if h.DebugOn() {
+						debugFail = rt.Some(DebugExpObj.AwaitTerm("Quasihavocall receiver injectivity (failed, assumed to continue)", true))
+					}
+					h.Self().(SymbolicExecutionRules).RecordFailedAssertion2(s1, v, receiverInjectivityCheck, debugFail, analysisInfos)
 					if s1.RetryLevel() == 0 && v.ReportFurtherErrors() {
 						return failure.Combine(func() VerificationResult { return Q(s1, v1) }, false)
 					}
@@ -224,11 +226,10 @@ func (h *HavocSupporterT) ExecHavocall(havocall *silver.Quasihavocall,
 					v1)                    // v
 				comment := "Definitional axioms for havocall inverse functions"
 				v.Decider().Prover().Comment(func() string { return comment })
-				var defDebugExp rt.Option[DebugExp] = rt.None[DebugExp]()
-				if h.DebugOn() {
-					defDebugExp = rt.Some[DebugExp](DebugExpObj.CreateInstance5(comment, true))
-				}
-				v.Decider().Assume4(rt.Up[Term](inverseFunctions.DefinitionalAxioms()), defDebugExp, false, analysisInfos)
+				debugGroup := OptionWhenDeciderDecider(h.DebugOn(), func() PreDebugGroup { return DebugGroupObj.AwaitChildren(comment) })
+				// assume should accept one generic function for all children
+				v.Decider().Assume2(rt.Up[Term](inverseFunctions.DefinitionalAxioms()),
+					debugGroup, true, false, analysisInfos)
 
 				// Call the havoc helper function, which returns a new heap, which is
 				// partially havocked. Since we are executing a Havocall statement, we wrap
@@ -260,12 +261,4 @@ func (h *HavocSupporterT) getCodomainQVars(s *State, eRsc silver.Resource, v Ver
 		decls = rt.Some(s.GetFormalArgDecls(eRsc))
 	}
 	return s.GetFormalArgVars(eRsc, v), decls
-}
-
-// optionFlatMapExp is Scala's Option.flatMap for a DebugExp -> Option[Exp] function.
-func optionFlatMapExp(o rt.Option[DebugExp], f func(DebugExp) rt.Option[silver.Exp]) rt.Option[silver.Exp] {
-	if d, ok := o.Unpack(); ok {
-		return f(d)
-	}
-	return rt.None[silver.Exp]()
 }

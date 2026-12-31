@@ -33,9 +33,9 @@ type RecordedPathConditions interface {
 	BranchConditions() []Term
 	BranchConditionExps() []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]]
 	Assumptions() *InsertionOrderedSet[Term]
-	AssumptionExps() *InsertionOrderedSet[DebugExp]
+	AssumptionExps() *InsertionOrderedSet[AnyDebugNode]
 	DefiningAssumptions() *InsertionOrderedSet[Term]
-	DefiningAssumptionExps() *InsertionOrderedSet[DebugExp]
+	DefiningAssumptionExps() *InsertionOrderedSet[AnyDebugNode]
 	Declarations() *InsertionOrderedSet[Decl]
 	AnalysisLabels() *InsertionOrderedSet[Term]
 	InfeasibilityNodeId() rt.Option[int]
@@ -51,7 +51,7 @@ type RecordedPathConditions interface {
 
 	Conditionalized() []Term
 
-	ConditionalizedExp() []DebugExp
+	ConditionalizedExp() []AnyDebugNode
 
 	Quantified(quantifier Quantifier,
 		qvars []*Var,
@@ -67,7 +67,7 @@ type RecordedPathConditions interface {
 		tTriggers []*Trigger,
 		name string,
 		isGlobal bool,
-		ignore Term /* TODO: Hack, implement properly, see quantified above */) (*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp])
+		ignore Term /* TODO: Hack, implement properly, see quantified above */) (*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode])
 }
 
 type PathConditionStack interface {
@@ -88,10 +88,10 @@ type PathConditionStack interface {
 	StartDebugSubExp()
 	FinishDebugSubExp(description string)
 
-	AddDebugExp(e DebugExp)
+	AddDebugNode(e AnyDebugNode)
 
-	AddNonGlobalDebugExp(assumptionDebugExp DebugExp)
-	AddGlobalDebugExp(assumptionDebugExp DebugExp)
+	AddNonGlobalDebugExp(assumptionDebugExp *DebugExp)
+	AddGlobalDebugExp(assumptionDebugExp *DebugExp)
 	After(mark Mark) RecordedPathConditions
 	IsEmpty() bool
 	Duplicate() PathConditionStack
@@ -110,12 +110,12 @@ type PathConditionStackLayer struct {
 	infeasibilityNodeId                  rt.Option[int]
 	globalAssumptions                    *InsertionOrderedSet[Term]
 	nonGlobalAssumptions                 *InsertionOrderedSet[Term]
-	globalAssumptionDebugExps            *InsertionOrderedSet[DebugExp]
-	nonGlobalAssumptionDebugExps         *InsertionOrderedSet[DebugExp]
+	globalAssumptionDebugExps            *InsertionOrderedSet[AnyDebugNode]
+	nonGlobalAssumptionDebugExps         *InsertionOrderedSet[AnyDebugNode]
 	globalDefiningAssumptions            *InsertionOrderedSet[Term]
 	nonGlobalDefiningAssumptions         *InsertionOrderedSet[Term]
-	globalDefiningAssumptionDebugExps    *InsertionOrderedSet[DebugExp]
-	nonGlobalDefiningAssumptionDebugExps *InsertionOrderedSet[DebugExp]
+	globalDefiningAssumptionDebugExps    *InsertionOrderedSet[AnyDebugNode]
+	nonGlobalDefiningAssumptionDebugExps *InsertionOrderedSet[AnyDebugNode]
 	declarations                         *InsertionOrderedSet[Decl]
 	analysisLabels                       *InsertionOrderedSet[Term]
 	branchConditionNodeId                rt.Option[int]
@@ -130,8 +130,8 @@ type PathConditionStackLayer struct {
 	 * layer starts with a copy of its parent's stack. The copied entries are recorded in
 	 * inheritedDebugExps, such that each open debug expression is reported only by the layer that added it.
 	 */
-	debugExpStack      []*InsertionOrderedSet[DebugExp]
-	inheritedDebugExps *InsertionOrderedSet[DebugExp]
+	debugExpStack      []*InsertionOrderedSet[AnyDebugNode]
+	inheritedDebugExps *InsertionOrderedSet[AnyDebugNode]
 }
 
 func NewPathConditionStackLayer() *PathConditionStackLayer {
@@ -142,19 +142,19 @@ func NewPathConditionStackLayer() *PathConditionStackLayer {
 		infeasibilityNodeId:                  rt.None[int](),
 		globalAssumptions:                    InsertionOrderedSetObj_Empty[Term](),
 		nonGlobalAssumptions:                 InsertionOrderedSetObj_Empty[Term](),
-		globalAssumptionDebugExps:            InsertionOrderedSetObj_Empty[DebugExp](),
-		nonGlobalAssumptionDebugExps:         InsertionOrderedSetObj_Empty[DebugExp](),
+		globalAssumptionDebugExps:            InsertionOrderedSetObj_Empty[AnyDebugNode](),
+		nonGlobalAssumptionDebugExps:         InsertionOrderedSetObj_Empty[AnyDebugNode](),
 		globalDefiningAssumptions:            InsertionOrderedSetObj_Empty[Term](),
 		nonGlobalDefiningAssumptions:         InsertionOrderedSetObj_Empty[Term](),
-		globalDefiningAssumptionDebugExps:    InsertionOrderedSetObj_Empty[DebugExp](),
-		nonGlobalDefiningAssumptionDebugExps: InsertionOrderedSetObj_Empty[DebugExp](),
+		globalDefiningAssumptionDebugExps:    InsertionOrderedSetObj_Empty[AnyDebugNode](),
+		nonGlobalDefiningAssumptionDebugExps: InsertionOrderedSetObj_Empty[AnyDebugNode](),
 		declarations:                         InsertionOrderedSetObj_Empty[Decl](),
 		analysisLabels:                       InsertionOrderedSetObj_Empty[Term](),
 		branchConditionNodeId:                rt.None[int](),
 		globalAssumptionsWithNodeIds:         []rt.Tuple2[Term, rt.Option[int]]{},
 		nonGlobalAssumptionsWithNodeIds:      []rt.Tuple2[Term, rt.Option[int]]{},
-		debugExpStack:                        []*InsertionOrderedSet[DebugExp]{},
-		inheritedDebugExps:                   InsertionOrderedSetObj_Empty[DebugExp](),
+		debugExpStack:                        []*InsertionOrderedSet[AnyDebugNode]{},
+		inheritedDebugExps:                   InsertionOrderedSetObj_Empty[AnyDebugNode](),
 	}
 }
 
@@ -180,39 +180,39 @@ func (l *PathConditionStackLayer) NonGlobalAssumptions() *InsertionOrderedSet[Te
 	return l.nonGlobalAssumptions
 }
 
-func (l *PathConditionStackLayer) GlobalAssumptionDebugExps() *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) GlobalAssumptionDebugExps() *InsertionOrderedSet[AnyDebugNode] {
 	return l.globalAssumptionDebugExps
 }
 
-func (l *PathConditionStackLayer) GlobalDefiningAssumptionDebugExps() *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) GlobalDefiningAssumptionDebugExps() *InsertionOrderedSet[AnyDebugNode] {
 	return l.globalDefiningAssumptionDebugExps
 }
 
-func (l *PathConditionStackLayer) NonGlobalDefiningAssumptionDebugExps() *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) NonGlobalDefiningAssumptionDebugExps() *InsertionOrderedSet[AnyDebugNode] {
 	return l.nonGlobalDefiningAssumptionDebugExps
 }
 
 /* Only the debug expressions that have been finalised in this layer; see openDebugExps for the
  * (not yet finished) contents of debugExpStack. */
-func (l *PathConditionStackLayer) NonGlobalAssumptionDebugExps() *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) NonGlobalAssumptionDebugExps() *InsertionOrderedSet[AnyDebugNode] {
 	return l.nonGlobalAssumptionDebugExps
 }
 
 // DebugExpStack is the public var debugExpStack.
-func (l *PathConditionStackLayer) DebugExpStack() []*InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) DebugExpStack() []*InsertionOrderedSet[AnyDebugNode] {
 	return l.debugExpStack
 }
 
-func (l *PathConditionStackLayer) SetDebugExpStack(v []*InsertionOrderedSet[DebugExp]) {
+func (l *PathConditionStackLayer) SetDebugExpStack(v []*InsertionOrderedSet[AnyDebugNode]) {
 	l.debugExpStack = v
 }
 
 // InheritedDebugExps is the public var inheritedDebugExps.
-func (l *PathConditionStackLayer) InheritedDebugExps() *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) InheritedDebugExps() *InsertionOrderedSet[AnyDebugNode] {
 	return l.inheritedDebugExps
 }
 
-func (l *PathConditionStackLayer) SetInheritedDebugExps(v *InsertionOrderedSet[DebugExp]) {
+func (l *PathConditionStackLayer) SetInheritedDebugExps(v *InsertionOrderedSet[AnyDebugNode]) {
 	l.inheritedDebugExps = v
 }
 
@@ -264,7 +264,7 @@ func (l *PathConditionStackLayer) Assumptions() *InsertionOrderedSet[Term] {
 	return insertionOrderedSetPlusPlus(l.GlobalAssumptions(), l.NonGlobalAssumptions())
 }
 
-func (l *PathConditionStackLayer) AssumptionDebugExps() *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) AssumptionDebugExps() *InsertionOrderedSet[AnyDebugNode] {
 	return insertionOrderedSetPlusPlus(l.GlobalAssumptionDebugExps(), l.NonGlobalAssumptionDebugExps())
 }
 
@@ -279,17 +279,17 @@ func (l *PathConditionStackLayer) PathConditions() *InsertionOrderedSet[Term] {
 // OpenDebugExps returns the open (unfinished) debug expressions added in this layer that are still open
 // in the layer stillOpenIn (usually the top-most layer). Expressions that have since been finished in a
 // higher layer are reported there, as children of the finished expression.
-func (l *PathConditionStackLayer) OpenDebugExps(stillOpenIn *InsertionOrderedSet[DebugExp]) *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) OpenDebugExps(stillOpenIn *InsertionOrderedSet[AnyDebugNode]) *InsertionOrderedSet[AnyDebugNode] {
 	if len(l.debugExpStack) == 0 {
-		return InsertionOrderedSetObj_Empty[DebugExp]()
+		return InsertionOrderedSetObj_Empty[AnyDebugNode]()
 	}
-	out := []DebugExp{}
+	out := []AnyDebugNode{}
 	for _, e := range insertionOrderedSetFlatten(l.debugExpStack) {
 		if !l.inheritedDebugExps.Contains(e) && stillOpenIn.Contains(e) {
 			out = append(out, e)
 		}
 	}
-	return InsertionOrderedSetObj_Apply4[DebugExp](out)
+	return InsertionOrderedSetObj_Apply4[AnyDebugNode](out)
 }
 
 func (l *PathConditionStackLayer) DefinitionsOnly() *PathConditionStackLayer {
@@ -372,19 +372,19 @@ func (l *PathConditionStackLayer) AddAnalysisLabel(assumption Term, nodeId rt.Op
 	}
 }
 
-func (l *PathConditionStackLayer) AddNonGlobalDebugExp(debugExp DebugExp) {
+func (l *PathConditionStackLayer) AddNonGlobalDebugExp(debugExp AnyDebugNode) {
 	l.nonGlobalAssumptionDebugExps = l.nonGlobalAssumptionDebugExps.Incl(debugExp)
 }
 
-func (l *PathConditionStackLayer) AddGlobalDebugExp(debugExp DebugExp) {
+func (l *PathConditionStackLayer) AddGlobalDebugExp(debugExp AnyDebugNode) {
 	l.globalAssumptionDebugExps = l.globalAssumptionDebugExps.Incl(debugExp)
 }
 
 func (l *PathConditionStackLayer) StartDebugSubExp() {
-	l.debugExpStack = rt.Prepend(InsertionOrderedSetObj_Empty[DebugExp](), l.debugExpStack)
+	l.debugExpStack = rt.Prepend(InsertionOrderedSetObj_Empty[AnyDebugNode](), l.debugExpStack)
 }
 
-func (l *PathConditionStackLayer) popDebugSubExp() *InsertionOrderedSet[DebugExp] {
+func (l *PathConditionStackLayer) popDebugSubExp() *InsertionOrderedSet[AnyDebugNode] {
 	res := l.debugExpStack[0]
 	l.debugExpStack = l.debugExpStack[1:]
 	return res
@@ -393,12 +393,11 @@ func (l *PathConditionStackLayer) popDebugSubExp() *InsertionOrderedSet[DebugExp
 func (l *PathConditionStackLayer) FinishDebugSubExp(description string) {
 	children := l.popDebugSubExp()
 	if children.Size() > 0 {
-		debugExp := DebugExpObj.CreateInstance3(description, children)
-		l.AddDebugExp(debugExp)
+		l.AddDebugExp(DebugGroupObj.Apply(description, children))
 	}
 }
 
-func (l *PathConditionStackLayer) AddDebugExp(e DebugExp) {
+func (l *PathConditionStackLayer) AddDebugExp(e AnyDebugNode) {
 	if e.IsGlobal() {
 		l.AddGlobalDebugExp(e)
 	} else {
@@ -525,25 +524,25 @@ func LayeredPathConditionStackLike_Assumptions(layers []*PathConditionStackLayer
 
 /* The non-global debug expressions of each layer, including the still-open sub-expressions that were
  * added in that layer. */
-func LayeredPathConditionStackLike_NonGlobalDebugExps(layers []*PathConditionStackLayer) []*InsertionOrderedSet[DebugExp] {
-	stillOpen := InsertionOrderedSetObj_Empty[DebugExp]()
+func LayeredPathConditionStackLike_NonGlobalDebugExps(layers []*PathConditionStackLayer) []*InsertionOrderedSet[AnyDebugNode] {
+	stillOpen := InsertionOrderedSetObj_Empty[AnyDebugNode]()
 	if len(layers) > 0 && len(layers[0].debugExpStack) > 0 {
-		stillOpen = InsertionOrderedSetObj_Apply4[DebugExp](insertionOrderedSetFlatten(layers[0].debugExpStack))
+		stillOpen = InsertionOrderedSetObj_Apply4[AnyDebugNode](insertionOrderedSetFlatten(layers[0].debugExpStack))
 	}
-	out := []*InsertionOrderedSet[DebugExp]{}
+	out := []*InsertionOrderedSet[AnyDebugNode]{}
 	for _, layer := range layers {
 		out = append(out, insertionOrderedSetPlusPlus(layer.NonGlobalAssumptionDebugExps(), layer.OpenDebugExps(stillOpen)))
 	}
 	return out
 }
 
-func LayeredPathConditionStackLike_AssumptionExps(layers []*PathConditionStackLayer) *InsertionOrderedSet[DebugExp] {
-	out := []DebugExp{}
+func LayeredPathConditionStackLike_AssumptionExps(layers []*PathConditionStackLayer) *InsertionOrderedSet[AnyDebugNode] {
+	out := []AnyDebugNode{}
 	for _, l := range layers {
 		out = append(out, l.GlobalAssumptionDebugExps().Iterator()...)
 	}
 	out = append(out, insertionOrderedSetFlatten(LayeredPathConditionStackLike_NonGlobalDebugExps(layers))...)
-	return InsertionOrderedSetObj_Apply4[DebugExp](out) // Note: Performance?
+	return InsertionOrderedSetObj_Apply4[AnyDebugNode](out) // Note: Performance?
 }
 
 func LayeredPathConditionStackLike_DefiningAssumptions(layers []*PathConditionStackLayer) *InsertionOrderedSet[Term] {
@@ -557,15 +556,15 @@ func LayeredPathConditionStackLike_DefiningAssumptions(layers []*PathConditionSt
 	return InsertionOrderedSetObj_Apply4[Term](out) // Note: Performance?
 }
 
-func LayeredPathConditionStackLike_DefiningAssumptionExps(layers []*PathConditionStackLayer) *InsertionOrderedSet[DebugExp] {
-	out := []DebugExp{}
+func LayeredPathConditionStackLike_DefiningAssumptionExps(layers []*PathConditionStackLayer) *InsertionOrderedSet[AnyDebugNode] {
+	out := []AnyDebugNode{}
 	for _, l := range layers {
 		out = append(out, l.GlobalDefiningAssumptionDebugExps().Iterator()...)
 	}
 	for _, l := range layers {
 		out = append(out, l.NonGlobalDefiningAssumptionDebugExps().Iterator()...)
 	}
-	return InsertionOrderedSetObj_Apply4[DebugExp](out)
+	return InsertionOrderedSetObj_Apply4[AnyDebugNode](out)
 }
 
 func LayeredPathConditionStackLike_Declarations(layers []*PathConditionStackLayer) *InsertionOrderedSet[Decl] {
@@ -648,9 +647,9 @@ func LayeredPathConditionStackLike_Conditionalized(layers []*PathConditionStackL
 	return append(unconditionalTerms, conditionalTerms...)
 }
 
-func LayeredPathConditionStackLike_ConditionalizedExp(layers []*PathConditionStackLayer) []DebugExp {
-	unconditionalTerms := []DebugExp{}
-	conditionalTerms := []DebugExp{}
+func LayeredPathConditionStackLike_ConditionalizedExp(layers []*PathConditionStackLayer) []AnyDebugNode {
+	unconditionalTerms := []AnyDebugNode{}
+	conditionalTerms := []AnyDebugNode{}
 	var implicationLHS Term = TrueObj
 	var implicationLHSExp silver.Exp = silver.NewTrueLit(silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 	var implicationLHSExpNew silver.Exp = silver.NewTrueLit(silver.NoPosition, silver.NoInfo, silver.NoTrafos)
@@ -677,12 +676,23 @@ func LayeredPathConditionStackLike_ConditionalizedExp(layers []*PathConditionSta
 			}
 		}
 
+		// Remove the branch condition itself, which would be c => c.
+		layerConditionals := layerNonGlobals
+		if bc, ok := layer.BranchCondition().Unpack(); ok {
+			layerConditionals = InsertionOrderedSetObj_Apply4(rt.FilterNot(layerNonGlobals.Iterator(), func(n AnyDebugNode) bool {
+				a, ok := n.(DebugAssumptionNode)
+				return ok && rt.Equal(a.Term(), bc)
+			}))
+		}
+
+		// The implication records the term that conditionalized assumes for this layer
 		trueLit := silver.NewTrueLit(silver.NoPosition, silver.NoInfo, silver.NoTrafos)
-		if !layerNonGlobals.IsEmpty() && !rt.Equal(implicationLHSExp, trueLit) {
-			conditionalTerms = append(conditionalTerms, DebugExpObj.CreateImplicationInstance(rt.None[string](), rt.Some(implicationLHSExp), rt.Some(implicationLHSExpNew),
-				rt.Some(implicationLHS), false, layerNonGlobals))
+		if !layerConditionals.IsEmpty() && !rt.Equal(implicationLHSExp, trueLit) {
+			conditionalTerms = append(conditionalTerms, DebugImplicationObj.Apply(rt.None[string](), false, implicationLHS,
+				rt.Some(implicationLHSExp), rt.Some(implicationLHSExpNew), layerConditionals,
+				InsertionOrderedSetObj_Apply2(ImpliesObj.Apply(rt.T2[Term, Term](implicationLHS, AndObj.Apply2(layer.NonGlobalAssumptions().Iterator()))))))
 		} else {
-			conditionalTerms = append(conditionalTerms, layerNonGlobals.Iterator()...)
+			conditionalTerms = append(conditionalTerms, layerConditionals.Iterator()...)
 		}
 	}
 
@@ -793,9 +803,9 @@ func LayeredPathConditionStackLike_QuantifiedExp(layers []*PathConditionStackLay
 	tTriggers []*Trigger,
 	name string,
 	isGlobal bool,
-	ignore Term) (*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]) {
-	globals := InsertionOrderedSetObj_Empty[DebugExp]()
-	nonGlobals := InsertionOrderedSetObj_Empty[DebugExp]()
+	ignore Term) (*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]) {
+	globals := InsertionOrderedSetObj_Empty[AnyDebugNode]()
+	nonGlobals := InsertionOrderedSetObj_Empty[AnyDebugNode]()
 
 	/* As in quantified: a layer's assumptions are guarded by the branch conditions of all layers below it, too. */
 	cumulativeConditions := make([][]*PathConditionStackLayer, len(layers))
@@ -807,9 +817,13 @@ func LayeredPathConditionStackLike_QuantifiedExp(layers []*PathConditionStackLay
 		cumulativeConditions[i] = acc
 	}
 
+	// The quantifications that quantified creates, one per layer, which the debug nodes record as their terms
+	_, layerQuantifications := LayeredPathConditionStackLike_Quantified(layers, quantifier, tQvars, tTriggers, name, isGlobal, ignore)
+
 	nonGlobalsPerLayer := LayeredPathConditionStackLike_NonGlobalDebugExps(layers)
 	for i, layer := range layers {
 		layerNonGlobals := nonGlobalsPerLayer[i]
+		quantification := layerQuantifications[i]
 		conditionLayers := cumulativeConditions[i]
 
 		globals = insertionOrderedSetPlusPlus(globals, layer.GlobalAssumptionDebugExps())
@@ -822,7 +836,7 @@ func LayeredPathConditionStackLike_QuantifiedExp(layers []*PathConditionStackLay
 					nonTrivial = append(nonTrivial, c)
 				}
 			}
-			var quantBody *InsertionOrderedSet[DebugExp]
+			var quantBody *InsertionOrderedSet[AnyDebugNode]
 			if len(nonTrivial) == 0 {
 				quantBody = layerNonGlobals
 			} else {
@@ -834,18 +848,20 @@ func LayeredPathConditionStackLike_QuantifiedExp(layers []*PathConditionStackLay
 					finals = append(finals, c.BranchConditionExp().Get().F2.Get())
 					conds = append(conds, c.BranchCondition().Get())
 				}
-				quantBody = InsertionOrderedSetObj_Apply4[DebugExp]([]DebugExp{DebugExpObj.CreateImplicationInstance(rt.None[string](),
+				quantBody = InsertionOrderedSetObj_Apply2[AnyDebugNode](DebugImplicationObj.Apply(rt.None[string](), false,
+					AndObj.Apply2(conds),
 					rt.Some(Ast.BigAnd(origs)),
 					rt.Some(Ast.BigAnd(finals)),
-					rt.Some(AndObj.Apply2(conds)), false,
-					layerNonGlobals)})
+					layerNonGlobals,
+					InsertionOrderedSetObj_Apply2(quantification.Body())))
 			}
 
-			quantDebugExp := DebugExpObj.CreateQuantifiedInstance(rt.None[string](), false,
-				quantBody, rt.Str(quantifier), qvars, tQvars, triggers, tTriggers)
+			quantDebugExp := DebugQuantifierObj.Apply(rt.None[string](), false, quantifier, qvars, tQvars,
+				triggers, tTriggers, quantBody, InsertionOrderedSetObj_Apply2[Term](quantification))
 			nonGlobals = nonGlobals.Incl(quantDebugExp)
 		} else {
-			nonGlobals = nonGlobals.Incl(DebugExpObj.CreateInstance3("quantifiedExp", layerNonGlobals))
+			nonGlobals = nonGlobals.Incl(DebugQuantifierObj.Apply(rt.Some("quantifiedExp"), false, quantifier, qvars, tQvars,
+				triggers, tTriggers, layerNonGlobals, InsertionOrderedSetObj_Apply2[Term](quantification)))
 		}
 	}
 
@@ -859,9 +875,9 @@ type DefaultRecordedPathConditions struct {
 	branchConditions            []Term
 	branchConditionExps         []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]]
 	assumptions                 *InsertionOrderedSet[Term]
-	assumptionExps              *InsertionOrderedSet[DebugExp]
+	assumptionExps              *InsertionOrderedSet[AnyDebugNode]
 	definingAssumptions         *InsertionOrderedSet[Term]
-	definingAssumptionExps      *InsertionOrderedSet[DebugExp]
+	definingAssumptionExps      *InsertionOrderedSet[AnyDebugNode]
 	declarations                *InsertionOrderedSet[Decl]
 	analysisLabels              *InsertionOrderedSet[Term]
 	infeasibilityNodeId         rt.Option[int]
@@ -869,7 +885,7 @@ type DefaultRecordedPathConditions struct {
 	assumptionsWithNodeIds      rt.Lazy[[]rt.Tuple2[Term, rt.Option[int]]]
 	branchConditionsWithNodeIds rt.Lazy[[]rt.Tuple2[Term, rt.Option[int]]]
 	conditionalized             []Term
-	conditionalizedExp          rt.Lazy[[]DebugExp]
+	conditionalizedExp          rt.Lazy[[]AnyDebugNode]
 }
 
 func NewDefaultRecordedPathConditions(from []*PathConditionStackLayer) *DefaultRecordedPathConditions {
@@ -903,7 +919,7 @@ func (d *DefaultRecordedPathConditions) Assumptions() *InsertionOrderedSet[Term]
 	return d.assumptions
 }
 
-func (d *DefaultRecordedPathConditions) AssumptionExps() *InsertionOrderedSet[DebugExp] {
+func (d *DefaultRecordedPathConditions) AssumptionExps() *InsertionOrderedSet[AnyDebugNode] {
 	return d.assumptionExps
 }
 
@@ -911,7 +927,7 @@ func (d *DefaultRecordedPathConditions) DefiningAssumptions() *InsertionOrderedS
 	return d.definingAssumptions
 }
 
-func (d *DefaultRecordedPathConditions) DefiningAssumptionExps() *InsertionOrderedSet[DebugExp] {
+func (d *DefaultRecordedPathConditions) DefiningAssumptionExps() *InsertionOrderedSet[AnyDebugNode] {
 	return d.definingAssumptionExps
 }
 
@@ -960,8 +976,8 @@ func (d *DefaultRecordedPathConditions) Contains(assumption Term) bool {
 func (d *DefaultRecordedPathConditions) Conditionalized() []Term { return d.conditionalized }
 
 // ConditionalizedExp is the lazy val conditionalizedExp.
-func (d *DefaultRecordedPathConditions) ConditionalizedExp() []DebugExp {
-	return d.conditionalizedExp.Get(func() []DebugExp {
+func (d *DefaultRecordedPathConditions) ConditionalizedExp() []AnyDebugNode {
+	return d.conditionalizedExp.Get(func() []AnyDebugNode {
 		return LayeredPathConditionStackLike_ConditionalizedExp(d.from)
 	})
 }
@@ -982,7 +998,7 @@ func (d *DefaultRecordedPathConditions) QuantifiedExp(quantifier Quantifier,
 	tTriggers []*Trigger,
 	name string,
 	isGlobal bool,
-	ignore Term) (*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]) {
+	ignore Term) (*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]) {
 	return LayeredPathConditionStackLike_QuantifiedExp(d.from, quantifier, qvars, tQvars, triggers, tTriggers, name, isGlobal, ignore)
 }
 
@@ -1051,15 +1067,15 @@ func (l *LayeredPathConditionStack) FinishDebugSubExp(description string) {
 	l.layers[0].FinishDebugSubExp(description)
 }
 
-func (l *LayeredPathConditionStack) AddDebugExp(e DebugExp) {
+func (l *LayeredPathConditionStack) AddDebugNode(e AnyDebugNode) {
 	l.layers[0].AddDebugExp(e)
 }
 
-func (l *LayeredPathConditionStack) AddNonGlobalDebugExp(assumptionDebugExp DebugExp) {
+func (l *LayeredPathConditionStack) AddNonGlobalDebugExp(assumptionDebugExp *DebugExp) {
 	l.layers[0].AddNonGlobalDebugExp(assumptionDebugExp)
 }
 
-func (l *LayeredPathConditionStack) AddGlobalDebugExp(assumptionDebugExp DebugExp) {
+func (l *LayeredPathConditionStack) AddGlobalDebugExp(assumptionDebugExp *DebugExp) {
 	l.layers[0].AddGlobalDebugExp(assumptionDebugExp)
 }
 
@@ -1115,7 +1131,7 @@ func (l *LayeredPathConditionStack) pushLayer() Mark {
 
 	l.markToLength = l.markToLength.Updated(mark, len(l.layers))
 
-	debugExpStackTmp := []*InsertionOrderedSet[DebugExp]{}
+	debugExpStackTmp := []*InsertionOrderedSet[AnyDebugNode]{}
 	if len(l.layers) > 0 && VerifierObj.Config().EnableDebugging().Apply() {
 		debugExpStackTmp = l.layers[0].debugExpStack
 	}
@@ -1124,7 +1140,7 @@ func (l *LayeredPathConditionStack) pushLayer() Mark {
 
 	l.layers[0].debugExpStack = debugExpStackTmp
 	if len(debugExpStackTmp) > 0 {
-		l.layers[0].inheritedDebugExps = InsertionOrderedSetObj_Apply4[DebugExp](insertionOrderedSetFlatten(debugExpStackTmp))
+		l.layers[0].inheritedDebugExps = InsertionOrderedSetObj_Apply4[AnyDebugNode](insertionOrderedSetFlatten(debugExpStackTmp))
 	}
 	return mark
 }
@@ -1184,19 +1200,19 @@ func (l *LayeredPathConditionStack) Assumptions() *InsertionOrderedSet[Term] {
 	return l.allAssumptions
 }
 
-func (l *LayeredPathConditionStack) AssumptionExps() *InsertionOrderedSet[DebugExp] {
+func (l *LayeredPathConditionStack) AssumptionExps() *InsertionOrderedSet[AnyDebugNode] {
 	return LayeredPathConditionStackLike_AssumptionExps(l.layers)
 }
 
-func (l *LayeredPathConditionStack) DefiningAssumptionExps() *InsertionOrderedSet[DebugExp] {
-	out := []DebugExp{}
+func (l *LayeredPathConditionStack) DefiningAssumptionExps() *InsertionOrderedSet[AnyDebugNode] {
+	out := []AnyDebugNode{}
 	for _, layer := range l.layers {
 		out = append(out, layer.GlobalDefiningAssumptionDebugExps().Iterator()...)
 	}
 	for _, layer := range l.layers {
 		out = append(out, layer.NonGlobalDefiningAssumptionDebugExps().Iterator()...)
 	}
-	return InsertionOrderedSetObj_Apply4[DebugExp](out)
+	return InsertionOrderedSetObj_Apply4[AnyDebugNode](out)
 }
 
 func (l *LayeredPathConditionStack) Declarations() *InsertionOrderedSet[Decl] {
@@ -1236,7 +1252,7 @@ func (l *LayeredPathConditionStack) Conditionalized() []Term {
 	return LayeredPathConditionStackLike_Conditionalized(l.layers)
 }
 
-func (l *LayeredPathConditionStack) ConditionalizedExp() []DebugExp {
+func (l *LayeredPathConditionStack) ConditionalizedExp() []AnyDebugNode {
 	return LayeredPathConditionStackLike_ConditionalizedExp(l.layers)
 }
 
@@ -1256,7 +1272,7 @@ func (l *LayeredPathConditionStack) QuantifiedExp(quantifier Quantifier,
 	tTriggers []*Trigger,
 	name string,
 	isGlobal bool,
-	ignore Term) (*InsertionOrderedSet[DebugExp], *InsertionOrderedSet[DebugExp]) {
+	ignore Term) (*InsertionOrderedSet[AnyDebugNode], *InsertionOrderedSet[AnyDebugNode]) {
 	return LayeredPathConditionStackLike_QuantifiedExp(l.layers, quantifier, qvars, tQvars, triggers, tTriggers, name, isGlobal, ignore)
 }
 
@@ -1390,8 +1406,8 @@ func scopeMarksContainsDeciderPathConditions(xs []int, m int) bool {
 	return false
 }
 
-func insertionOrderedSetFlatten(xs []*InsertionOrderedSet[DebugExp]) []DebugExp {
-	out := []DebugExp{}
+func insertionOrderedSetFlatten(xs []*InsertionOrderedSet[AnyDebugNode]) []AnyDebugNode {
+	out := []AnyDebugNode{}
 	for _, s := range xs {
 		out = append(out, s.Iterator()...)
 	}

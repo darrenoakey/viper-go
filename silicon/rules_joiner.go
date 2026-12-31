@@ -2,7 +2,7 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// Copyright (c) 2011-2019 ETH Zurich.
+// Copyright (c) 2011-2026 ETH Zurich.
 
 // Source: Silicon src/main/scala/rules/Joiner.scala
 
@@ -132,7 +132,7 @@ func joinerJoin[D any, JD any](debugOn bool, s *State, v Verifier, analysisInfos
 		sJoined, dataJoined := merge(entries)
 		var sJoined2 *State
 		if debugOn {
-			sJoined2 = v.RecordHeap(sJoined, "nil", StateMerge, v.Decider().Pcs().Duplicate())
+			sJoined2 = v.RecordHeap(sJoined, DummyLabel, StateMerge, v.Decider().Pcs().Duplicate())
 		} else {
 			sJoined2 = sJoined
 		}
@@ -143,17 +143,13 @@ func joinerJoin[D any, JD any](debugOn bool, s *State, v Verifier, analysisInfos
 
 		for _, entry := range entries {
 			pcs := entry.pathConditions.Conditionalized()
-			pcsExp := rt.None[[]DebugExp]()
-			if debugOn {
-				pcsExp = rt.Some(entry.pathConditions.ConditionalizedExp())
-			}
 			comment := "Joined path conditions"
-			v.Decider().Prover().Comment(func() string { return comment })
-			var pcsDebug rt.Option[DebugExp]
+			var debugPcs rt.Option[DebugGroupNode]
 			if debugOn {
-				pcsDebug = rt.Some(DebugExpObj.CreateInstance3(comment, InsertionOrderedSetObj_Apply4(pcsExp.Get())))
+				debugPcs = rt.Some[DebugGroupNode](DebugGroupObj.Apply2(comment, entry.pathConditions.ConditionalizedExp()))
 			}
-			v.Decider().Assume4(pcs, pcsDebug, false, analysisInfos)
+			v.Decider().Prover().Comment(func() string { return comment })
+			v.Decider().Assume4(pcs, debugPcs, false, analysisInfos)
 
 			feasibleBranches = append([]Term{AndObj.Apply2(entry.pathConditions.BranchConditions())}, feasibleBranches...)
 			if debugOn {
@@ -163,12 +159,12 @@ func joinerJoin[D any, JD any](debugOn bool, s *State, v Verifier, analysisInfos
 		}
 
 		// Assume we are in a feasible branch
-		var feasibleDebug rt.Option[DebugExp]
+		var debugBCs rt.Option[PreDebugAssumption]
 		if debugOn {
-			feasibleDebug = rt.Some(DebugExpObj.CreateInstance2(rt.Some("Feasible Branches"),
-				rt.Some(Ast.BigOr(feasibleBranchesExp)), rt.Some(Ast.BigOr(feasibleBranchesExpNew)), InsertionOrderedSetObj_Empty[DebugExp]()))
+			debugBCs = rt.Some(DebugExpObj.AwaitTerm4("Feasible Branches", Ast.BigOr(feasibleBranchesExp),
+				Ast.BigOr(feasibleBranchesExpNew), false))
 		}
-		v.Decider().Assume2(OrObj.Apply2(feasibleBranches), feasibleDebug, analysisInfos)
+		v.Decider().Assume(OrObj.Apply2(feasibleBranches), debugBCs, analysisInfos, false)
 		return Q(sJoined2, dataJoined, v)
 	}, false)
 }
