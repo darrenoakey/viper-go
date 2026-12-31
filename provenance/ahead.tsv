@@ -1,0 +1,2 @@
+component	origin	commit	change
+silver	src/main/scala/viper/silver/cfg/silver/SilverCfg.scala	85bd3157864706c98dea91cb28e2d7aa566df47b	Memoize CFG join-point searches (viperproject/silver#949)

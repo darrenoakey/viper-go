@@ -62,6 +62,8 @@ Each Go file names the Scala file it was translated from. The port follows these
 | [Silver](https://github.com/viperproject/silver) | [`0fc31d20b3e1ed40fc0bc39680f97e594be1dc74`](https://github.com/viperproject/silver/tree/0fc31d20b3e1ed40fc0bc39680f97e594be1dc74) |
 | [Carbon](https://github.com/viperproject/carbon) (not ported) | [`2ae1a59b8fecfc4e5e0b263b7a2e79e34585ef63`](https://github.com/viperproject/carbon/tree/2ae1a59b8fecfc4e5e0b263b7a2e79e34585ef63) |
 
+Files ported from a newer commit are listed in `provenance/ahead.tsv`; today that is one Silver file.
+
 Upstream has moved on since then. A daily job reports the difference; [UPSTREAM.md](UPSTREAM.md) explains how changes get in.
 
 * `silver`, `silicon`, `server`: the translated components, one package each

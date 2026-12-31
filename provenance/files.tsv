@@ -370,8 +370,9 @@ silver/cfg_block.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/B
 silver/cfg_cfg.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/Cfg.scala	b64ca527bb7c21e0e00c4f6aa348e5060a8cd8a3dd335c860ef39826ca642a8a
 silver/cfg_cfg_test_src.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/CfgTest.scala	044d37b30a931beea5440aa90417a9449ee32de4a0ba000f3bf9ce5606c539c4
 silver/cfg_edge.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/Edge.scala	fd27f976cf68f575b31d3f76ff061dd8c52be561f0145046212a4502ba1b0c3e
+silver/cfg_join_points_test.go	own	MPL-2.0	-	-	-
 silver/cfg_silver_cfg_generator.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/silver/CfgGenerator.scala	7e7fcae27c5301e093e91822474894c934f4767a8aa1009f03961159f5f351ff
-silver/cfg_silver_silver_cfg.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/silver/SilverCfg.scala	9725553580181770cd39bcaba6d5b6fe4954a215d07cd634ab1b6782fd4712dd
+silver/cfg_silver_silver_cfg.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/silver/SilverCfg.scala	c9ea282ebfa7853070e780e309207dcabe8087c2577b1b4304d05ae390babf8a
 silver/cfg_utility_cfg_simplifier.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/utility/CfgSimplifier.scala	e04bd470e9e364f732bd7aa9c96a2d1ea9b9f66a14c53e13bd268f6c02c9447f
 silver/cfg_utility_dominators.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/utility/Dominators.scala	8bf405796e76272e6977f9cd53947e4df6549c093f8778e945575ee9dcee00aa
 silver/cfg_utility_loop_detector.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/utility/LoopDetector.scala	aee61420f498b7b1dbd6675b27632f102efef24fbfd9bfe9dd89b598036d8121
@@ -458,6 +459,7 @@ silver/resources/import/decreases/set.vpr	verbatim	MPL-2.0	silver	src/main/resou
 silver/resources/import/predicateinstance/pi.vpr	verbatim	MPL-2.0	silver	src/main/resources/import/predicateinstance/pi.vpr	45a0b8081e240fe7c4d9d240a1f6f29f467d5db993f4509eb88c8c75bd81b3a1
 silver/testing_backend_type_test_src.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/testing/BackendTypeTest.scala	3525d20e461e9b9c1d4d4a3e8dc4ee3185da5b71ab2b4d8af092d42163b4a5b7
 silver/testing_project_info.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/testing/ProjectInfo.scala	14b6cc5f19aa2beb02c2c5b799dabb98b95dbd84098ea8224eea2788d45a84c6
+silver/upstream_cfg_test.go	translation	MPL-2.0	silver	src/test/scala/CfgTests.scala	2e2d8d08c703a4fb4ae1b4d389ebae7d301c86a2977ea5c1729fb9491ce7b2b8
 silver/utility_caching.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/utility/Caching.scala	b19ae2624274a6358fdf11b760d6e366573998492126d7d65a76e2139a0f9828
 silver/utility_common.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/utility/Common.scala	0d7e9decd79b89ebeefe4cfd58502c14875f1a232ecd19b584094f2ed840e4fa
 silver/utility_name_generator.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/utility/NameGenerator.scala	02fd5b86a6847482ec561b3de35f7e3deff1cdb246a2ae51a6bbec931b37d6e4

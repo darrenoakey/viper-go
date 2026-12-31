@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Report how far the Viper repositories have moved past the reviewed baseline.
 
-Reads upstream/baseline.json and provenance/files.tsv. Fetches the default branches into a temporary directory and
+Reads upstream/baseline.json, provenance/files.tsv and provenance/ahead.tsv. Fetches the default branches into a temporary directory and
 only reads git objects from them: nothing from upstream is checked out, built or run. Nothing in this repository is
 changed. The only file kept between runs is the optional --state file, which records candidates already reported.
 
@@ -97,7 +97,22 @@ def load_provenance(path):
     return ported
 
 
-def compare(name, repo, base, head, ported):
+def load_ahead(path):
+    with open(path, newline="") as stream:
+        return {(row["component"], row["origin"]): row["commit"] for row in csv.DictReader(stream, delimiter="\t")}
+
+
+def already_ported(repo, ahead, name, path, head):
+    """Whether the file at head is the version that was ported ahead of the baseline."""
+    if (name, path) not in ahead:
+        return False
+    commit = ahead[name, path]
+    require_commit({name: repo}, name, commit)
+    entries = [git(repo, "ls-tree", version, "--", path) for version in (commit, head)]
+    return bool(entries[0]) and entries[0] == entries[1]
+
+
+def compare(name, repo, base, head, ported, ahead):
     """Describe base..head for one component and name the Go files that its source changes touch."""
     result = {"component": name, "base": base, "head": head, "changed": base != head}
     if base == head:
@@ -112,7 +127,8 @@ def compare(name, repo, base, head, ported):
     changes = list(zip(fields[0::2], fields[1::2]))
     result["files"] = len(changes)
     result["tests_changed"] = sum(1 for _, path in changes if path.startswith("src/test/"))
-    review = [{"status": status, "upstream": path, "go": ported.get((name, path), [])}
+    review = [{"status": status, "upstream": path, "go": ported.get((name, path), []),
+               "ported": already_ported(repo, ahead, name, path, head)}
               for status, path in changes if MAIN.match(path) or (name, path) in ported]
     result["source_files"] = len(review)
     result["review"] = review[:MAX_LISTED]
@@ -123,7 +139,7 @@ def key(kind, commits):
     return kind + ":" + ",".join(f"{name}={commits[name]}" for name in sorted(commits))
 
 
-def watch(baseline, ported, repos, heads):
+def watch(baseline, ported, ahead, repos, heads):
     pins = {name: component["commit"] for name, component in baseline["components"].items()}
     for name, commit in pins.items():
         require_commit(repos, name, commit)
@@ -134,7 +150,7 @@ def watch(baseline, ported, repos, heads):
     def candidate(kind, commits, conflicts=()):
         return {"key": key(kind, commits), "kind": kind, "compatible": not conflicts and kind == "graph",
                 "conflicts": list(conflicts), "commits": commits,
-                "changes": [compare(name, repos[name], pins[name], commit, ported) for name, commit in sorted(commits.items())]}
+                "changes": [compare(name, repos[name], pins[name], commit, ported, ahead) for name, commit in sorted(commits.items())]}
 
     candidates = []
     graph, conflicts = resolve_graph(baseline, repos, heads["viperserver"])
@@ -184,11 +200,12 @@ def markdown(report):
                          f"{change['source_files']} source files, {change['tests_changed']} test files{history}")
             for file in change["review"]:
                 target = ", ".join(file["go"]) or "no Go counterpart"
-                lines.append(f"  * {file['status']} `{printable(file['upstream'])}` ({printable(target)})")
+                done = ", already ported" if file["ported"] else ""
+                lines.append(f"  * {file['status']} `{printable(file['upstream'])}` ({printable(target)}{done})")
             if change["source_files"] > len(change["review"]):
                 lines.append(f"  * and {change['source_files'] - len(change['review'])} more, see the git history")
         lines.append("")
-    lines += ["", "A candidate is work to review. Nothing has been ported and the baseline has not moved.", ""]
+    lines += ["", "A candidate is work to review. This check changes nothing: it ports no files and does not move the baseline.", ""]
     return "\n".join(lines)
 
 
@@ -203,6 +220,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--baseline", type=Path, default=ROOT / "upstream/baseline.json")
     parser.add_argument("--provenance", type=Path, default=ROOT / "provenance/files.tsv")
+    parser.add_argument("--ahead", type=Path, default=ROOT / "provenance/ahead.tsv")
     parser.add_argument("--state", type=Path, help="JSON file with the candidates already reported")
     parser.add_argument("--json", type=Path, help="write the full report here")
     parser.add_argument("--markdown", type=Path, help="write the readable report here")
@@ -212,7 +230,7 @@ def main(argv=None):
         baseline = load_baseline(args.baseline)
         with tempfile.TemporaryDirectory(prefix="viper-upstream-") as work:
             repos, heads = fetch(baseline, Path(work))
-            report = watch(baseline, load_provenance(args.provenance), repos, heads)
+            report = watch(baseline, load_provenance(args.provenance), load_ahead(args.ahead), repos, heads)
         for item in report["candidates"]:
             item["new"] = item["key"] not in reported
         text = markdown(report)
