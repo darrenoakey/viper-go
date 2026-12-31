@@ -18,6 +18,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/scallop"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 type ViperConfig struct {
@@ -203,7 +204,7 @@ func NewViperConfig(args []string) *ViperConfig {
 		nil,
 		scallop.StringConverter)
 
-	minNumberOfThreads := DefaultVerificationExecutionContextObj.MinNumberOfThreads()
+	minNumberOfThreads := core.DefaultVerificationExecutionContextObj.MinNumberOfThreads()
 	c.nThreads = c.ScallopConf.Opt[int]("nThreads", 0,
 		"Maximal number of threads that should be used (not taking threads used by backend into account)\n"+
 			fmt.Sprintf("Values below %d (the minimum) will be set to the minimum.\n", minNumberOfThreads)+

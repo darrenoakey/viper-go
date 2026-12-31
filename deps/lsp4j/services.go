@@ -16,10 +16,7 @@ import (
 )
 
 // CompletableFuture is a result that arrives later. Value blocks until Done is closed.
-type CompletableFuture[T any] interface {
-	Done() <-chan struct{}
-	Value() (T, error)
-}
+type CompletableFuture[T any] = rt.Future[T]
 
 // LanguageServer is the server as the client sees it.
 type LanguageServer interface {

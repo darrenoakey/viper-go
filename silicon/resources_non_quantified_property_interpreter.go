@@ -217,8 +217,8 @@ func (n *NonQuantifiedPropertyInterpreter) BuildForEach(chunkVariables []*ChunkV
 		// when interpreting a static or delayed property, look at every ID separately
 		conds := []rt.Tuple2[Term, rt.Option[silver.Exp]]{}
 		matching := rt.Filter(n.nonQuantifiedChunks, func(c GeneralChunk) bool { return rt.Equal(c.ResourceID(), in.ResourceID()) })
-		for _, chs := range rt.GroupBy(matching, func(ch GeneralChunk) ChunkIdentifer { return ch.Id() }).Values() {
-			conds = rt.Append(conds, n.buildForEach(chs, chunkVariables, body, in))
+		for _, group := range rt.ScalaGroupByEntries(rt.GroupBy(matching, func(ch GeneralChunk) ChunkIdentifer { return ch.Id() })) {
+			conds = rt.Append(conds, n.buildForEach(group.F2, chunkVariables, body, in))
 		}
 		return rt.T2[Term, rt.Option[silver.Exp]](
 			AndObj.Apply(rt.Map1(conds, func(p rt.Tuple2[Term, rt.Option[silver.Exp]]) Term { return p.F1 })...),

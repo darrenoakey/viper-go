@@ -141,13 +141,15 @@ func (b *BuiltinDomainsContributorBase) Analyze(program *silver.Program) {
 
 func (b *BuiltinDomainsContributorBase) ComputeGroundTypeInstances(program *silver.Program) *InsertionOrderedSet[silver.GenericType] {
 	s := b.self()
-	out := InsertionOrderedSetObj_Empty[silver.GenericType]()
-	for _, t := range program.GroundTypeInstances().ToSeq() {
+	groundTypeInstances := program.GroundTypeInstances().ToSeq()
+	var collected []silver.GenericType
+	for _, t := range groundTypeInstances {
 		if g, ok := s.BuiltinDomainTypeTag()(t); ok {
-			out = out.Incl(g)
+			collected = append(collected, g)
 		}
 	}
-	return out
+	/* collect keeps the kind of the set, which determines the order */
+	return InsertionOrderedSetObj_Apply4[silver.GenericType](rt.ScalaSetOrder(collected, len(groundTypeInstances) > 4))
 }
 
 /**

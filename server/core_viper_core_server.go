@@ -14,6 +14,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 	"github.com/darrenoakey/viper-go/silver"
 )
 
@@ -226,33 +227,33 @@ func (b *ViperCoreServerBase) Stop() JobFuture[[]string] {
 
 // unitFutureMap is Future.map with a function that returns Done or Unit.
 func unitFutureMap(run func(func()), f UnitFuture, fn func()) UnitFuture {
-	u := newUnitPromise()
-	unitFutureOnComplete(run, f, func(failure any) {
+	u := core.NewUnitPromise()
+	core.UnitFutureOnComplete(run, f, func(failure any) {
 		if failure != nil {
-			u.tryComplete(rt.AsError(failure))
+			u.TryComplete(rt.AsError(failure))
 			return
 		}
 		_, thrown := rt.Try(func() struct{} { fn(); return struct{}{} })
-		u.tryComplete(thrown)
+		u.TryComplete(thrown)
 	})
 	return u
 }
 
 // unitFutureFlatMapTo is Future.flatMap from a Future[Done] or Future[Unit] to a Future[T].
 func unitFutureFlatMapTo[T any](run func(func()), f UnitFuture, fn func() JobFuture[T]) JobFuture[T] {
-	p := newJobPromise[T]()
-	unitFutureOnComplete(run, f, func(failure any) {
+	p := core.NewPromise[T]()
+	core.UnitFutureOnComplete(run, f, func(failure any) {
 		var zero T
 		if failure != nil {
-			p.tryComplete(zero, rt.AsError(failure))
+			p.TryComplete(zero, rt.AsError(failure))
 			return
 		}
 		next, thrown := rt.Try(fn)
 		if thrown != nil {
-			p.tryComplete(zero, thrown)
+			p.TryComplete(zero, thrown)
 			return
 		}
-		p.completeWith(next)
+		p.CompleteWith(next)
 	})
 	return p
 }

@@ -206,7 +206,7 @@ func (x *LoopDetectorT) Detect2(body *Seqn, generateUniqueIds bool, computeWritt
 	// associate written variables with block id
 	loopToWrittenVars := rt.None[rt.Map[int, []*LocalVar]]()
 	if computeWrittenVars {
-		loopToWrittenVars = rt.Some(rt.FoldLeft(writtenVars.Entries(), rt.EmptyMap[int, []*LocalVar](),
+		loopToWrittenVars = rt.Some(rt.FoldLeft(writtenVars.Entries(), rt.EmptyScalaIntMap[[]*LocalVar](),
 			func(map_ rt.Map[int, []*LocalVar], e rt.Tuple2[SilverBlock, []*LocalVar]) rt.Map[int, []*LocalVar] {
 				return map_.Updated(ids.Get(e.F1).Get(), rt.Distinct(e.F2))
 			}))

@@ -13,6 +13,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 	"github.com/darrenoakey/viper-go/silver"
 )
 
@@ -371,13 +372,13 @@ func (a *RelayActor) Receive(ctx ActorContext, msg any) bool {
 		if backendClassName.IsDefined() {
 			task.CompletionHandler(0)
 		}
-		ctx.Self().Tell(PoisonPill)
+		ctx.Self().Tell(core.PoisonPill)
 	case *StatusFailure:
 		logger.Info(prefix + fmt.Sprintf("Streaming messages has failed in RelayActor with cause %s", rt.Str(m.Cause())))
 		if backendClassName.IsDefined() {
 			task.CompletionHandler(-1) // no success
 		}
-		ctx.Self().Tell(PoisonPill)
+		ctx.Self().Tell(core.PoisonPill)
 	case *GetReportedErrors:
 		ctx.Sender().Tell(rt.Map1(a.reportedErrors.ToSeq(), func(e rt.Tuple2[silver.AbstractError, rt.Option[silver.Position]]) silver.AbstractError {
 			return e.F1

@@ -4,7 +4,7 @@ An independent Go port of ETH Zurich's Viper verification infrastructure, built 
 
 Gobra is the verifier for Go programs from the Viper project. Today it runs on the JVM, because Gobra and the Viper components below it are written in Scala. This repository translates those Viper components to Go: the Silver language and the Silicon verifier, with ViperServer in progress.
 
-> **Work in progress.** Gobra does not run on this port yet, and nobody has checked Gobra end to end against it. The port can verify Viper programs, but only two upstream test programs have been checked so far. Do not rely on its verdicts. There are no releases.
+> **Work in progress.** Gobra does not run on this port yet, and nobody has checked Gobra end to end against it. The port passes the test programs described below, but it has had no independent use. Do not rely on its verdicts. There are no releases.
 
 This is not an ETH Zurich or Viper project release, and it is not affiliated with or endorsed by them. Viper and Gobra are the work of the [Programming Methodology Group](https://www.pm.inf.ethz.ch/) at ETH Zurich and their contributors. The official project is at [viper.ethz.ch](https://viper.ethz.ch). Please report problems with this port here, not to them.
 
@@ -13,7 +13,7 @@ This is not an ETH Zurich or Viper project release, and it is not affiliated wit
 | Part | State |
 |---|---|
 | Silver: parser, type checker, AST, plugins | Translated, builds |
-| Silicon: symbolic execution verifier | Translated, builds, verifies the two programs below |
+| Silicon: symbolic execution verifier | Translated, builds, passes the tests below |
 | ViperServer: HTTP and LSP server | Translated, **does not build**: it needs Carbon and the Alloy Analyzer, which have no Go version |
 | Carbon: verifier based on [Boogie](https://github.com/boogie-org/boogie) | Not ported and not included |
 | Gobra | Not included |
@@ -22,21 +22,30 @@ This is not an ETH Zurich or Viper project release, and it is not affiliated wit
 
 ### Tests
 
-Continuous integration on Linux runs two programs from Silver's own test suite with stock Z3 4.16.0. They have also been run on macOS on Apple silicon. Each runs through both of Silicon's Z3 routes: the `z3` program (`--prover Z3`) and the Z3 library (`--prover Z3-API`).
+`tools/run_upstream_suite.py` runs the test programs of Silicon's 13 `SiliconTests*` classes, unchanged from the pinned commits, with upstream's options and its rules for matching errors. Every program goes through both of Silicon's Z3 routes with stock Z3 4.16.0: the `z3` program (`--prover Z3`) and the Z3 library (`--prover Z3-API`).
 
-| Program | Git blob | Expected and reported |
+| Result | `Z3` | `Z3-API` |
 |---|---|---|
-| `all/basic/assert.vpr` | `4c758cfc57b56e4374c5f48fe88c4396f5fc5d34` | verifies |
-| `all/basic/fold.vpr` | `6a76048c8ba0e2592d897511eb5e9d64e97928f9` | 3 errors, at lines 18, 26 and 34 |
+| Passed | 1,386 | 1,273 |
+| Cancelled: the result is as annotated, but the annotation names an open upstream issue | 62 | 54 |
+| Ignored: excluded from Silicon's tests by an annotation | 53 | 53 |
+| Failed | 0 | 120 |
+| Stopped after two minutes | 0 | 1 |
+| **Total** | **1,501** | **1,501** |
 
-The programs come unchanged from the pinned Silver commit, and their hashes are checked before and after the run. The rest of the upstream suites, about 1,900 Viper programs in Silver and Silicon, has not been run. Expect differences from upstream until it has.
+Some programs belong to several classes, so there are fewer than 1,501 different ones.
+
+* With `Z3`, every program has the same result as in upstream's own CI run for that Silicon commit.
+* With `Z3-API`, the 121 programs that fail or do not finish are listed in `upstream/suite-known.tsv`. Silicon in Scala, built from the same commits, fails on them as well. 107 of them use `--maskHeapMode`, which Silicon does not support with the library. Upstream does not test this route.
+
+These tests compare reported errors and their lines, not the text sent to Z3. Silicon's and Silver's other test classes, such as counterexamples, error messages and plugins, have not been run.
 
 ## Build and run
 
 You need:
 
 * Go 1.27 or later and a C compiler
-* Linux on x86-64 or macOS on Apple silicon; other platforms are untested
+* Linux on x86-64 or ARM, or macOS on Apple silicon. On an Intel Mac, build the Z3 library from source: the official archive for it contains the ARM library. Other platforms are untested
 * Z3 4.16.0 from the [Z3 project](https://github.com/Z3Prover/z3), as a native library and program. The port contains no solver.
 * 16 GB of memory, because the `silicon` package is large; the first build takes several minutes
 

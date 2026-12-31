@@ -11,6 +11,7 @@ package silver
 import (
 	"embed"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -678,6 +679,32 @@ func (b *FastParserBase) ImportProgram(imported_source string, path *rt.Path, im
 //go:embed resources
 var fastParserResources embed.FS
 
+// importResources are searched for standard imports in this order, like the entries of a JVM class path.
+var importResources = []fs.FS{mustSub(fastParserResources, "resources")}
+
+func mustSub(files fs.FS, dir string) fs.FS {
+	sub, err := fs.Sub(files, dir)
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}
+
+// AddImportResources appends a resource directory in which `import <file>` finds "import/file". It takes the place of
+// a longer class path: Silver's test programs import files from src/test/resources, which are not part of the product.
+// Call it before parsing starts.
+func AddImportResources(files fs.FS) { importResources = append(importResources, files) }
+
+// readImportResource reads the first resource of that name.
+func readImportResource(name string) (source []byte, err error) {
+	for _, files := range importResources {
+		if source, err = fs.ReadFile(files, name); err == nil {
+			return source, nil
+		}
+	}
+	return nil, err
+}
+
 // ImportStandard opens (and closes) standard file to be imported, parses it and converts it into a program.
 // Standard files are located in the resources inside a "import" folder.
 func (b *FastParserBase) ImportStandard(path *rt.Path, importStmt *PImport, data *ParserData) *PProgram {
@@ -692,8 +719,8 @@ func (b *FastParserBase) ImportStandard(path *rt.Path, importStmt *PImport, data
 	relativeImportStr, _, _ = strings.Cut(relativeImportStr, "#")
 	relativeImportStr, _, _ = strings.Cut(relativeImportStr, "?")
 
-	/* Resolve the import using the embedded resources. */
-	source, err := fastParserResources.ReadFile("resources/" + relativeImportStr)
+	/* Resolve the import using the resource directories. */
+	source, err := readImportResource(relativeImportStr)
 	if err != nil {
 		// Scala reaches this case through the NullPointerException of a missing resource stream.
 		return PProgramObj.Error(NewParseError(fmt.Sprintf("file <%s> does not exist", rt.Str(path)), fastParserImportPos(importStmt)))

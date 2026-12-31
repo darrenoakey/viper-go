@@ -1097,9 +1097,9 @@ func (x *ExecutorT) execMethodCall(s *State, call *silver.MethodCall, v Verifier
 					postCondLog := NewCommentRecord(rt.Some("Postcondition"), s2, v2.Decider().Pcs())
 					postCondId := v2.SymbExLog().OpenScope(postCondLog)
 					outs := rt.Map1(meth.FormalReturns(), func(d *silver.LocalVarDecl) *silver.LocalVar { return d.LocalVar() })
-					gOuts := StoreObj.Apply6(rt.MapOf(rt.Map1(outs, func(o *silver.LocalVar) rt.Tuple2[silver.AbstractLocalVar, rt.Tuple2[Term, rt.Option[silver.Exp]]] {
+					gOuts := StoreObj.Apply7(rt.ScalaMapEntries(rt.MapOf(rt.Map1(outs, func(o *silver.LocalVar) rt.Tuple2[silver.AbstractLocalVar, rt.Tuple2[Term, rt.Option[silver.Exp]]] {
 						return rt.T2[silver.AbstractLocalVar](o, executorBinding(v2.Decider().Fresh4(o)))
-					})...))
+					})...)))
 
 					// Produces the postcondition using the given old heap and continues with Q.
 					producePost := func(sPre *State, oldHeap Heap, vPre Verifier) VerificationResult {
@@ -1115,9 +1115,9 @@ func (x *ExecutorT) execMethodCall(s *State, call *silver.MethodCall, v Verifier
 							func(s3 *State, v3 Verifier) VerificationResult {
 								v3.SymbExLog().CloseScope(postCondId)
 								v3.Decider().Prover().Saturate2(VerifierObj.Config().ProverSaturationTimeouts().AfterInhale())
-								gLhs := StoreObj.Apply6(rt.MapOf(rt.Map1(rt.Zip(lhs, outs), func(p rt.Tuple2[*silver.LocalVar, *silver.LocalVar]) rt.Tuple2[silver.AbstractLocalVar, rt.Tuple2[Term, rt.Option[silver.Exp]]] {
+								gLhs := StoreObj.Apply7(rt.ScalaMapEntries(rt.MapOf(rt.Map1(rt.Zip(lhs, outs), func(p rt.Tuple2[*silver.LocalVar, *silver.LocalVar]) rt.Tuple2[silver.AbstractLocalVar, rt.Tuple2[Term, rt.Option[silver.Exp]]] {
 									return rt.T2[silver.AbstractLocalVar](p.F1, s3.G().Values().Apply(p.F2))
-								})...))
+								})...)))
 								s3a := s3.Copy(func(c *StateFields) {
 									c.g = s1.G().Plus2(gLhs)
 									c.oldHeaps = s1.OldHeaps()

@@ -13,6 +13,7 @@ import (
 
 	"github.com/darrenoakey/viper-go/deps/akkahttp"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 // BasicHttp contains the bear essentials required for an HTTP server.
@@ -60,7 +61,7 @@ type VerificationServerHttp[AST, A any] interface {
 
 	SetRoutes() akkahttp.Route
 
-	stoppedPromise() *unitPromise
+	stoppedPromise() *core.UnitPromise
 	BindingFuture() JobFuture[ServerBinding]
 	SetBindingFuture(JobFuture[ServerBinding])
 
@@ -95,19 +96,19 @@ type VerificationServerHttp[AST, A any] interface {
 // the class mixing it in delegates Start, Routes and AddRoute to the functions below.
 type VerificationServerHttpBase struct {
 	port            int
-	stoppedPromise_ *unitPromise
+	stoppedPromise_ *core.UnitPromise
 	bindingFuture   JobFuture[ServerBinding]
 }
 
 func (b *VerificationServerHttpBase) InitVerificationServerHttp() {
-	b.stoppedPromise_ = newUnitPromise()
+	b.stoppedPromise_ = core.NewUnitPromise()
 }
 func (*VerificationServerHttpBase) Is_BasicHttp()                             {}
 func (*VerificationServerHttpBase) Is_CustomizableHttp()                      {}
 func (*VerificationServerHttpBase) Is_VerificationServerHttp()                {}
 func (b *VerificationServerHttpBase) Port() int                               { return b.port }
 func (b *VerificationServerHttpBase) SetPort(v int)                           { b.port = v }
-func (b *VerificationServerHttpBase) stoppedPromise() *unitPromise            { return b.stoppedPromise_ }
+func (b *VerificationServerHttpBase) stoppedPromise() *core.UnitPromise       { return b.stoppedPromise_ }
 func (b *VerificationServerHttpBase) BindingFuture() JobFuture[ServerBinding] { return b.bindingFuture }
 func (b *VerificationServerHttpBase) SetBindingFuture(v JobFuture[ServerBinding]) {
 	b.bindingFuture = v
@@ -129,7 +130,7 @@ func VerificationServerHttp_Start[AST, A any](self VerificationServerHttp[AST, A
 	self.SetAst_jobs(NewJobPool[*AstJobId, *AstHandle[rt.Option[AST]]]("AST-pool", active_jobs, self.Ast_id_fact()))
 	self.SetVer_jobs(NewJobPool[*VerJobId, *VerHandle]("Verification-pool", active_jobs, self.Ver_id_fact()))
 	var binding JobFuture[*akkahttp.ServerBinding] = akkahttp.Http(self.System()).NewServerAt("localhost", self.Port()).BindFlow(self.SetRoutes())
-	self.SetBindingFuture(jobFutureMap(onCallingThread, binding, func(serverBinding *akkahttp.ServerBinding) ServerBinding {
+	self.SetBindingFuture(jobFutureMap(core.OnCallingThread, binding, func(serverBinding *akkahttp.ServerBinding) ServerBinding {
 		return httpServerBinding{serverBinding}
 	}))
 	self.SetTermActor_(self.System().ActorOfNamed(
@@ -167,7 +168,7 @@ func VerificationServerHttp_Routes[AST, A any](self VerificationServerHttp[AST, 
 		return akkahttp.Get(func() akkahttp.Route {
 			// note that `stop` internally uses the `_termActor` that unbinds the server's port and terminates the execution context
 			return akkahttp.OnComplete[[]string](func() akkahttp.Future[[]string] { return self.Stop() }, func(interrupted []string, err error) akkahttp.Route {
-				if !self.stoppedPromise().tryComplete(err) {
+				if !self.stoppedPromise().TryComplete(err) {
 					panic(rt.NewIllegalStateException("Promise already completed."))
 				}
 				return akkahttp.Complete(func() akkahttp.ToResponseMarshallable { return self.ServerStopConfirmation(interrupted, err) })

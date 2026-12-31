@@ -623,7 +623,8 @@ func (x *TermToZ3APIConverter) ConvertTerm(term Term) z3.Expr {
 	case *MagicWandChunkTerm:
 		panic(rt.NewRuntimeException("Unexpected term " + rt.Str(term) + " cannot be translated to SMTLib code"))
 	default:
-		panic(rt.NewRuntimeException("Unexpected term " + rt.Str(term) + " cannot be translated to SMTLib code"))
+		// Not exhaustive upstream either: a MagicWandSnapshot, which TermToSMTLib2Converter handles, ends up here.
+		panic(rt.NewMatchError(term))
 	}
 	x.termCache.Put(term, res)
 	return res

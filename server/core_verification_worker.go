@@ -17,6 +17,7 @@ import (
 	"github.com/darrenoakey/viper-go/carbon"
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 	"github.com/darrenoakey/viper-go/silicon"
 	"github.com/darrenoakey/viper-go/silver"
 )
@@ -86,7 +87,7 @@ type VerificationWorker struct {
 
 func NewVerificationWorker(command []string, programId string, program *silver.Program, logger *logging.Logger, config *ViperConfig, executor VerificationExecutionContext) *VerificationWorker {
 	w := &VerificationWorker{command: command, programId: programId, program: program, logger: logger, config: config, executor: executor}
-	w.InitMessageStreamingTask(w, NewNativeFutureTask[struct{}])
+	w.InitMessageStreamingTask(w, core.NewFutureTask[struct{}])
 	return w
 }
 
@@ -193,7 +194,7 @@ func (w *VerificationWorker) Run() {
 // newBackend assigns a new ViperBackend that observes interrupts of this task, i.e. of the current thread in Java.
 func (w *VerificationWorker) newBackend(backendName string, frontend silver.SilFrontend) {
 	w.backend = NewViperBackend(backendName, frontend, w.programId, w.program, w.config.DisablePlugins().Apply())
-	if thread := nativeTaskInterruptState(w.FutureTask()); thread != nil {
+	if thread := core.TaskInterruptState(w.FutureTask()); thread != nil {
 		w.backend.thread = thread
 	}
 }
@@ -230,12 +231,12 @@ type ViperBackend struct {
 	// ProgramSubmitter that sends program to viper-data-collection API if _frontend.config.submitForEvaluation enabled
 	submitter *viperServerProgramSubmitter
 	// thread is the interrupt state of Thread.currentThread()
-	thread *nativeVerificationInterrupt
+	thread *core.VerificationInterrupt
 }
 
 // NewViperBackend has the original default disablePlugins = false.
 func NewViperBackend(backendName string, frontend_ silver.SilFrontend, programId string, ast_ *silver.Program, disablePlugins bool) *ViperBackend {
-	b := &ViperBackend{backendName: backendName, frontend_: frontend_, programId: programId, ast_: ast_, disablePlugins: disablePlugins, thread: newNativeVerificationInterrupt()}
+	b := &ViperBackend{backendName: backendName, frontend_: frontend_, programId: programId, ast_: ast_, disablePlugins: disablePlugins, thread: core.NewVerificationInterrupt()}
 	b.submitter = b.initSubmitter()
 	return b
 }

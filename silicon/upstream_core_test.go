@@ -7,10 +7,9 @@
 // Sources: Silicon src/test/scala/SiliconTests.scala
 //          Silver src/test/scala/{SilSuite,AnnotationBasedTestSuite,TestAnnotationParser}.scala
 //
-// SCOPE: exactly two fixtures of the pinned Silver checkout, all/basic/assert.vpr and all/basic/fold.vpr.
-// This is neither the Silicon test suite nor a port of the ScalaTest infrastructure: there is no directory
-// discovery, project filtering, tagging or cancellation, and ExpectedOutput is the only annotation supported.
-// Any other annotation fails the test. A pass is evidence for these two files and the selected prover only.
+// SCOPE: the 23 fixtures listed below, in three shards. There is no directory discovery here, and ExpectedOutput
+// is the only annotation supported. Any other annotation fails the test. A pass is evidence for these files and
+// the selected prover only. TestUpstreamSuite runs whole directories with upstream's own matching rules.
 //
 // The comparison is stricter than Silver's OutputMatcher: actual errors and annotations must correspond one to
 // one, both ID components must be equal, and the file must agree for every kind of source position. As
@@ -48,6 +47,7 @@ var (
 		"absolute path of the stock Z3 executable (required)")
 	upstreamProver = flag.String("viper.prover", silicon.Z3ProverStdIOObj.Name(),
 		"prover to test: Z3 (stdio) or Z3-API")
+	upstreamShard = flag.String("viper.shard", "focused", "pinned shard: focused, basic-01 or core-02")
 )
 
 // upstreamOutput is an expected or actual output: a full error ID at a line of the fixture.
@@ -58,19 +58,130 @@ type upstreamOutput struct {
 
 func (o upstreamOutput) String() string { return fmt.Sprintf("line %d: %s", o.line, o.id) }
 
-// upstreamFixtures pins the content of the fixtures. The expectations are read from the files' annotations;
-// want only guards against the annotation parser below overlooking or misplacing one of them.
-var upstreamFixtures = []struct {
+type upstreamFixture struct {
 	name string
-	blob string // git blob ID at Silver 0fc31d20b3e1ed40fc0bc39680f97e594be1dc74
+	blob string // git blob ID at Silver 0fc31d20b3e1ed40fc0bc39680f97e594be1dc74 or Silicon f6a8ac73dcfdd3bf47bf8672d30bbeedee2f8f5f
 	want []upstreamOutput
-}{
-	{"assert.vpr", "4c758cfc57b56e4374c5f48fe88c4396f5fc5d34", nil},
-	{"fold.vpr", "6a76048c8ba0e2592d897511eb5e9d64e97928f9", []upstreamOutput{
-		{18, "assert.failed:assertion.false"},
-		{26, "fold.failed:assertion.false"},
-		{34, "unfold.failed:insufficient.permission"},
-	}},
+}
+
+// Expectations are read from original annotations. want independently ensures
+// the annotation reader did not overlook or misplace any pinned expectation.
+var upstreamShards = map[string][]upstreamFixture{
+	"focused": {
+		{"assert.vpr", "4c758cfc57b56e4374c5f48fe88c4396f5fc5d34", nil},
+		{"fold.vpr", "6a76048c8ba0e2592d897511eb5e9d64e97928f9", []upstreamOutput{
+			{18, "assert.failed:assertion.false"},
+			{26, "fold.failed:assertion.false"},
+			{34, "unfold.failed:insufficient.permission"},
+		}},
+	},
+	"basic-01": {
+		{"arithmetic.vpr", "b74ec48dd189eae6c983e0220ef45567ae010e34", []upstreamOutput{
+			{19, "assignment.failed:division.by.zero"},
+			{26, "assignment.failed:division.by.zero"},
+			{33, "assignment.failed:division.by.zero"},
+			{39, "assert.failed:assertion.false"},
+			{46, "assert.failed:assertion.false"},
+			{61, "assert.failed:assertion.false"},
+			{68, "assignment.failed:division.by.zero"},
+		}},
+		{"comparisons.vpr", "b9212061b1d1ced8699188c3740e7876efae9710", []upstreamOutput{
+			{11, "assert.failed:assertion.false"},
+			{21, "assert.failed:assertion.false"},
+			{29, "assert.failed:assertion.false"},
+			{38, "assert.failed:assertion.false"},
+		}},
+		{"func.vpr", "047d65173ae62f56d0abd2c90efe37c37a57b06c", nil},
+		{"heap.vpr", "828a61a097ec25894b32d6e76b1e72d4aa831498", []upstreamOutput{
+			{14, "assert.failed:assertion.false"},
+			{32, "assert.failed:assertion.false"},
+		}},
+		{"inex.vpr", "5ee3551ffac5a1f85d74d3713c6524625acf1911", []upstreamOutput{
+			{17, "assignment.failed:insufficient.permission"},
+			{30, "postcondition.violated:assertion.false"},
+		}},
+		{"let.vpr", "f960a7ef6e2843130210942ea99edbb759a2c844", nil},
+	},
+	// Paths are relative to a directory with the src/test/resources of both pinned checkouts, as silver/ and silicon/.
+	"core-02": {
+		{"silver/all/functions/unfolding.vpr", "adccf7e7fb5a66132b2a40e8cf113617a2409ef9", []upstreamOutput{
+			{65, "assert.failed:assertion.false"},
+			{101, "assert.failed:assertion.false"},
+		}},
+		{"silver/all/maps/regressions1.vpr", "7b1cad89e51574a50999040c617ff01e6064314f", []upstreamOutput{
+			{10, "assert.failed:insufficient.permission"},
+			{17, "assert.failed:assertion.false"},
+			{25, "assert.failed:assertion.false"},
+			{33, "assert.failed:assertion.false"},
+			{41, "assert.failed:assertion.false"},
+		}},
+		{"silver/all/multisets/multisets.vpr", "38e33e0c7f5306396ae3012eb3549aa90f32f29b", []upstreamOutput{
+			{11, "assert.failed:assertion.false"},
+			{41, "assert.failed:assertion.false"},
+			{55, "assert.failed:assertion.false"},
+			{73, "assert.failed:assertion.false"},
+			{102, "assert.failed:assertion.false"},
+			{111, "assert.failed:assertion.false"},
+		}},
+		{"silver/all/permission_introspection/forpermFields.vpr", "e10b03ecc735468e87a2e6480a1f8ed1c66f6e91", []upstreamOutput{
+			{49, "assert.failed:insufficient.permission"},
+			{59, "assert.failed:insufficient.permission"},
+			{77, "assert.failed:assertion.false"},
+		}},
+		{"silver/all/predicates/unfolding.vpr", "ca9fb634f1f0fe6b1deee45945135f672b7328b5", []upstreamOutput{
+			{16, "not.wellformed:insufficient.permission"},
+			{39, "not.wellformed:insufficient.permission"},
+			{72, "not.wellformed:insufficient.permission"},
+			{82, "postcondition.violated:assertion.false"},
+		}},
+		{"silver/examples/binary-search/binary-search-array.vpr", "26874e78ac42fe9a01da0e65d89b94c42cb36992", nil},
+		{"silver/quantifiedcombinations/functions.vpr", "a7955498a8633018e7b6b1f430253a3f9d728b73", nil},
+		{"silver/quantifiedcombinations/multiple_quantifiers.vpr", "be91310222fa515cefa022a931d56305a795bc85", []upstreamOutput{
+			{43, "exhale.failed:insufficient.permission"},
+			{152, "unfold.failed:insufficient.permission"},
+		}},
+		{"silver/quantifiedpermissions/misc/unbounded.vpr", "8132103ca5d0f6f9db0f8216dd8847537ad911fe", []upstreamOutput{
+			{32, "assert.failed:assertion.false"},
+			{52, "assert.failed:assertion.false"},
+		}},
+		{"silver/quantifiedpredicates/basic/functions1.vpr", "1fcd93c89312493740fd2ae7aff18480ce2fecf7", nil},
+		{"silver/quantifiedpredicates/basic/permissions.vpr", "36c011dce957ad66c92a2bbdbe6d3b956717b38d", []upstreamOutput{
+			{23, "call.precondition:insufficient.permission"},
+			{38, "call.precondition:insufficient.permission"},
+			{45, "assert.failed:assertion.false"},
+			{55, "assert.failed:assertion.false"},
+			{65, "assert.failed:assertion.false"},
+			{75, "assert.failed:assertion.false"},
+			{85, "assert.failed:assertion.false"},
+		}},
+		{"silver/refute/simple.vpr", "e7426f94f0d502d6ee102f115fec401053400b7b", []upstreamOutput{
+			{6, "refute.failed:refutation.true"},
+			{9, "refute.failed:refutation.true"},
+			{15, "refute.failed:refutation.true"},
+		}},
+		{"silver/termination/methods/loops/whileLoop.vpr", "bc5b3877adf76ece62788d6e8e2a4afc63390857", []upstreamOutput{
+			{24, "termination.failed:tuple.false"},
+			{40, "termination.failed:tuple.false"},
+			{75, "termination.failed:tuple.false"},
+			{115, "termination.failed:tuple.false"},
+			{148, "termination.failed:termination.condition.false"},
+			{165, "termination.failed:tuple.condition.false"},
+		}},
+		{"silver/wands/regression/conditionals1.vpr", "eba99a86b9c2b1b5f3d9d7b54867d41474ed9b1b", []upstreamOutput{
+			{32, "assert.failed:insufficient.permission"},
+			{44, "assert.failed:insufficient.permission"},
+			{72, "assert.failed:insufficient.permission"},
+			{86, "assert.failed:insufficient.permission"},
+			{97, "assert.failed:insufficient.permission"},
+			{118, "assert.failed:assertion.false"},
+			{137, "assert.failed:assertion.false"},
+		}},
+		{"silicon/consistency/consistency.vpr", "5b3bd201f485f8b31829b87d807a2f5cb7b9b6c1", []upstreamOutput{
+			{9, "internal:feature.unsupported"},
+			{29, "internal:feature.unsupported"},
+			{35, "internal:feature.unsupported"},
+		}},
+	},
 }
 
 func TestUpstreamCoreFixtures(t *testing.T) {
@@ -92,9 +203,15 @@ func TestUpstreamCoreFixtures(t *testing.T) {
 			silicon.Z3ProverStdIOObj.Name(), silicon.Z3ProverAPIObj.Name(), prover)
 	}
 
+	fixtures, ok := upstreamShards[*upstreamShard]
+	if !ok {
+		t.Fatalf("unknown -viper.shard %q", *upstreamShard)
+	}
+	t.Logf("shard %s, prover %s", *upstreamShard, prover)
+
 	// Check all inputs before starting a prover.
-	expected := make([][]upstreamOutput, len(upstreamFixtures))
-	for i, fixture := range upstreamFixtures {
+	expected := make([][]upstreamOutput, len(fixtures))
+	for i, fixture := range fixtures {
 		content := readUpstreamFixture(t, filepath.Join(root, fixture.name), fixture.blob)
 		outputs, err := parseUpstreamAnnotations(content)
 		if err != nil {
@@ -106,7 +223,15 @@ func TestUpstreamCoreFixtures(t *testing.T) {
 		expected[i] = outputs
 	}
 
-	// As in SiliconTests, a single instance is configured with a dummy file, started once and used for all files.
+	// SiliconTests passes a relative placeholder. Keep it in a test-owned
+	// working directory so the ordinary readable-file validation still runs.
+	dummy := silicon.SiliconObj.DummyInputFilename()
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(dummy, nil, 0o600); err != nil {
+		t.Fatalf("create test input placeholder: %v", err)
+	}
+
+	// As in SiliconTests, one configured verifier is used for all real files.
 	verifier := silicon.NewSilicon(silver.NoopReporter,
 		[]rt.Tuple2[string, any]{rt.T2[string, any]("startedBy", "upstream_core_test.go")})
 	verifier.ParseCommandLine([]string{
@@ -114,7 +239,7 @@ func TestUpstreamCoreFixtures(t *testing.T) {
 		"--z3Exe", z3,
 		"--prover", prover,
 		"--tempDirectory", t.TempDir(),
-		silicon.SiliconObj.DummyInputFilename(),
+		dummy,
 	})
 	if message, failed := verifier.Config().Error().Unpack(); failed {
 		t.Fatalf("Silicon rejected its command line: %s", message)
@@ -128,7 +253,7 @@ func TestUpstreamCoreFixtures(t *testing.T) {
 	t.Cleanup(verifier.Stop)
 	verifier.Start()
 
-	for i, fixture := range upstreamFixtures {
+	for i, fixture := range fixtures {
 		t.Run(fixture.name, func(t *testing.T) {
 			path := filepath.Join(root, fixture.name)
 			actual := runUpstreamFixture(t, verifier, path)
@@ -183,10 +308,8 @@ func parseUpstreamAnnotations(content string) ([]upstreamOutput, error) {
 	return outputs, nil
 }
 
-// runUpstreamFixture is SiliconTests.frontend followed by SilSuite's VerifierUnderTest.run.
-func runUpstreamFixture(t *testing.T, verifier *silicon.Silicon, path string) []upstreamOutput {
-	t.Helper()
-	file := rt.NewPath(path)
+// verifyUpstreamFile runs the frontend on a file and returns the errors that the test suites compare.
+func verifyUpstreamFile(verifier *silicon.Silicon, file *rt.Path) ([]silver.AbstractError, error) {
 	frontend := silicon.NewSiliconFrontend(silver.NoopReporter,
 		silver.ViperStdOutLogger.Apply("SiliconFrontend", "INFO").Get())
 	frontend.Init(verifier)
@@ -195,24 +318,35 @@ func runUpstreamFixture(t *testing.T, verifier *silicon.Silicon, path string) []
 		phase.F()()
 	}
 
-	var errors []silver.AbstractError
 	switch result := frontend.Result().(type) {
 	case *silver.SuccessT:
-		return nil
+		return nil, nil
 	case *silver.Failure:
-		errors = result.Errors()
+		if len(result.Errors()) == 0 {
+			return nil, fmt.Errorf("verification failed without reporting an error")
+		}
+		return rt.Map1(result.Errors(), func(e silver.AbstractError) silver.AbstractError {
+			if verificationError, ok := e.(silver.AbstractVerificationError); ok {
+				return verificationError.TransformedError()
+			}
+			return e
+		}), nil
 	default:
-		t.Fatalf("unexpected verification result %T", result)
+		return nil, fmt.Errorf("unexpected verification result %T", result)
 	}
-	if len(errors) == 0 {
-		t.Fatal("verification failed without reporting an error")
+}
+
+// runUpstreamFixture is SiliconTests.frontend followed by SilSuite's VerifierUnderTest.run.
+func runUpstreamFixture(t *testing.T, verifier *silicon.Silicon, path string) []upstreamOutput {
+	t.Helper()
+	file := rt.NewPath(path)
+	errors, err := verifyUpstreamFile(verifier, file)
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	var outputs []upstreamOutput
 	for _, e := range errors {
-		if verificationError, ok := e.(silver.AbstractVerificationError); ok {
-			e = verificationError.TransformedError()
-		}
 		var position silver.AbstractSourcePosition
 		switch p := e.Pos().(type) {
 		case *silver.SourcePosition:

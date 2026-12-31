@@ -261,7 +261,7 @@ func (*ModelParserT) Model() fastparse.P[*Model] {
 
 // Entries2Model is ModelParser.entries2Model.
 func (*ModelParserT) Entries2Model(entries []rt.Tuple2[string, ModelEntry]) *Model {
-	result := rt.EmptyMap[string, ModelEntry]()
+	result := rt.EmptyScalaStringMap[ModelEntry]()
 	for _, e := range entries {
 		key := e.F1
 		if entry, ok := e.F2.(*MapEntry); ok {

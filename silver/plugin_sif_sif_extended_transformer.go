@@ -471,7 +471,7 @@ func (x *SIFExtendedTransformerBase) Transform(p *Program, enableTiming bool) *P
 	t.SetNewFields(rt.MapFromSeq(rt.Map1(p.Fields(), func(f *Field) rt.Tuple2[string, *Field] {
 		return rt.T2(f.Name(), NewField(t.PrimedNames().Apply(f.Name()), f.Typ(), f.Pos(), f.Info(), f.ErrT()))
 	})))
-	productFields := rt.Concat(p.Fields(), t.NewFields().Values())
+	productFields := rt.Concat(p.Fields(), rt.Map1(rt.ScalaMapEntries(t.NewFields()), func(e rt.Tuple2[string, *Field]) *Field { return e.F2 }))
 
 	for _, fn := range p.Functions() {
 		parts := rt.Concat(fn.Pres(), fn.Posts(), fn.Body().ToSeq())
@@ -1374,8 +1374,8 @@ func (x *SIFExtendedTransformerBase) translateWhileStmt(w *While, ctx *Translati
 	*/
 	newStdInvs = t.SimplifyConditions(rt.Map1(newStdInvs, func(e Exp) Exp { return t.TranslateSIFAss(e, invCtx, invCtx) }))
 	newInvs := rt.Concat(newStdInvs,
-		rt.Up[Exp](rt.SetFromSeq(rt.Map1(targetValEqualities1.ToSeq(), func(e Exp) Exp { return sifImplies(bypass1r, e) })).ToSeq()),
-		rt.Up[Exp](rt.SetFromSeq(rt.Map1(targetValEqualities2.ToSeq(), func(e Exp) Exp { return sifImplies(bypass2r, e) })).ToSeq()))
+		rt.ScalaSetOrder(rt.Distinct(rt.Map1(targetValEqualities1.ToSeq(), func(e Exp) Exp { return sifImplies(bypass1r, e) })), false),
+		rt.ScalaSetOrder(rt.Distinct(rt.Map1(targetValEqualities2.ToSeq(), func(e Exp) Exp { return sifImplies(bypass2r, e) })), false))
 
 	bodyRes := t.TranslateStatement(w.Body(), ctx.withActs(p1r, p2r, ctrlVars))
 	/*val bodyPostamble = Seq(

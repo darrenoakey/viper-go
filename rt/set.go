@@ -4,7 +4,8 @@ package rt
 
 import "sync"
 
-// Set is an immutable set with Scala equality and insertion-order iteration.
+// Set is an immutable set with structural equality. The default uses insertion
+// order; ScalaIntSetFrom opts into the pinned Int set iterator.
 type Set[T any] struct{ m Map[T, struct{}] }
 
 func EmptySet[T any]() Set[T] { return Set[T]{} }
@@ -12,6 +13,16 @@ func SetOf[T any](xs ...T) Set[T] {
 	var s Set[T]
 	return s.PlusAll(xs)
 }
+
+// ScalaIntSetFrom is Scala 2.13.18 immutable Set.from on an ordered
+// sequence of signed Ints. It keeps first insertion order until the fifth
+// distinct element, then uses the same payload-first CHAMP traversal as a
+// pinned Int map. Plus and Minus retain the chosen representation.
+func ScalaIntSetFrom(xs []int) Set[int] {
+	s := Set[int]{m: EmptyScalaIntMap[struct{}]()}
+	return s.PlusAll(xs)
+}
+
 func (s Set[T]) Len() int          { return s.m.n }
 func (s Set[T]) IsEmpty() bool     { return s.m.n == 0 }
 func (s Set[T]) NonEmpty() bool    { return s.m.n != 0 }

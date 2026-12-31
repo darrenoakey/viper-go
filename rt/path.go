@@ -154,10 +154,20 @@ func NewFileNotFoundException(path string, err error) *FileNotFoundException {
 	return &FileNotFoundException{NewThrowable("java.io.FileNotFoundException", path+" ("+reason+")")}
 }
 
-// ReadString is Source.fromFile(path.toFile).mkString: UTF-8, malformed input
-// is reported. It panics with *FileNotFoundException when the file cannot be
-// opened and *IOException on any other failure.
-func (p *Path) ReadString() string {
+// ReadString reads UTF-8, reporting malformed input. It preserves the
+// existing close-error behavior for callers that do not use Scala Using.
+func (p *Path) ReadString() string { return p.readString(false) }
+
+// ReadSourceString is the UTF-8 file read for Using(Source.fromFile)(_.mkString).
+// Closing the source can fail even after the read and decoding have succeeded.
+func (p *Path) ReadSourceString() string {
+	if p == nil {
+		panic(NewThrowableOf("java.lang.NullPointerException", ""))
+	}
+	return p.readString(true)
+}
+
+func (p *Path) readString(checkClose bool) string {
 	if p.fs != nil {
 		// upstream, path.toFile
 		panic(NewThrowableOf("java.lang.UnsupportedOperationException", ""))
@@ -166,7 +176,15 @@ func (p *Path) ReadString() string {
 	if err != nil {
 		panic(NewFileNotFoundException(p.p, err))
 	}
-	defer f.Close()
+	readOK := false
+	defer func() {
+		err := f.Close()
+		// For these I/O errors, Using keeps the read/decoding failure primary
+		// if both operations fail. The runtime does not store suppressed errors.
+		if checkClose && readOK && err != nil {
+			panic(NewIOException(err.Error()))
+		}
+	}()
 	if fi, err := f.Stat(); err == nil && fi.IsDir() {
 		panic(NewFileNotFoundException(p.p, syscall.EISDIR))
 	}
@@ -177,6 +195,7 @@ func (p *Path) ReadString() string {
 	if n := malformedUTF8(b); n != 0 {
 		panic(NewMalformedInputException(n))
 	}
+	readOK = true
 	return string(b)
 }
 func (p *Path) WriteString(s string) {

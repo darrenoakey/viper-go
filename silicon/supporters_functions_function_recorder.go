@@ -277,7 +277,7 @@ func (x *ActualFunctionRecorder) toTerm(snaps *InsertionOrderedSet[rt.Tuple2[[]T
 	elems := snaps.Iterator()
 	if snaps.Size() == 1 {
 		if alt, ok := alternative.Unpack(); ok {
-			return IteObj.Apply(rt.T3(AndObj.Apply2(rt.SetOf(elems[0].F1...).ToSeq()), elems[0].F2, alt))
+			return IteObj.Apply(rt.T3(AndObj.Apply2(rt.ScalaSetOrder(rt.Distinct(elems[0].F1), false)), elems[0].F2, alt))
 		}
 		return elems[0].F2
 	}

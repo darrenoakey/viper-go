@@ -218,7 +218,7 @@ func Cut_BoundedCut(graph *ViperGraph, bound rt.Option[int], penalty Penalty[Ver
 		)
 		t2 := time.Now()
 		mergedPrograms := Cut_MergePrograms(smallestPrograms, bound, Penalty_ContravariantLift(penalty, graph.toVertex), cmp.Compare[int])
-		res := rt.Map1(mergedPrograms, func(p []int) rt.Set[int] { return rt.SetOf(p...) })
+		res := rt.Map1(mergedPrograms, rt.ScalaIntSetFrom)
 		t3 := time.Now()
 		timeCutting = cutSeconds(t2.Sub(t1))
 		timeMerging = cutSeconds(t3.Sub(t2))
@@ -241,7 +241,7 @@ func Cut_BoundedCut(graph *ViperGraph, bound rt.Option[int], penalty Penalty[Ver
 			SCCObj.OrderingIntComponent(),
 		)
 		res := rt.Map1(mergedPrograms, func(p []*Component[int]) rt.Set[int] {
-			return rt.SetOf(p...).FlatMap(func(c *Component[int]) []int { return c.Nodes() })
+			return rt.ScalaSCCIntSetFlatMap(rt.Map1(p, (*Component[int]).Nodes))
 		})
 		t3 := time.Now()
 		timeSCC = rt.Some(cutSeconds(t1.Sub(t0)))
@@ -519,7 +519,8 @@ func Cut_MergePrograms[T any](programs [][]T, bound rt.Option[int], penalty Pena
 		}
 	}
 
-	queue := newCutPriorityQueue(initial, func(x merge) int { return -x.F1 })
+	// Ordering.by(-penalty) negates a Scala Int, including MinValue.
+	queue := newCutPriorityQueue(initial, func(x merge) int { return int(-int32(x.F1)) })
 
 	for queue.nonEmpty() && (queue.head().F1 <= 0 || exceedsBound()) {
 		x := queue.dequeue()
@@ -643,7 +644,8 @@ func Cut_PenaltyAndMerge[T any](
 	},
 	order func(a, b T) int,
 ) (int, []rt.Tuple2[T, int]) {
-	leftPrice, rightPrice, sharedPrice := 0, 0, 0
+	// The Scala fold accumulates all three costs as signed Ints.
+	var leftPrice, rightPrice, sharedPrice int32
 	merged := make([]rt.Tuple2[T, int], 0, len(l)+len(r))
 
 	// go: tail recursion written as a loop
@@ -651,29 +653,30 @@ func Cut_PenaltyAndMerge[T any](
 		x, y := l[0], r[0]
 		comp := order(x.F1, y.F1)
 		if comp == 0 {
-			sharedPrice += x.F2
+			sharedPrice += int32(x.F2)
 			merged = append(merged, x)
 			l, r = l[1:], r[1:]
 		} else if comp < 0 {
-			leftPrice += x.F2
+			leftPrice += int32(x.F2)
 			merged = append(merged, x)
 			l = l[1:]
 		} else {
-			rightPrice += y.F2
+			rightPrice += int32(y.F2)
 			merged = append(merged, y)
 			r = r[1:]
 		}
 	}
 	for _, x := range l {
-		leftPrice += x.F2
+		leftPrice += int32(x.F2)
 		merged = append(merged, x)
 	}
 	for _, y := range r {
-		rightPrice += y.F2
+		rightPrice += int32(y.F2)
 		merged = append(merged, y)
 	}
 
-	return penalty.MergePenalty(leftPrice, rightPrice, sharedPrice), merged
+	score := penalty.MergePenalty(int(leftPrice), int(rightPrice), int(sharedPrice))
+	return int(int32(score)), merged
 }
 
 // Penalty specifies the penalty of merging two programs.
@@ -760,7 +763,9 @@ func (*SumPenalty[T, R]) Is_Penalty()    {}
 func (*SumPenalty[T, R]) Is_SumPenalty() {}
 
 func (s *SumPenalty[T, R]) Penalty(x T) int {
-	return rt.FoldLeft(s.f(x), 0, func(sum int, y R) int { return sum + s.p.Penalty(y) })
+	return int(rt.FoldLeft(s.f(x), int32(0), func(sum int32, y R) int32 {
+		return sum + int32(s.p.Penalty(y))
+	}))
 }
 
 func (s *SumPenalty[T, R]) MergePenalty(lhsExclusivePenalty, rhsExclusivePenalty, sharedPenalty int) int {
@@ -897,8 +902,11 @@ func (b *DefaultImplBase) Penalty(xs Vertex) int {
 // the sum of the penalties of the nodes included in either X and Y multiplied by the
 // sum of the penalties of the nodes included in both X and Y divided by [[conf.sharedThreshold]] (rounded to the next integer).
 func (b *DefaultImplBase) MergePenalty(lhsExclusivePenalty, rhsExclusivePenalty, sharedPenalty int) int {
-	return (lhsExclusivePenalty + rhsExclusivePenalty) *
-		penaltyFloatToInt(float32(b.conf.SharedThreshold()+sharedPenalty)/float32(b.conf.SharedThreshold()))
+	exclusive := int32(lhsExclusivePenalty) + int32(rhsExclusivePenalty)
+	threshold := int32(b.conf.SharedThreshold())
+	// The integer addition wraps before Scala converts it to Float.
+	multiplier := int32(penaltyFloatToInt(float32(threshold+int32(sharedPenalty)) / float32(threshold)))
+	return int(exclusive * multiplier)
 }
 
 // penaltyFloatToInt is Float.toInt: truncates towards zero, saturates, and maps NaN to 0
@@ -1051,8 +1059,10 @@ func ViperGraphs_ToGraph(program *Program, selection rt.Option[func(Member) bool
 		}
 	}
 
-	setOfVerticesToProgram := Vertices_Inverse(program)
-	setOfIdsToProgram := func(set rt.Set[int]) *Program { return setOfVerticesToProgram(set.Map(idToVertex)) }
+	setOfVerticesToProgram := verticesInverse(program)
+	setOfIdsToProgram := func(set rt.Set[int]) *Program {
+		return setOfVerticesToProgram(chopperProjectVertices(set, idToVertex).ToSeq(), rt.ScalaIntSetIsHashSet(set))
+	}
 
 	return NewViperGraph(
 		N,
@@ -1311,6 +1321,14 @@ func Vertices_ToUseVertex(m Member) Vertex {
 
 // Vertices_Inverse returns the subprogram induced by the set of vertices.
 func Vertices_Inverse(program *Program) func(rt.Set[Vertex]) *Program {
+	inverse := verticesInverse(program)
+	// An immutable Set that was built up from at most four elements is not a HashSet.
+	return func(vertices rt.Set[Vertex]) *Program { return inverse(vertices.ToSeq(), vertices.Len() > 4) }
+}
+
+// verticesInverse is Vertices_Inverse for the distinct vertices of a Set in iteration order.
+// hashSet tells whether that Set is an immutable.HashSet, which decides the order of the members.
+func verticesInverse(program *Program) func(vs []Vertex, hashSet bool) *Program {
 	methodTable := rt.MapOf(rt.Map1(program.Methods(), func(n *Method) rt.Tuple2[string, *Method] { return rt.T2(n.Name(), n) })...)
 	functionTable := rt.MapOf(rt.Map1(program.Functions(), func(n *Function) rt.Tuple2[string, *Function] { return rt.T2(n.Name(), n) })...)
 	predicateTable := rt.MapOf(rt.Map1(program.Predicates(), func(n *Predicate) rt.Tuple2[string, *Predicate] { return rt.T2(n.Name(), n) })...)
@@ -1322,9 +1340,10 @@ func Vertices_Inverse(program *Program) func(rt.Set[Vertex]) *Program {
 		})
 	})...)
 
-	return func(vertices rt.Set[Vertex]) *Program {
-		// `vertices.collect` is Set.collect: its result is a Set, i.e. free of duplicates.
-		vs := vertices.ToSeq()
+	return func(vs []Vertex, hashSet bool) *Program {
+		// `vertices.collect` is Set.collect: its result is a Set, i.e. free of duplicates,
+		// and iterates in the order of the collected elements, not of the vertices.
+		hasher := newChopperScalaHasher()
 
 		var methods []*Method
 		{
@@ -1344,23 +1363,23 @@ func Vertices_Inverse(program *Program) func(rt.Set[Vertex]) *Program {
 			filteredStubs := stubs.Filter(func(stub *Method) bool {
 				return !ms.Exists(func(x *Method) bool { return x.Name() == stub.Name() })
 			})
-			methods = ms.Union(filteredStubs).ToSeq()
+			methods = chopperSetOrder(ms.Union(filteredStubs).ToSeq(), hashSet, chopperNode[*Method](hasher))
 		}
 		var funcs []*Function
 		{
-			fs := rt.SetOf(rt.Collect(vs, func(v Vertex) (*Function, bool) {
+			fs := chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (*Function, bool) {
 				if v, ok := v.(*Vertices_Function); ok {
 					return functionTable.Apply(v.FunctionName()), true
 				}
 				return nil, false
-			})...).ToSeq()
-			stubs := rt.SetOf(rt.Collect(vs, func(v Vertex) (*Function, bool) {
+			})...).ToSeq(), hashSet, chopperNode[*Function](hasher))
+			stubs := chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (*Function, bool) {
 				if v, ok := v.(*FunctionSpec); ok {
 					f := functionTable.Apply(v.FunctionName())
 					return NewFunction(f.name, f.formalArgs, f.typ, f.pres, f.posts, rt.None[Exp](), f.Pos(), f.Info(), f.ErrT()), true
 				}
 				return nil, false
-			})...).ToSeq()
+			})...).ToSeq(), hashSet, chopperNode[*Function](hasher))
 			filteredStubs := rt.FilterNot(stubs, func(stub *Function) bool {
 				return rt.Exists(fs, func(x *Function) bool { return x.Name() == stub.Name() })
 			})
@@ -1368,61 +1387,61 @@ func Vertices_Inverse(program *Program) func(rt.Set[Vertex]) *Program {
 		}
 		var preds []*Predicate
 		{
-			psigs := rt.SetOf(rt.Collect(vs, func(v Vertex) (*Predicate, bool) {
+			psigs := chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (*Predicate, bool) {
 				if v, ok := v.(*PredicateSig); ok {
 					p := predicateTable.Apply(v.PredicateName())
 					return NewPredicate(p.name, p.formalArgs, rt.None[Exp](), p.Pos(), p.Info(), p.ErrT()), true
 				}
 				return nil, false
-			})...).ToSeq()
-			pbodies := rt.SetOf(rt.Collect(vs, func(v Vertex) (*Predicate, bool) {
+			})...).ToSeq(), hashSet, chopperNode[*Predicate](hasher))
+			pbodies := chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (*Predicate, bool) {
 				if v, ok := v.(*PredicateBody); ok {
 					return predicateTable.Apply(v.PredicateName()), true
 				}
 				return nil, false
-			})...).ToSeq()
+			})...).ToSeq(), hashSet, chopperNode[*Predicate](hasher))
 			filteredSigs := rt.FilterNot(psigs, func(sig *Predicate) bool {
 				return rt.Exists(pbodies, func(x *Predicate) bool { return x.Name() == sig.Name() })
 			})
 			preds = rt.Concat(pbodies, filteredSigs)
 		}
-		fields := rt.SetOf(rt.Collect(vs, func(v Vertex) (*Field, bool) {
+		fields := chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (*Field, bool) {
 			if v, ok := v.(*Vertices_Field); ok {
 				return fieldTable.Apply(v.FieldName()), true
 			}
 			return nil, false
-		})...).ToSeq()
+		})...).ToSeq(), hashSet, chopperNode[*Field](hasher))
 		var domains []*Domain
 		{
 			// groupMap(_._2)(_._1)
-			fs := rt.GroupBy(rt.SetOf(rt.Collect(vs, func(v Vertex) (rt.Tuple2[*DomainFunc, *Domain], bool) {
+			fs := rt.GroupBy(chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (rt.Tuple2[*DomainFunc, *Domain], bool) {
 				if v, ok := v.(*DomainFunction); ok {
 					return domainFunctionTable.Apply(v.FuncName()), true
 				}
 				return rt.Tuple2[*DomainFunc, *Domain]{}, false
-			})...).ToSeq(), func(t rt.Tuple2[*DomainFunc, *Domain]) *Domain {
+			})...).ToSeq(), hashSet, chopperDomainMember[*DomainFunc](hasher)), func(t rt.Tuple2[*DomainFunc, *Domain]) *Domain {
 				return t.F2
 			}).MapValues(func(ts []rt.Tuple2[*DomainFunc, *Domain]) []*DomainFunc {
 				return rt.Map1(ts, func(t rt.Tuple2[*DomainFunc, *Domain]) *DomainFunc { return t.F1 })
 			})
 			// groupMap(_._2)(_._1)
-			as := rt.GroupBy(rt.SetOf(rt.Collect(vs, func(v Vertex) (rt.Tuple2[DomainAxiom, *Domain], bool) {
+			as := rt.GroupBy(chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (rt.Tuple2[DomainAxiom, *Domain], bool) {
 				if v, ok := v.(*Vertices_DomainAxiom); ok {
 					return rt.T2(v.V(), v.D()), true
 				}
 				return rt.Tuple2[DomainAxiom, *Domain]{}, false
-			})...).ToSeq(), func(t rt.Tuple2[DomainAxiom, *Domain]) *Domain {
+			})...).ToSeq(), hashSet, chopperDomainMember[DomainAxiom](hasher)), func(t rt.Tuple2[DomainAxiom, *Domain]) *Domain {
 				return t.F2
 			}).MapValues(func(ts []rt.Tuple2[DomainAxiom, *Domain]) []DomainAxiom {
 				return rt.Map1(ts, func(t rt.Tuple2[DomainAxiom, *Domain]) DomainAxiom { return t.F1 })
 			})
-			ds := rt.SetOf(rt.Collect(vs, func(v Vertex) (*Domain, bool) {
+			ds := chopperSetOrder(rt.SetOf(rt.Collect(vs, func(v Vertex) (*Domain, bool) {
 				if v, ok := v.(*Vertices_DomainType); ok {
 					return domainTable.Apply(v.V().DomainName()), true
 				}
 				return nil, false
-			})...).ToSeq()
-			totalDs := rt.Distinct(rt.Concat(ds, fs.Keys(), as.Keys()))
+			})...).ToSeq(), hashSet, chopperNode[*Domain](hasher))
+			totalDs := rt.Distinct(rt.Concat(ds, chopperGroupKeys(fs.Keys(), hasher), chopperGroupKeys(as.Keys(), hasher)))
 
 			domains = rt.Map1(totalDs, func(d *Domain) *Domain {
 				return NewDomain(

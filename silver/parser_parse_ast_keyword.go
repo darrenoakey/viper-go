@@ -293,6 +293,11 @@ func (x *PDelimited[T, D]) Equals(that any) bool {
 func (x *PDelimited[T, D]) HashCode() int32 {
 	return Common.GenerateHashCode(x.first, x.inner, x.end)
 }
+
+// ScalaHashCode is hashCode with the Scala hashes of the three values.
+func (x *PDelimited[T, D]) ScalaHashCode() (uint32, bool) {
+	return scalaGenerateHashCode(x.first, x.inner, x.end)
+}
 func (x *PDelimited[T, D]) String() string {
 	return fmt.Sprintf("PDelimited(%s,%s,%s)", rt.Str(x.first), rt.Str(x.inner), rt.Str(x.end))
 }

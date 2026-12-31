@@ -325,7 +325,7 @@ func (b *AbstractDeciderBase) ResetProverOptions() {
 /* Life cycle */
 
 // emptyFreshFunctions is `if (Verifier.config.parallelizeBranches()) HashSet.empty else InsertionOrderedSet.empty`.
-// rt.Set keeps the insertion order, hence it stands for both.
+// rt.Set keeps the insertion order. DeclareAndRecordAsFreshFunctions, the only traversal, orders a HashSet.
 func (b *AbstractDeciderBase) emptyFreshFunctions() rt.Set[*FunctionDecl] {
 	return rt.EmptySet[*FunctionDecl]()
 }
@@ -655,7 +655,11 @@ func (b *AbstractDeciderBase) FreshFunctions() rt.Set[*FunctionDecl] {
 func (b *AbstractDeciderBase) FreshMacros() []*MacroDecl { return b.declaredFreshMacros }
 
 func (b *AbstractDeciderBase) DeclareAndRecordAsFreshFunctions(functions rt.Set[*FunctionDecl]) {
-	for _, f := range functions.ToSeq() {
+	fs := functions.ToSeq()
+	if VerifierObj.Config().ParallelizeBranches().Apply() {
+		fs = rt.ScalaSetOrder(fs, true)
+	}
+	for _, f := range fs {
 		if !b.declaredFreshFunctions.Contains(f) {
 			b.prover_.Declare(f)
 			b.declaredFreshFunctions = b.declaredFreshFunctions.Plus(f)

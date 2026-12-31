@@ -349,7 +349,8 @@ func (x *TerminationPlugin) BeforeTranslate(input *PProgram) *PProgram {
 	}
 	if !importStmts.IsEmpty() {
 		// val importOnlyProgram = importStmts.mkString("\n")
-		importOnlyProgram := rt.MkString(importStmts.ToSeq(), "", "\n", "")
+		// flatMap and ++ keep a HashSet, which then determines the order
+		importOnlyProgram := rt.MkString(rt.ScalaSetOrder(importStmts.ToSeq(), allClauseTypes.Len() > 4), "", "\n", "")
 		// val importPProgram = PAstProvider.generateViperPAst(importOnlyProgram).get.filterMembers(_.isInstanceOf[PDomain])
 		importPProgram := x.PAstProvider().GenerateViperPAst(importOnlyProgram).Get().FilterMembers(func(m PMember) bool { _, ok := m.(*PDomain); return ok })
 		// val inputFiltered = input.filterMembers(m => !(m.isInstanceOf[PDomain] && m.asInstanceOf[PDomain].idndef.name == WellFoundedOrderDomainName))
@@ -457,7 +458,7 @@ func (x *TerminationPlugin) BeforeVerify(input *Program) *Program {
 					})...)
 				}
 				problematicFuncAppSet := rt.SetOf(problematicFuncApps...)
-				for _, fa := range problematicFuncAppSet.ToSeq() {
+				for _, fa := range rt.ScalaSetOrder(problematicFuncAppSet.ToSeq(), false) {
 					calledFunc := fa.Func()(input).(*Function)
 					if rt.Equal(calledFunc, f) {
 						if rt.Equal(fa.Args(), rt.Map1(f.formalArgs, func(a *LocalVarDecl) Exp { return a.LocalVar() })) {

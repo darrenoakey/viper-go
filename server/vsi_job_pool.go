@@ -10,11 +10,11 @@ package server
 
 import (
 	"fmt"
-	"sync"
 	"sync/atomic"
 
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 type JobId interface {
@@ -98,7 +98,7 @@ type JobPool[S JobId, T JobHandle] struct {
 	tag           string
 	maxActiveJobs int
 	jidFact       func(int) S
-	jobHandles_   *rt.MutMap[S, *jobPromise[T]]
+	jobHandles_   *rt.MutMap[S, *core.Promise[T]]
 	jobExecutors_ *rt.MutMap[S, func() JobFuture[T]]
 	jobCache_     *rt.MutMap[S, JobFuture[T]]
 	nextJobId_    atomic.Int32
@@ -107,7 +107,7 @@ type JobPool[S JobId, T JobHandle] struct {
 func NewJobPool[S JobId, T JobHandle](tag string, maxActiveJobs int, jidFact func(int) S) *JobPool[S, T] {
 	return &JobPool[S, T]{
 		tag: tag, maxActiveJobs: maxActiveJobs, jidFact: jidFact,
-		jobHandles_:   rt.NewMutMap[S, *jobPromise[T]](),
+		jobHandles_:   rt.NewMutMap[S, *core.Promise[T]](),
 		jobExecutors_: rt.NewMutMap[S, func() JobFuture[T]](),
 		jobCache_:     rt.NewMutMap[S, JobFuture[T]](),
 	}
@@ -133,7 +133,7 @@ func (p *JobPool[S, T]) NewJobsAllowed() bool {
 func (p *JobPool[S, T]) BookNewJob(jobExecutor func(S) JobFuture[T]) S {
 	rt.Require(p.NewJobsAllowed(), nil)
 	newJID := p.Jid_fact()(int(p.nextJobId_.Add(1) - 1))
-	p.jobHandles_.Put(newJID, newJobPromise[T]())
+	p.jobHandles_.Put(newJID, core.NewPromise[T]())
 	p.jobExecutors_.Put(newJID, func() JobFuture[T] {
 		if p.jobCache_.Contains(newJID) {
 			// This prevents recomputing the same future multiple times.
@@ -166,35 +166,10 @@ func (p *JobPool[S, T]) LookupJob(jid S) rt.Option[JobFuture[T]] {
 	}
 	// 1. Execute the job and get the result's future OR get the priorly cached result's future.
 	// 2. Complete the promise with this future.
-	promise.completeWith(p.jobExecutors_.Apply(jid)())
+	promise.CompleteWith(p.jobExecutors_.Apply(jid)())
 	return rt.Some[JobFuture[T]](promise)
 }
 
 // JobFuture is the Go boundary for the Scala future used by the VSI artifacts.
 // It is the future type of deps/lsp4j, so that the LSP receiver implements the lsp4j service interfaces with it.
 type JobFuture[T any] = lsp4j.CompletableFuture[T]
-
-type jobPromise[T any] struct {
-	done  chan struct{}
-	once  sync.Once
-	value T
-	err   error
-}
-
-func newJobPromise[T any]() *jobPromise[T]     { return &jobPromise[T]{done: make(chan struct{})} }
-func (p *jobPromise[T]) Done() <-chan struct{} { return p.done }
-func (p *jobPromise[T]) Value() (T, error)     { <-p.done; return p.value, p.err }
-func (p *jobPromise[T]) completeWith(other JobFuture[T]) {
-	if other == p {
-		return
-	}
-	complete := func() { p.once.Do(func() { p.value, p.err = other.Value(); close(p.done) }) }
-	select {
-	case <-p.done:
-		return
-	case <-other.Done():
-		complete()
-	default:
-		go func() { <-other.Done(); complete() }()
-	}
-}

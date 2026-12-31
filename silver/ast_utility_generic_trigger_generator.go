@@ -268,13 +268,28 @@ func (b *GenericTriggerGeneratorBase[N, Typ, E, V, Q]) GetFunctionAppsContaining
 			/* Eliminate all boolean expressions forbidden from triggers, and
 			 * replace with "extraVars"
 			 */
+			isDefinedAt := func(n N) bool {
+				e, ok := any(n).(E)
+				return ok && self.IsForbiddenInTrigger(e)
+			}
+			replace := func(n N) N {
+				e := any(n).(E) // the guard has matched
+				newV := self.Var(fmt.Sprintf("fresh__%d", b.nextUniqueId.Add(1)-1), self.Exp_typ(e))
+				extraVars = rt.Prepend(newV, extraVars)
+				return rt.As[N](newV)
+			}
 			processedArgs := rt.Map1(self.GetArgs(possibleTrigger), func(pt E) E {
-				return rt.As[E](self.Transform(rt.As[N](pt), func(n N) (N, bool) {
-					if e, ok := any(n).(E); ok && self.IsForbiddenInTrigger(e) {
-						newV := self.Var(fmt.Sprintf("fresh__%d", b.nextUniqueId.Add(1)-1), self.Exp_typ(e))
-						extraVars = rt.Prepend(newV, extraVars)
-
-						return rt.As[N](newV), true
+				root := rt.As[N](pt)
+				// Silicon's default recursion queries the PF domain separately
+				// from applying it. A lift alone cannot express that distinction.
+				if guarded, ok := any(self).(interface {
+					TransformTriggerArgument(N, func(N) bool, func(N) N) N
+				}); ok {
+					return rt.As[E](guarded.TransformTriggerArgument(root, isDefinedAt, replace))
+				}
+				return rt.As[E](self.Transform(root, func(n N) (N, bool) {
+					if isDefinedAt(n) {
+						return replace(n), true
 					}
 					var none N
 					return none, false

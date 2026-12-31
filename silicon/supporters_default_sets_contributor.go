@@ -116,11 +116,16 @@ func (x *DefaultSetsContributor) ComputeGroundTypeInstances(program *silver.Prog
 	 * TODO: It should not be the responsibility of the set contributor to add set types required for maps.
 	 *       However, there currently doesn't seem to be a good way to do this elsewhere.
 	 */
-	for _, t := range program.GroundTypeInstances().ToSeq() {
+	groundTypeInstances := program.GroundTypeInstances().ToSeq()
+	var mapSetTypes []silver.GenericType
+	for _, t := range groundTypeInstances {
 		if mt, ok := t.(*silver.MapType); ok {
-			setTypeInstances = setTypeInstances.Incl(silver.NewSetType(mt.KeyType()))
-			setTypeInstances = setTypeInstances.Incl(silver.NewSetType(mt.ValueType()))
+			mapSetTypes = append(mapSetTypes, silver.NewSetType(mt.KeyType()), silver.NewSetType(mt.ValueType()))
 		}
+	}
+	/* collect and flatten keep the kind of the set, which determines the order */
+	for _, t := range rt.ScalaSetOrder(rt.Distinct(mapSetTypes), len(groundTypeInstances) > 4) {
+		setTypeInstances = setTypeInstances.Incl(t)
 	}
 
 	return setTypeInstances

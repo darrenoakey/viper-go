@@ -175,8 +175,15 @@ func (o *QuantifiedPermissionsT) ResourceTriggers(root Member, program *Program)
 }
 
 // QuantifiedMagicWands: TODO: Should this be done per member like quantified fields and predicates?
-func (*QuantifiedPermissionsT) QuantifiedMagicWands(root Node, program *Program) rt.Set[*MagicWand] {
-	return rt.SetOf(rt.Flatten(rt.Collect(root.Iterator(), func(n Node) ([]*MagicWand, bool) {
+func (o *QuantifiedPermissionsT) QuantifiedMagicWands(root Node, program *Program) rt.Set[*MagicWand] {
+	wands, _ := o.QuantifiedMagicWands2(root, program)
+	return rt.SetOf(wands...)
+}
+
+// QuantifiedMagicWands2 lists the result of QuantifiedMagicWands in iteration order and tells whether
+// it is a HashSet, which sets derived from it are then as well.
+func (*QuantifiedPermissionsT) QuantifiedMagicWands2(root Node, program *Program) ([]*MagicWand, bool) {
+	found := rt.SetOf(rt.Collect(root.Iterator(), func(n Node) ([]*MagicWand, bool) {
 		if wand, ok := quantifiedPermissionsAcc[*MagicWand](n); ok {
 			return []*MagicWand{wand.Structure(program, false)}, true
 		}
@@ -189,7 +196,10 @@ func (*QuantifiedPermissionsT) QuantifiedMagicWands(root Node, program *Program)
 			}), true
 		}
 		return nil, false
-	}))...)
+	})...)
+	wands := rt.Distinct(rt.Flatten(found.ToSeq()))
+	hashSet := found.Len() > 4 || len(wands) > 4
+	return rt.ScalaSetOrder(wands, hashSet), hashSet
 }
 
 func (o *QuantifiedPermissionsT) collectInDependencies(root Member, collect func(Node), program *Program) {

@@ -148,7 +148,8 @@ func (x *DefaultQuantifierSupporter) MakeTriggersHeapIndependent(q *Quantificati
 	var result []*Quantification
 	for _, p := range mappedPairs {
 		replaced := rt.Map1(p.ts, func(t Term) Term { return replaceHeapDeps(t, p.m) })
-		result = append(result, QuantificationObj.Apply5(q.Q(), rt.Concat(q.Vars(), p.m.Values()), q.Body(),
+		projections := rt.Map1(rt.ScalaMapEntries(p.m), func(e rt.Tuple2[Term, *Var]) *Var { return e.F2 })
+		result = append(result, QuantificationObj.Apply5(q.Q(), rt.Concat(q.Vars(), projections), q.Body(),
 			[]*Trigger{TriggerObj.Apply(replaced)}, q.Name(), q.IsGlobal()))
 	}
 	return result

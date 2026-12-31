@@ -827,7 +827,7 @@ func (q *QuantifiedChunkSupporterT) summarisePerm(s *State,
 
 	valueDefinitions := Forall.Apply9(
 		codomainQVars,
-		permSummary.EqEqEq(Perms.BigPermSum(rt.Map1(relevantChunks, func(ch QuantifiedBasicChunk) Term { return ch.Perm() }), nil)),
+		permSummary.EqEqEq(Perms.BigPermSum(rt.Map1(relevantChunks, func(ch QuantifiedBasicChunk) Term { return ch.Perm() }), func(t Term) Term { return t })),
 		TriggerObj.Apply2(permSummary),
 		fmt.Sprintf("qp.resPrmSumDef%d", v.Counter(q).Next()),
 		true)
@@ -973,7 +973,7 @@ func (q *QuantifiedChunkSupporterT) SummarisingSnapshotMap(s *State,
 		sm, valueDefs, optDomainDefinition := q.Summarise(
 			s, relevantChunks, codomainQVars, resource, optSmDomainDefinitionCondition, v)
 		smDef = NewSnapshotMapDefinition(resource, sm, rt.Up[Term](valueDefs), optDomainDefinition)
-		totalPermissions := Perms.BigPermSum(rt.Map1(relevantChunks, func(ch QuantifiedBasicChunk) Term { return ch.Perm() }), nil)
+		totalPermissions := Perms.BigPermSum(rt.Map1(relevantChunks, func(ch QuantifiedBasicChunk) Term { return ch.Perm() }), func(t Term) Term { return t })
 
 		if VerifierObj.Config().DisableValueMapCaching().Apply() {
 			smCache = s.SmCache()
@@ -2594,7 +2594,7 @@ func (q *QuantifiedChunkSupporterT) MostCommonTag(chunks []QuantifiedChunk) rt.O
 	groups := rt.GroupBy(tagged, func(ch QuantifiedChunk) rt.Option[int] { return ch.Tag() })
 	bestTag, bestSize := rt.None[int](), 0
 	// maxByOption: the first entry of maximal size wins
-	for _, group := range groups.Entries() {
+	for _, group := range rt.ScalaGroupByEntries(groups) {
 		if len(group.F2) > bestSize {
 			bestTag, bestSize = group.F1, len(group.F2)
 		}

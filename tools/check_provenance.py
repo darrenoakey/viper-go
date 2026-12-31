@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_DIRS = ("cmd", "deps", "rt", "server", "silicon", "silver")
 FIELDS = ["path", "kind", "license", "component", "origin", "origin_sha256"]
-LICENSES = {"MPL-2.0", "MS-PL", "Apache-2.0", "EPL-2.0", "MIT", "EPL-2.0 OR BSD-3-Clause",
+LICENSES = {"MPL-2.0", "MS-PL", "Apache-2.0", "EPL-1.0", "EPL-2.0", "MIT", "MPL-2.0 AND EPL-1.0", "EPL-2.0 OR BSD-3-Clause",
             "(EPL-2.0 OR BSD-3-Clause) AND Apache-2.0"}
 KINDS = {"translation", "fragment", "verbatim", "library", "own"}
 SHA = re.compile(r"[0-9a-f]{40}")

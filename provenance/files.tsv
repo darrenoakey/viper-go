@@ -12,14 +12,20 @@ deps/akkahttp/spray_json.go	library	Apache-2.0	maven	io.spray:spray-json:1.3.6; 
 deps/fastparse/API.md	library	MIT	maven	com.lihaoyi:fastparse:2.2.2	-
 deps/fastparse/combinators.go	library	MIT	maven	com.lihaoyi:fastparse:2.2.2	-
 deps/fastparse/fastparse.go	library	MIT	maven	com.lihaoyi:fastparse:2.2.2	-
-deps/jgrapht/API.md	library	MPL-2.0	maven	org.jgrapht:jgrapht-core:1.5.0	-
-deps/jgrapht/jgrapht.go	library	MPL-2.0	maven	org.jgrapht:jgrapht-core:1.5.0	-
+deps/jgrapht/API.md	library	EPL-2.0	maven	org.jgrapht:jgrapht-core:1.5.0	-
+deps/jgrapht/hash_order.go	own	MPL-2.0	-	-	-
+deps/jgrapht/hash_order_test.go	own	MPL-2.0	-	-	-
+deps/jgrapht/jgrapht.go	library	EPL-2.0	maven	org.jgrapht:jgrapht-core:1.5.0	-
 deps/liftjson/API.md	library	Apache-2.0	maven	net.liftweb:lift-json:3.5.0	-
 deps/liftjson/parser.go	library	Apache-2.0	maven	net.liftweb:lift-json:3.5.0	-
 deps/liftjson/serialization.go	library	Apache-2.0	maven	net.liftweb:lift-json:3.5.0	-
 deps/liftjson/values.go	library	Apache-2.0	maven	net.liftweb:lift-json:3.5.0	-
 deps/logging/API.md	library	MPL-2.0	maven	ch.qos.logback:logback-classic:1.2.3	-
-deps/logging/logging.go	library	MPL-2.0	maven	ch.qos.logback:logback-classic:1.2.3	-
+deps/logging/appender_exceptions.go	library	EPL-1.0	maven	ch.qos.logback:logback-core:1.2.3	-
+deps/logging/appender_filters.go	library	EPL-1.0	maven	ch.qos.logback:logback-core:1.2.3	-
+deps/logging/logging.go	library	MPL-2.0 AND EPL-1.0	maven	ch.qos.logback:logback-core:1.2.3; ch.qos.logback:logback-classic:1.2.3	-
+deps/logging/status.go	library	EPL-1.0	maven	ch.qos.logback:logback-core:1.2.3	-
+deps/logging/status_throwable.go	library	EPL-1.0	maven	ch.qos.logback:logback-core:1.2.3	-
 deps/lsp4j/API.md	library	EPL-2.0 OR BSD-3-Clause	maven	org.eclipse.lsp4j:org.eclipse.lsp4j:0.20.1	-
 deps/lsp4j/codec.go	library	(EPL-2.0 OR BSD-3-Clause) AND Apache-2.0	maven	org.eclipse.lsp4j:org.eclipse.lsp4j.jsonrpc:0.20.1; com.google.code.gson:gson:2.10.1	-
 deps/lsp4j/codec_test.go	own	MPL-2.0	-	-	-
@@ -44,19 +50,31 @@ go.mod	own	MPL-2.0	-	-	-
 rt/core.go	own	MPL-2.0	-	-	-
 rt/enum.go	own	MPL-2.0	-	-	-
 rt/errors.go	own	MPL-2.0	-	-	-
+rt/future.go	own	MPL-2.0	-	-	-
 rt/java.go	own	MPL-2.0	-	-	-
 rt/map.go	own	MPL-2.0	-	-	-
 rt/option.go	own	MPL-2.0	-	-	-
 rt/path.go	own	MPL-2.0	-	-	-
 rt/rewrite.go	own	MPL-2.0	-	-	-
+rt/scala_hash_order.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
+rt/scala_int_map.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
+rt/scala_literal_domain_axiom_key.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
+rt/scala_named_case_set.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
+rt/scala_scalar_termination_axiom_key.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
+rt/scala_scc_int_set.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
+rt/scala_string_map.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
+rt/scala_termination_domain_axiom_key.go	library	Apache-2.0	maven	org.scala-lang:scala-library:2.13.18	-
 rt/seq.go	own	MPL-2.0	-	-	-
 rt/set.go	own	MPL-2.0	-	-	-
 rt/shutdown.go	own	MPL-2.0	-	-	-
 rt/zipfs.go	own	MPL-2.0	-	-	-
+server/core/actor.go	library	Apache-2.0	maven	com.typesafe.akka:akka-actor_2.13:2.6.10	-
+server/core/concurrent.go	own	MPL-2.0	-	-	-
+server/core/verification_execution_context.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/core/VerificationExecutionContext.scala	95f2757ec8ccf8f80d0426f0a259eb858b75a5486c208581e3f6c308336a6782
+server/core/verification_execution_context_test.go	own	MPL-2.0	-	-	-
 server/core_ast_worker.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/core/AstWorker.scala	5c157ac90efa191d29b488e7cf1c9209a574999393ae9506a292689f2c184889
 server/core_message_reporting_task.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/core/MessageReportingTask.scala	2370f00dcf46a4b65594894a9978dd107ed37a7e7a62af0066e9c1578c0f46b7
 server/core_multi_logger.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/core/MultiLogger.scala	07e64dd947430353c0170464886755ff26f01e855d998448c532be1305814d13
-server/core_verification_execution_context.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/core/VerificationExecutionContext.scala	95f2757ec8ccf8f80d0426f0a259eb858b75a5486c208581e3f6c308336a6782
 server/core_verification_execution_context_boundary.go	fragment	MPL-2.0	viperserver	src/main/scala/viper/server/core/VerificationExecutionContext.scala	95f2757ec8ccf8f80d0426f0a259eb858b75a5486c208581e3f6c308336a6782
 server/core_verification_worker.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/core/VerificationWorker.scala	59e33d9a6e9eed116e5f94478c020111cb96a4930037e386c1d2be9831868c4b
 server/core_verification_worker_envelope.go	fragment	MPL-2.0	viperserver	src/main/scala/viper/server/core/VerificationWorker.scala	59e33d9a6e9eed116e5f94478c020111cb96a4930037e386c1d2be9831868c4b
@@ -122,6 +140,7 @@ server/vsi_job_pool.go	translation	MPL-2.0	viperserver	src/main/scala/viper/serv
 server/vsi_message_streaming_task.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/vsi/MessageStreamingTask.scala	21e02db076130e1626d5f1cb9127380ae666a209b9d117c803f3ca2814e1cd64
 server/vsi_protocol.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/vsi/Protocol.scala	8675d4c6de4b950297d9a76118aa14aa2df9af7eeecedc00bf51579013543d54
 server/vsi_queue_actor.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/vsi/QueueActor.scala	c873382c0cf6d1549f842f879f66c42566108c8313489d3211757267ae37ee52
+server/vsi_source_queue.go	library	Apache-2.0	maven	com.typesafe.akka:akka-stream_2.13:2.6.10	-
 server/vsi_terminator.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/vsi/Terminator.scala	8294935e8d78d33bf9143661c8a805698eebc73170d5765bb01ddee987b68992
 server/vsi_verification_server.go	translation	MPL-2.0	viperserver	src/main/scala/viper/server/vsi/VerificationServer.scala	9782b096e629fe9a8dab4ec5e0062ba6c59156085f29a02ed01d06746434f7c7
 silicon/common_collections_immutable_insertion_ordered_set.go	translation	MPL-2.0	silicon	common/src/main/scala/collections/immutable/InsertionOrderedSet.scala	19bd4997c5a00886f532693e6920f3f6cf4d6eff8477c616cc17df5951380c54
@@ -326,6 +345,7 @@ silicon/supporters_qps_predicate_snap_generator.go	translation	MPL-2.0	silicon	s
 silicon/supporters_quantifier_supporter.go	translation	MPL-2.0	silicon	src/main/scala/supporters/QuantifierSupporter.scala	b351aa8b207a0b003d31fe6ecf87f7f31ded920cdd2518c443c31b0f03e22e08
 silicon/supporters_snapshot_supporter.go	translation	MPL-2.0	silicon	src/main/scala/supporters/SnapshotSupporter.scala	c496f1a8e8d16aab7f2009cac0ed7abc676ef043f2669e336aa1db537b51c14c
 silicon/upstream_core_test.go	fragment	MPL-2.0	silicon	src/test/scala/SiliconTests.scala	14f7f32a1ea712f1e1852b6fcf5866b3de3141bfe8a082415190a868b2f05f0f
+silicon/upstream_suite_test.go	fragment	MPL-2.0	silver	src/test/scala/AnnotationBasedTestSuite.scala	8dc766eef49ae48a0c5c78e769c61c4500259a8c1dfad04441cb513e8d9f0751
 silicon/utils.go	translation	MPL-2.0	silicon	src/main/scala/Utils.scala	5237be978267035d3953af7ccc504fbc62d22a29ab26bd5acf82f224118d6383
 silicon/utils_source_line_column.go	fragment	MPL-2.0	silicon	src/main/scala/Utils.scala	5237be978267035d3953af7ccc504fbc62d22a29ab26bd5acf82f224118d6383
 silicon/verifier_base_verifier.go	translation	MPL-2.0	silicon	src/main/scala/verifier/BaseVerifier.scala	1de6a429fe76e36cd0a2d32da94a2d4c736e82bfef1ada2113ae1179d030b29b
@@ -378,6 +398,11 @@ silver/cfg_silver_silver_cfg.go	translation	MPL-2.0	silver	src/main/scala/viper/
 silver/cfg_utility_cfg_simplifier.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/utility/CfgSimplifier.scala	e04bd470e9e364f732bd7aa9c96a2d1ea9b9f66a14c53e13bd268f6c02c9447f
 silver/cfg_utility_dominators.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/utility/Dominators.scala	8bf405796e76272e6977f9cd53947e4df6549c093f8778e945575ee9dcee00aa
 silver/cfg_utility_loop_detector.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/cfg/utility/LoopDetector.scala	aee61420f498b7b1dbd6675b27632f102efef24fbfd9bfe9dd89b598036d8121
+silver/chopper_generated_termination_axiom.go	fragment	MPL-2.0	silver	src/main/scala/viper/silver/ast/utility/chopper/Chopper.scala	e0404c7def43e1c4b12292976f85b667b3b6f40e1c26771bc0298e264966af2a
+silver/chopper_inverse_order.go	fragment	MPL-2.0	silver	src/main/scala/viper/silver/ast/utility/chopper/Chopper.scala	e0404c7def43e1c4b12292976f85b667b3b6f40e1c26771bc0298e264966af2a
+silver/chopper_literal_domain_axiom.go	fragment	MPL-2.0	silver	src/main/scala/viper/silver/ast/utility/chopper/Chopper.scala	e0404c7def43e1c4b12292976f85b667b3b6f40e1c26771bc0298e264966af2a
+silver/chopper_named_vertex_set.go	fragment	MPL-2.0	silver	src/main/scala/viper/silver/ast/utility/chopper/Chopper.scala	e0404c7def43e1c4b12292976f85b667b3b6f40e1c26771bc0298e264966af2a
+silver/chopper_scalar_termination_axiom.go	fragment	MPL-2.0	silver	src/main/scala/viper/silver/ast/utility/chopper/Chopper.scala	e0404c7def43e1c4b12292976f85b667b3b6f40e1c26771bc0298e264966af2a
 silver/components_components.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/components/Components.scala	15afd511f34281599b4c3f7a8d4ac0756ebaea5ef7640d704dd80a66233e8b32
 silver/dependency_analysis_dependency_analysis_info.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/dependencyAnalysis/DependencyAnalysisInfo.scala	aa9a534588cdb788fb97cbfb394607a339e0af0c41f9cf2c98513a3682998782
 silver/dependency_analysis_dependency_analysis_source_info.go	translation	MPL-2.0	silver	src/main/scala/viper/silver/dependencyAnalysis/DependencyAnalysisSourceInfo.scala	dc4f14b4354f4fd9fc47ddf1b00173f06c290ef47f7183a5935a5bda3fd5eade

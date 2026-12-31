@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/darrenoakey/viper-go/rt"
+	"github.com/darrenoakey/viper-go/server/core"
 )
 
 type VerificationServerException interface {
@@ -197,7 +198,7 @@ func VerificationServer_InitializeProcess[AST, A, R any, S JobId, T JobHandle](
 			// Publisher[Envelope] might be needed to create a stream later on,
 			// but the publisher and the queue are synchronized are should be viewed
 			// as different representation of the same concept.
-			queue, publisher := self.System().(StreamActorSystem).RunSourceQueue(10000)
+			queue, publisher := runSourceQueue(10000)
 
 			// This actor will be responsible for managing ONE queue,
 			// whereas the JobActor can manage multiple tasks, all of which are related to some pipeline,
@@ -215,7 +216,7 @@ func VerificationServer_InitializeProcess[AST, A, R any, S JobId, T JobHandle](
 			// automatically, whereas AST jobs remain in the pool -- their artifact may still be
 			// consumed by later verifications, i.e. their lifetime is managed by the frontend
 			// (see `discardAstJob`).
-			unitFutureOnComplete(onExecutor, sourceQueueWatchCompletion(queue), func(any) {
+			core.UnitFutureOnComplete(onExecutor, sourceQueueWatchCompletion(queue), func(any) {
 				if discardOnCompletion {
 					pool.discardJob(new_jid)
 				}
@@ -223,7 +224,7 @@ func VerificationServer_InitializeProcess[AST, A, R any, S JobId, T JobHandle](
 				// about doing so and, thus, leak job actors.
 				// FIXME: we don't support reusing job actors across phases. Implementing this feature would
 				// require killing the job actor only after the **last** job is completed in the pipeline.
-				job_actor.Tell(PoisonPill)
+				job_actor.Tell(core.PoisonPill)
 			})
 
 			var request any
@@ -240,7 +241,7 @@ func VerificationServer_InitializeProcess[AST, A, R any, S JobId, T JobHandle](
 			default:
 				panic(rt.NewMatchError(new_jid))
 			}
-			return jobFutureMap(onCallingThread, jobFutureMapTo[T](job_actor.(AskActorRef).Ask(request, self.AskTimeout())), func(handle T) any { return handle })
+			return jobFutureMap(core.OnCallingThread, jobFutureMapTo[T](job_actor.(AskActorRef).Ask(request, self.AskTimeout())), func(handle T) any { return handle })
 			// TODO avoid hardcoded parameters
 		})
 		return jobFutureMapTo[T](jobFutureRecover(onExecutor, handle_fut, func(e error) (any, bool) {
@@ -371,7 +372,7 @@ func (b *VerificationServerBase[AST, A]) StreamMessages(jid *VerJobId, clientAct
 			combined_source = ver_source.Prepend(SourceFromPublisher(ast_handle.Publisher()))
 		} // Otherwise the AST messages were already consumed.
 		resulting_source := combined_source.Map(func(e Envelope) A { return self.Unpack(e) })
-		resulting_source.RunWithActorRef(clientActor, StatusSuccess, func(e error) any { return NewStatusFailure(e) })
+		resulting_source.RunWithActorRef(clientActor, core.StatusSuccess, func(e error) any { return core.NewStatusFailure(e) })
 
 		// FIXME This assumes that someone will actually complete the verification job queue.
 		// FIXME Could we guarantee that the client won't forget to do this?
@@ -400,7 +401,7 @@ func (b *VerificationServerBase[AST, A]) StreamMessages2(jid *AstJobId, clientAc
 		return unitFutureFlatMap(onExecutor, pair, func(t sourceAndHandle) UnitFuture {
 			ast_handle_maybe, ast_handle := t.F1, t.F2
 			ast_source := ast_handle_maybe.Map(func(e Envelope) A { return self.Unpack(e) })
-			ast_source.RunWithActorRef(clientActor, StatusSuccess, func(e error) any { return NewStatusFailure(e) })
+			ast_source.RunWithActorRef(clientActor, core.StatusSuccess, func(e error) any { return core.NewStatusFailure(e) })
 			return sourceQueueWatchCompletion(ast_handle.Queue())
 		})
 	})
@@ -472,11 +473,11 @@ func VerificationServer_InterruptJob[AST, A any, S JobId, T JobHandle](self Veri
 		return jobFutureMap(dispatcher, reply, (*StopProcessReply).Interrupted)
 	}), func(e error) (bool, bool) { return false, isNonFatal(e) })
 	// Future.firstCompletedOf(Seq(interruptFuture, timeoutFuture))
-	first := newJobPromise[bool]()
-	timer := time.AfterFunc(self.AskTimeout(), func() { first.tryComplete(false, nil) })
-	jobFutureOnComplete(dispatcher, interruptFuture, func(v bool, err error) {
+	first := core.NewPromise[bool]()
+	timer := time.AfterFunc(self.AskTimeout(), func() { first.TryComplete(false, nil) })
+	core.FutureOnComplete(dispatcher, interruptFuture, func(v bool, err error) {
 		timer.Stop()
-		first.tryComplete(v, err)
+		first.TryComplete(v, err)
 	})
 	return first
 }
@@ -492,8 +493,8 @@ func (b *VerificationServerBase[AST, A]) Stop() JobFuture[[]string] {
 		panic(rt.NewIllegalStateException("Instance of VerificationServer already stopped"))
 	}
 	self.SetIsRunning(false)
-	result := newJobPromise[[]string]()
-	jobFutureOnComplete(self.Executor().Execute, self.GetInterruptFutureList(), func(r []string, err error) {
+	result := core.NewPromise[[]string]()
+	core.FutureOnComplete(self.Executor().Execute, self.GetInterruptFutureList(), func(r []string, err error) {
 		_, thrown := rt.Try(func() struct{} {
 			self.TermActor_().Tell(Exit)
 			if err == nil {
@@ -508,7 +509,7 @@ func (b *VerificationServerBase[AST, A]) Stop() JobFuture[[]string] {
 		if thrown != nil {
 			r, err = nil, thrown
 		}
-		result.tryComplete(r, err)
+		result.TryComplete(r, err)
 	})
 	return result
 }
@@ -567,48 +568,31 @@ func DefaultVerificationServerStart_Start[AST, A any](self DefaultVerificationSe
 //
 // `run` is the ExecutionContext on which the callback is scheduled.
 
-func onCallingThread(callback func()) { callback() }
-
-func (p *jobPromise[T]) tryComplete(value T, err error) bool {
-	completed := false
-	p.once.Do(func() {
-		p.value, p.err = value, err
-		close(p.done)
-		completed = true
-	})
-	return completed
-}
 func jobFutureSuccessful[T any](value T) JobFuture[T] {
-	p := newJobPromise[T]()
-	p.tryComplete(value, nil)
+	p := core.NewPromise[T]()
+	p.TryComplete(value, nil)
 	return p
 }
 func jobFutureFailed[T any](err error) JobFuture[T] {
-	p := newJobPromise[T]()
+	p := core.NewPromise[T]()
 	var zero T
-	p.tryComplete(zero, err)
+	p.TryComplete(zero, err)
 	return p
 }
-func jobFutureOnComplete[T any](run func(func()), f JobFuture[T], callback func(T, error)) {
-	go func() {
-		<-f.Done()
-		run(func() { callback(f.Value()) })
-	}()
-}
 func jobFutureFlatMap[T, U any](run func(func()), f JobFuture[T], fn func(T) JobFuture[U]) JobFuture[U] {
-	p := newJobPromise[U]()
-	jobFutureOnComplete(run, f, func(value T, err error) {
+	p := core.NewPromise[U]()
+	core.FutureOnComplete(run, f, func(value T, err error) {
 		var zero U
 		if err != nil {
-			p.tryComplete(zero, err)
+			p.TryComplete(zero, err)
 			return
 		}
 		next, thrown := rt.Try(func() JobFuture[U] { return fn(value) })
 		if thrown != nil {
-			p.tryComplete(zero, thrown)
+			p.TryComplete(zero, thrown)
 			return
 		}
-		p.completeWith(next)
+		p.CompleteWith(next)
 	})
 	return p
 }
@@ -618,8 +602,8 @@ func jobFutureMap[T, U any](run func(func()), f JobFuture[T], fn func(T) U) JobF
 
 // jobFutureRecover is Future.recover; handler reports false where the partial function is undefined.
 func jobFutureRecover[T any](run func(func()), f JobFuture[T], handler func(error) (T, bool)) JobFuture[T] {
-	p := newJobPromise[T]()
-	jobFutureOnComplete(run, f, func(value T, err error) {
+	p := core.NewPromise[T]()
+	core.FutureOnComplete(run, f, func(value T, err error) {
 		if err != nil {
 			original := err
 			recovered, thrown := rt.Try(func() T {
@@ -634,12 +618,12 @@ func jobFutureRecover[T any](run func(func()), f JobFuture[T], handler func(erro
 			}
 			value = recovered
 		}
-		p.tryComplete(value, err)
+		p.TryComplete(value, err)
 	})
 	return p
 }
 func jobFutureMapTo[T any](f JobFuture[any]) JobFuture[T] {
-	return jobFutureMap(onCallingThread, f, func(value any) T {
+	return jobFutureMap(core.OnCallingThread, f, func(value any) T {
 		v, ok := value.(T)
 		if !ok {
 			panic(rt.NewClassCastException(fmt.Sprintf("Cannot cast %T to %T", value, v)))
@@ -648,104 +632,51 @@ func jobFutureMapTo[T any](f JobFuture[any]) JobFuture[T] {
 	})
 }
 func jobFutureSequence[T any](fs []JobFuture[T]) JobFuture[[]T] {
-	p := newJobPromise[[]T]()
+	p := core.NewPromise[[]T]()
 	go func() {
 		values := make([]T, 0, len(fs))
 		for _, f := range fs {
 			value, err := f.Value()
 			if err != nil {
-				p.tryComplete(nil, err)
+				p.TryComplete(nil, err)
 				return
 			}
 			values = append(values, value)
 		}
-		p.tryComplete(values, nil)
+		p.TryComplete(values, nil)
 	}()
 	return p
 }
 
-// unitPromise is a Promise[Done].
-type unitPromise struct{ promise *jobPromise[struct{}] }
-
-func newUnitPromise() *unitPromise           { return &unitPromise{promise: newJobPromise[struct{}]()} }
-func (u *unitPromise) Done() <-chan struct{} { return u.promise.Done() }
-func (u *unitPromise) Failure() any {
-	if _, err := u.promise.Value(); err != nil {
-		return err
-	}
-	return nil
-}
-func (u *unitPromise) tryComplete(err error) bool { return u.promise.tryComplete(struct{}{}, err) }
-
 func unitFutureSuccessful() UnitFuture {
-	u := newUnitPromise()
-	u.tryComplete(nil)
+	u := core.NewUnitPromise()
+	u.TryComplete(nil)
 	return u
 }
-
-// unitFutureOnComplete passes the failure, or nil on success, to callback.
-func unitFutureOnComplete(run func(func()), f UnitFuture, callback func(any)) {
-	go func() {
-		<-f.Done()
-		run(func() { callback(f.Failure()) })
-	}()
-}
 func unitFutureFlatMap[T any](run func(func()), f JobFuture[T], fn func(T) UnitFuture) UnitFuture {
-	u := newUnitPromise()
-	jobFutureOnComplete(run, f, func(value T, err error) {
+	u := core.NewUnitPromise()
+	core.FutureOnComplete(run, f, func(value T, err error) {
 		if err != nil {
-			u.tryComplete(err)
+			u.TryComplete(err)
 			return
 		}
 		next, thrown := rt.Try(func() UnitFuture { return fn(value) })
 		if thrown != nil {
-			u.tryComplete(thrown)
+			u.TryComplete(thrown)
 			return
 		}
-		unitFutureOnComplete(onCallingThread, next, func(failure any) {
+		core.UnitFutureOnComplete(core.OnCallingThread, next, func(failure any) {
 			if failure != nil {
-				u.tryComplete(rt.AsError(failure))
+				u.TryComplete(rt.AsError(failure))
 			} else {
-				u.tryComplete(nil)
+				u.TryComplete(nil)
 			}
 		})
 	})
 	return u
 }
 
-// --- Akka boundaries required by the original server code ---
-
-// AskTimeoutException is akka.pattern.AskTimeoutException. The native Ask implementation
-// fails its future with this type if no reply arrives in time.
-type AskTimeoutException struct{ rt.Exception }
-
-func NewAskTimeoutException(msg string) *AskTimeoutException {
-	return &AskTimeoutException{rt.Exception{Throwable: rt.NewThrowable("akka.pattern.AskTimeoutException", msg)}}
-}
-
-// StatusSuccess is the companion object akka.actor.Status.Success, which the
-// original passes as completion message.
-type StatusSuccessT struct{ _ byte }
-
-var StatusSuccess = &StatusSuccessT{}
-
-func (*StatusSuccessT) String() string { return "Success" }
-
-// StatusFailure is akka.actor.Status.Failure.
-type StatusFailure struct{ cause error }
-
-func NewStatusFailure(cause error) *StatusFailure { return &StatusFailure{cause: cause} }
-func (s *StatusFailure) Cause() error             { return s.cause }
-func (*StatusFailure) ProductPrefix() string      { return "Failure" }
-func (s *StatusFailure) ProductElements() []any   { return []any{s.cause} }
-
-// StreamActorSystem is an ActorSystem that also materializes streams.
-type StreamActorSystem interface {
-	ActorSystem
-	// RunSourceQueue is Source.queue[Envelope](bufferSize, OverflowStrategy.backpressure)
-	// .toMat(Sink.asPublisher(false))(Keep.both).run()
-	RunSourceQueue(bufferSize int) (SourceQueueWithComplete[Envelope], Publisher[Envelope])
-}
+// --- Akka stream boundaries required by the original server code ---
 
 // WatchableSourceQueue adds SourceQueueWithComplete.watchCompletion to the queue contract.
 type WatchableSourceQueue interface {

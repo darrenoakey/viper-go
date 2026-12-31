@@ -359,35 +359,44 @@ func MacroExpander_DoExpandDefines[T PNode](macros []*PDefine, subtree T, progra
 		return macroExpander_mapParamsToArgs(params, args)
 	}
 
-	matchOnMacroCall := func(n PNode) (MacroApp, bool) {
+	// The selection query checks the case guards but must not apply the
+	// matched body. In particular, PMacroType is unconditionally in the
+	// domain; its getMacroByName can fail only when the body is applied.
+	selectMacroCall := func(n PNode) func() MacroApp {
 		// Macro references in statement position (without arguments)
 		if assign, ok := n.(*PAssign); ok && !assign.Op().IsDefined() {
 			if idnuse, ok := assign.Rhs().(*PIdnUseExp); ok && getMacroPlain(idnuse.Idnref()).IsDefined() {
-				return MacroApp{assign, rt.None[[]PExp](), getMacroPlain(idnuse.Idnref()).Get()}, true
+				return func() MacroApp { return MacroApp{assign, rt.None[[]PExp](), getMacroPlain(idnuse.Idnref()).Get()} }
 			}
 			// Macro references in statement position (with arguments)
 			if app, ok := assign.Rhs().(*PCall); ok && getMacroArgs(app).IsDefined() {
-				return MacroApp{assign, rt.Some(app.Args()), getMacroArgs(app).Get()}, true
+				return func() MacroApp { return MacroApp{assign, rt.Some(app.Args()), getMacroArgs(app).Get()} }
 			}
 		}
 		// Macro references in type position (without arguments)
 		if typ, ok := n.(*PDomainType); ok && !typ.Args().IsDefined() && getMacroPlain(typ.Domain()).IsDefined() {
-			return MacroApp{typ, rt.None[[]PExp](), getMacroPlain(typ.Domain()).Get()}, true
+			return func() MacroApp { return MacroApp{typ, rt.None[[]PExp](), getMacroPlain(typ.Domain()).Get()} }
 		}
 		// Macro references in type position (with arguments)
 		if app, ok := n.(*PMacroType); ok {
-			return MacroApp{app, rt.Some(app.Use().Args()), getMacroByName(app.Use().Idnref())}, true
+			return func() MacroApp { return MacroApp{app, rt.Some(app.Use().Args()), getMacroByName(app.Use().Idnref())} }
 		}
 		// Other macro refs (without arguments)
 		if idnuse, ok := n.(PIdnUse); ok && getMacroPlain(idnuse).IsDefined() {
-			return MacroApp{idnuse, rt.None[[]PExp](), getMacroPlain(idnuse).Get()}, true
+			return func() MacroApp { return MacroApp{idnuse, rt.None[[]PExp](), getMacroPlain(idnuse).Get()} }
 		}
 		if idnuse, ok := n.(*PIdnUseExp); ok && getMacroPlain(idnuse.Idnref()).IsDefined() {
-			return MacroApp{idnuse, rt.None[[]PExp](), getMacroPlain(idnuse.Idnref()).Get()}, true
+			return func() MacroApp { return MacroApp{idnuse, rt.None[[]PExp](), getMacroPlain(idnuse.Idnref()).Get()} }
 		}
 		// Other macro refs (with arguments)
 		if app, ok := n.(*PCall); ok && getMacroArgs(app).IsDefined() {
-			return MacroApp{app, rt.Some(app.Args()), getMacroArgs(app).Get()}, true
+			return func() MacroApp { return MacroApp{app, rt.Some(app.Args()), getMacroArgs(app).Get()} }
+		}
+		return nil
+	}
+	matchOnMacroCall := func(n PNode) (MacroApp, bool) {
+		if body := selectMacroCall(n); body != nil {
+			return body(), true
 		}
 		return MacroApp{}, false
 	}
@@ -419,7 +428,7 @@ func MacroExpander_DoExpandDefines[T PNode](macros []*PDefine, subtree T, progra
 	// Skip expansion if there is nothing to expand
 	var root PNode = subtree
 	expansionNeeded := Visitor.ExistsDefined[PNode, struct{}](root, PNodeObj.CallSubnodes, func(n PNode) (struct{}, bool) {
-		if _, ok := matchOnMacroCall(n); ok || macroExpander_expanderHandlesWithoutMacro(n) {
+		if selectMacroCall(n) != nil || macroExpander_expanderHandlesWithoutMacro(n) {
 			return struct{}{}, true
 		}
 		return struct{}{}, false
