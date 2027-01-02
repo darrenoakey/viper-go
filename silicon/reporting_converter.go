@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"math"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -85,10 +86,10 @@ type LitIntEntry struct {
 }
 
 // NewLitIntEntry constructs a LitIntEntry.
-func NewLitIntEntry(value *big.Int) *LitIntEntry { return &LitIntEntry{value: value} }
+func NewLitIntEntry(value *big.Int) *LitIntEntry { return &LitIntEntry{value: cloneIntLiteralBigInt(value)} }
 
 func (*LitIntEntry) Is_ExtractedModelEntry() {}
-func (x *LitIntEntry) Value() *big.Int       { return x.value }
+func (x *LitIntEntry) Value() *big.Int       { return cloneIntLiteralBigInt(x.value) }
 
 // String is the lazy toString of LitIntEntry.
 func (x *LitIntEntry) String() string {
@@ -106,7 +107,7 @@ func (x *LitIntEntry) AsValueEntry() silver.ValueEntry {
 	})
 }
 func (*LitIntEntry) ProductPrefix() string    { return "LitIntEntry" }
-func (x *LitIntEntry) ProductElements() []any { return []any{x.value} }
+func (x *LitIntEntry) ProductElements() []any { return []any{cloneIntLiteralBigInt(x.value)} }
 
 // LitBoolEntry is a boolean literal entry.
 type LitBoolEntry struct {
@@ -376,12 +377,12 @@ type SeqEntry struct {
 
 // NewSeqEntry constructs a SeqEntry.
 func NewSeqEntry(name string, values []ExtractedModelEntry) *SeqEntry {
-	return &SeqEntry{name: name, values: values}
+	return &SeqEntry{name: name, values: slices.Clone(values)}
 }
 
 func (*SeqEntry) Is_ExtractedModelEntry()         {}
 func (x *SeqEntry) Name() string                  { return x.name }
-func (x *SeqEntry) Values() []ExtractedModelEntry { return x.values }
+func (x *SeqEntry) Values() []ExtractedModelEntry { return slices.Clone(x.values) }
 
 // String is the lazy toString of SeqEntry.
 func (x *SeqEntry) String() string {
@@ -395,7 +396,7 @@ func (x *SeqEntry) AsValueEntry() silver.ValueEntry {
 	return x.asValueEntry.Get(func() silver.ValueEntry { return silver.NewConstantEntry(x.name) })
 }
 func (*SeqEntry) ProductPrefix() string    { return "SeqEntry" }
-func (x *SeqEntry) ProductElements() []any { return []any{x.name, x.values} }
+func (x *SeqEntry) ProductElements() []any { return []any{x.name, slices.Clone(x.values)} }
 
 // SetEntry is a set entry.
 type SetEntry struct {
@@ -503,11 +504,11 @@ type ExtractedHeap struct {
 }
 
 // NewExtractedHeap constructs an ExtractedHeap.
-func NewExtractedHeap(entries []HeapEntry) *ExtractedHeap { return &ExtractedHeap{entries: entries} }
+func NewExtractedHeap(entries []HeapEntry) *ExtractedHeap { return &ExtractedHeap{entries: slices.Clone(entries)} }
 
-func (x *ExtractedHeap) Entries() []HeapEntry   { return x.entries }
+func (x *ExtractedHeap) Entries() []HeapEntry   { return slices.Clone(x.entries) }
 func (*ExtractedHeap) ProductPrefix() string    { return "ExtractedHeap" }
-func (x *ExtractedHeap) ProductElements() []any { return []any{x.entries} }
+func (x *ExtractedHeap) ProductElements() []any { return []any{slices.Clone(x.entries)} }
 
 // PredHeapEntry is a predicate heap entry; it is also an extracted model entry.
 type PredHeapEntry struct {
@@ -520,13 +521,13 @@ type PredHeapEntry struct {
 
 // NewPredHeapEntry constructs a PredHeapEntry (Scala default perm = None must be passed explicitly).
 func NewPredHeapEntry(name string, args []ExtractedModelEntry, perm rt.Option[*silver.Common_Rational]) *PredHeapEntry {
-	return &PredHeapEntry{name: name, args: args, perm: perm}
+	return &PredHeapEntry{name: name, args: slices.Clone(args), perm: perm}
 }
 
 func (*PredHeapEntry) Is_HeapEntry()                              {}
 func (*PredHeapEntry) Is_ExtractedModelEntry()                    {}
 func (x *PredHeapEntry) Name() string                             { return x.name }
-func (x *PredHeapEntry) Args() []ExtractedModelEntry              { return x.args }
+func (x *PredHeapEntry) Args() []ExtractedModelEntry              { return slices.Clone(x.args) }
 func (x *PredHeapEntry) Perm() rt.Option[*silver.Common_Rational] { return x.perm }
 
 // String is the lazy toString of PredHeapEntry.
@@ -541,7 +542,7 @@ func (x *PredHeapEntry) AsValueEntry() silver.ValueEntry {
 	return x.asValueEntry.Get(func() silver.ValueEntry { return silver.NewConstantEntry(x.name) })
 }
 func (*PredHeapEntry) ProductPrefix() string    { return "PredHeapEntry" }
-func (x *PredHeapEntry) ProductElements() []any { return []any{x.name, x.args, x.perm} }
+func (x *PredHeapEntry) ProductElements() []any { return []any{x.name, slices.Clone(x.args), x.perm} }
 
 // FieldHeapEntry is a field heap entry.
 type FieldHeapEntry struct {
@@ -727,14 +728,14 @@ type DomainEntry struct {
 
 // NewDomainEntry constructs a DomainEntry and computes its valueName.
 func NewDomainEntry(name string, types []silver.Type, functions []*ExtractedFunction) *DomainEntry {
-	d := &DomainEntry{name: name, types: types, functions: functions}
+	d := &DomainEntry{name: name, types: slices.Clone(types), functions: slices.Clone(functions)}
 	d.valueName = name + d.printTypes()
 	return d
 }
 
 func (x *DomainEntry) Name() string                    { return x.name }
-func (x *DomainEntry) Types() []silver.Type            { return x.types }
-func (x *DomainEntry) Functions() []*ExtractedFunction { return x.functions }
+func (x *DomainEntry) Types() []silver.Type            { return slices.Clone(x.types) }
+func (x *DomainEntry) Functions() []*ExtractedFunction { return slices.Clone(x.functions) }
 func (x *DomainEntry) ValueName() string               { return x.valueName }
 
 // String is the toString of DomainEntry.
@@ -764,7 +765,7 @@ func (x *DomainEntry) printType(t silver.Type) string {
 	return rt.Str(t)
 }
 func (*DomainEntry) ProductPrefix() string    { return "DomainEntry" }
-func (x *DomainEntry) ProductElements() []any { return []any{x.name, x.types, x.functions} }
+func (x *DomainEntry) ProductElements() []any { return []any{x.name, slices.Clone(x.types), slices.Clone(x.functions)} }
 
 // ExtractedFunction is a function used within or without domains.
 // CAREFUL: it will not evaluate VarEntries this has to be done via the converter or Interpreter
@@ -784,11 +785,11 @@ type ExtractedFunction struct {
 // NewExtractedFunction constructs an ExtractedFunction.
 func NewExtractedFunction(fname string, argtypes []Sort, returnType Sort,
 	options rt.Map[[]ExtractedModelEntry, ExtractedModelEntry], dflt ExtractedModelEntry) *ExtractedFunction {
-	return &ExtractedFunction{fname: fname, argtypes: argtypes, returnType: returnType, options: options, dflt: dflt}
+	return &ExtractedFunction{fname: fname, argtypes: slices.Clone(argtypes), returnType: returnType, options: options, dflt: dflt}
 }
 
 func (f *ExtractedFunction) Fname() string    { return f.fname }
-func (f *ExtractedFunction) Argtypes() []Sort { return f.argtypes }
+func (f *ExtractedFunction) Argtypes() []Sort { return slices.Clone(f.argtypes) }
 func (f *ExtractedFunction) ReturnType() Sort { return f.returnType }
 func (f *ExtractedFunction) Options() rt.Map[[]ExtractedModelEntry, ExtractedModelEntry] {
 	return f.options
@@ -894,7 +895,7 @@ func (f *ExtractedFunction) Typecheck2(is ExtractedModelEntry, should Sort) bool
 }
 func (*ExtractedFunction) ProductPrefix() string { return "ExtractedFunction" }
 func (f *ExtractedFunction) ProductElements() []any {
-	return []any{f.fname, f.argtypes, f.returnType, f.options, f.dflt}
+	return []any{f.fname, slices.Clone(f.argtypes), f.returnType, f.options, f.dflt}
 }
 
 // ConverterObjT is the companion object of Converter.
@@ -1597,15 +1598,15 @@ func (c *Converter) ModelAtLabel() rt.Map[string, *ExtractedModel] {
 }
 
 func (c *Converter) Domains() []*DomainEntry {
-	return c.domains.Get(func() []*DomainEntry {
+	return slices.Clone(c.domains.Get(func() []*DomainEntry {
 		return ConverterObj.GetDomains(c.model, c.program)
-	})
+	}))
 }
 
 func (c *Converter) NonDomainFunctions() []*ExtractedFunction {
-	return c.nonDomainFunctions.Get(func() []*ExtractedFunction {
+	return slices.Clone(c.nonDomainFunctions.Get(func() []*ExtractedFunction {
 		return ConverterObj.GetFunctions(c.model, c.program)
-	})
+	}))
 }
 
 func (c *Converter) ExtractVal(x *VarEntry) ExtractedModelEntry {
