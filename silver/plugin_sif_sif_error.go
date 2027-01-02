@@ -39,6 +39,11 @@ func NewSIFTerminationChannelCheckFailed(offendingNode ErrorNode, reason ErrorRe
 	x.InitSelf(x)
 	return x
 }
+// NewSIFTerminationChannelCheckFailedDefault applies the original cached=false argument default.
+func NewSIFTerminationChannelCheckFailedDefault(offendingNode ErrorNode, reason ErrorReason) *SIFTerminationChannelCheckFailed {
+	return NewSIFTerminationChannelCheckFailed(offendingNode, reason, false)
+}
+
 func (*SIFTerminationChannelCheckFailed) Id() string                 { return "termination_channel_check.failed" }
 func (*SIFTerminationChannelCheckFailed) Text() string               { return "Termination channel might exist." }
 func (x *SIFTerminationChannelCheckFailed) OffendingNode() ErrorNode { return x.offendingNode }
@@ -49,6 +54,10 @@ func (x *SIFTerminationChannelCheckFailed) WithNode(offendingNode ErrorNode) Err
 }
 func (x *SIFTerminationChannelCheckFailed) WithReason(r ErrorReason) AbstractVerificationError {
 	return NewSIFTerminationChannelCheckFailed(x.offendingNode, r, false)
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFTerminationChannelCheckFailed) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (*SIFTerminationChannelCheckFailed) ProductPrefix() string {
 	return "SIFTerminationChannelCheckFailed"
@@ -69,6 +78,11 @@ func NewSIFGotoCheckFailed(offendingNode ErrorNode, reason ErrorReason, cached b
 	x.InitSelf(x)
 	return x
 }
+// NewSIFGotoCheckFailedDefault applies the original cached=false argument default.
+func NewSIFGotoCheckFailedDefault(offendingNode ErrorNode, reason ErrorReason) *SIFGotoCheckFailed {
+	return NewSIFGotoCheckFailed(offendingNode, reason, false)
+}
+
 func (*SIFGotoCheckFailed) Id() string                 { return "sif.goto_check.failed" }
 func (*SIFGotoCheckFailed) Text() string               { return "Side conditions for goto might not hold." }
 func (x *SIFGotoCheckFailed) OffendingNode() ErrorNode { return x.offendingNode }
@@ -79,6 +93,10 @@ func (x *SIFGotoCheckFailed) WithNode(offendingNode ErrorNode) ErrorMessage {
 }
 func (x *SIFGotoCheckFailed) WithReason(r ErrorReason) AbstractVerificationError {
 	return NewSIFGotoCheckFailed(x.offendingNode, r, false)
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFGotoCheckFailed) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (*SIFGotoCheckFailed) ProductPrefix() string { return "SIFGotoCheckFailed" }
 func (x *SIFGotoCheckFailed) ProductElements() []any {
@@ -103,6 +121,10 @@ func (x *SIFFoldNotLow) ReadableMessage() string  { return x.readableMessage }
 func (*SIFFoldNotLow) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewSIFFoldNotLow(rt.As[*Fold](offendingNode))
 }
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFFoldNotLow) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
+}
 func (*SIFFoldNotLow) ProductPrefix() string    { return "SIFFoldNotLow" }
 func (x *SIFFoldNotLow) ProductElements() []any { return []any{x.offendingNode} }
 
@@ -123,6 +145,10 @@ func (x *SIFUnfoldNotLow) OffendingNode() ErrorNode { return x.offendingNode }
 func (x *SIFUnfoldNotLow) ReadableMessage() string  { return x.readableMessage }
 func (*SIFUnfoldNotLow) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewSIFUnfoldNotLow(rt.As[*Unfold](offendingNode))
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFUnfoldNotLow) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (*SIFUnfoldNotLow) ProductPrefix() string    { return "SIFUnfoldNotLow" }
 func (x *SIFUnfoldNotLow) ProductElements() []any { return []any{x.offendingNode} }
@@ -145,6 +171,10 @@ func (x *SIFTermCondNotLow) ReadableMessage() string  { return x.readableMessage
 func (*SIFTermCondNotLow) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewSIFTermCondNotLow(rt.As[*SIFTerminatesExp](offendingNode))
 }
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFTermCondNotLow) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
+}
 func (*SIFTermCondNotLow) ProductPrefix() string    { return "SIFTermCondNotLow" }
 func (x *SIFTermCondNotLow) ProductElements() []any { return []any{x.offendingNode} }
 
@@ -165,6 +195,10 @@ func (x *SIFTermCondLowEvent) OffendingNode() ErrorNode { return x.offendingNode
 func (x *SIFTermCondLowEvent) ReadableMessage() string  { return x.readableMessage }
 func (*SIFTermCondLowEvent) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewSIFTermCondLowEvent(rt.As[*SIFTerminatesExp](offendingNode))
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFTermCondLowEvent) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (*SIFTermCondLowEvent) ProductPrefix() string    { return "SIFTermCondLowEvent" }
 func (x *SIFTermCondLowEvent) ProductElements() []any { return []any{x.offendingNode} }
@@ -187,6 +221,10 @@ func (x *SIFTermCondNotTight) ReadableMessage() string  { return x.readableMessa
 func (*SIFTermCondNotTight) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewSIFTermCondNotTight(rt.As[*SIFTerminatesExp](offendingNode))
 }
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFTermCondNotTight) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
+}
 func (*SIFTermCondNotTight) ProductPrefix() string    { return "SIFTermCondNotTight" }
 func (x *SIFTermCondNotTight) ProductElements() []any { return []any{x.offendingNode} }
 
@@ -207,6 +245,10 @@ func (x *SIFGotoNotLowEvent) OffendingNode() ErrorNode { return x.offendingNode 
 func (x *SIFGotoNotLowEvent) ReadableMessage() string  { return x.readableMessage }
 func (*SIFGotoNotLowEvent) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewSIFGotoNotLowEvent(rt.As[*Goto](offendingNode))
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *SIFGotoNotLowEvent) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (*SIFGotoNotLowEvent) ProductPrefix() string    { return "SIFGotoNotLowEvent" }
 func (x *SIFGotoNotLowEvent) ProductElements() []any { return []any{x.offendingNode} }
