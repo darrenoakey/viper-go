@@ -69,9 +69,11 @@ func (x *ARPPlugin) BeforeParse(input string, isImported bool) string {
 
 // BeforeVerify is override def beforeVerify(input: Program): Program.
 func (x *ARPPlugin) BeforeVerify(input *Program) *Program {
-	if !Node_ExistsDefined(input, func(n Node) (struct{}, bool) {
+	// Original Node.exists is inherited from Iterable, using the eagerly
+	// materialized Node.iterator before testing any predicate.
+	if !rt.Exists(input.Iterator(), func(n Node) bool {
 		_, ok := n.(*RdPerm)
-		return struct{}{}, ok
+		return ok
 	}) {
 		return input
 	}
@@ -101,9 +103,9 @@ func (x *ARPPlugin) BeforeVerify(input *Program) *Program {
 
 	// The name of the additional parameter of each method that uses rd.
 	rdParams := rt.MapFromSeq(rt.FlatMap(input.Methods(), func(m *Method) []rt.Tuple2[string, string] {
-		if Node_ExistsDefined(m, func(n Node) (struct{}, bool) {
+		if rt.Exists(m.Iterator(), func(n Node) bool {
 			_, ok := n.(*RdPerm)
-			return struct{}{}, ok
+			return ok
 		}) {
 			return []rt.Tuple2[string, string]{rt.T2[string, string](m.Name(), names.Fresh(fmt.Sprintf("%s_rd", m.Name())))}
 		}
@@ -346,9 +348,9 @@ func (x *ARPPlugin) transformBody(input *Program, body *Seqn, rd rt.Option[*Loca
 				return rt.T2[Node, *ContextC[Node, rt.Option[*LocalVar]]](Context_NoRec[*Seqn](ctx, encoding), ctx), true
 			}
 		case *While:
-			if Node_ExistsDefined(v, func(n Node) (struct{}, bool) {
+			if rt.Exists(v.Iterator(), func(n Node) bool {
 				_, ok := n.(*RdPerm)
-				return struct{}{}, ok
+				return ok
 			}) {
 				loopRd := NewLocalVar(names.Fresh("loop_rd"), Perm, v.Pos(), NoInfo, NoTrafos)
 				var constraints []Stmt

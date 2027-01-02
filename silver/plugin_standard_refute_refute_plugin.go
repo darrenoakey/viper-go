@@ -108,7 +108,9 @@ func (x *RefutePlugin) mapVerificationResultsForNode(n Node, input VerificationR
 			otherErrors = append(otherErrors, err)
 		}
 	}
-	refutesContainedInNode := Node_DeepCollect(n, func(node Node) (rt.Tuple2[*Refute, Position], bool) {
+	// Original Node.collect is IterableOps.collect, over the fully built
+	// preorder Node.iterator; Iterator.collect uses applyOrElse once.
+	refutesContainedInNode := rt.Collect(n.Iterator(), func(node Node) (rt.Tuple2[*Refute, Position], bool) {
 		if info := NodeWithRefuteInfo.Unapply(node); info.IsDefined() {
 			r := info.Get().Refute()
 			return rt.T2[*Refute, Position](r, r.Pos()), true
