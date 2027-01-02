@@ -311,9 +311,9 @@ func (f *FloatFactory) IsPositive(name string) *DomainFunc {
 }
 
 func (f *FloatFactory) From_bv(name string) *DomainFunc {
-	return BackendFunc.Apply(name, fmt.Sprintf("(_ to_fp %d %d) ", f.exp, f.mant), name, f.Typ(), []*LocalVarDecl{NewLocalVarDecl("x", NewBVFactory(f.mant+f.exp).Typ(), NoPosition, NoInfo, NoTrafos)}, NoPosition, NoInfo, NoTrafos)
+	return BackendFunc.Apply(name, fmt.Sprintf("(_ to_fp %d %d) ", f.exp, f.mant), name, f.Typ(), []*LocalVarDecl{NewLocalVarDecl("x", NewBVFactory(int(int32(f.mant)+int32(f.exp))).Typ(), NoPosition, NoInfo, NoTrafos)}, NoPosition, NoInfo, NoTrafos)
 }
 
 func (f *FloatFactory) To_bv(name string) *DomainFunc {
-	return BackendFunc.Apply(name, fmt.Sprintf("(_ fp.to_sbv %d) %s ", f.exp+f.mant, rt.Str(f.roundingMode)), name, NewBVFactory(f.mant+f.exp).Typ(), []*LocalVarDecl{NewLocalVarDecl("x", f.Typ(), NoPosition, NoInfo, NoTrafos)}, NoPosition, NoInfo, NoTrafos)
+	return BackendFunc.Apply(name, fmt.Sprintf("(_ fp.to_sbv %d) %s ", int(int32(f.exp)+int32(f.mant)), rt.Str(f.roundingMode)), name, NewBVFactory(int(int32(f.mant)+int32(f.exp))).Typ(), []*LocalVarDecl{NewLocalVarDecl("x", f.Typ(), NoPosition, NoInfo, NoTrafos)}, NoPosition, NoInfo, NoTrafos)
 }
