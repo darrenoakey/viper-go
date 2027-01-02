@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math/big"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -989,6 +990,7 @@ type Fun struct {
 }
 
 func NewFun(id Identifier, argSorts []Sort, resultSort Sort) *Fun {
+	argSorts = slices.Clone(argSorts)
 	x := &Fun{id: id, argSorts: argSorts, resultSort: resultSort}
 	x.initCF(x, rt.Tuple3[Identifier, []Sort, Sort]{F1: id, F2: argSorts, F3: resultSort})
 	return x
@@ -999,7 +1001,14 @@ func (*Fun) Is_Applicable()      {}
 func (*Fun) Is_Function()        {}
 func (*Fun) Is_GenericFunction() {}
 func (x *Fun) Id() Identifier    { return x.id }
-func (x *Fun) ArgSorts() []Sort  { return x.argSorts }
+func (x *Fun) ArgSorts() []Sort  { return slices.Clone(x.argSorts) }
+
+// EqualityDefiningMembers exposes the immutable argument sequence through the native tuple.
+func (x *Fun) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[Identifier, []Sort, Sort])
+	args.F2 = slices.Clone(args.F2)
+	return args
+}
 func (x *Fun) ResultSort() Sort  { return x.resultSort }
 
 func (x *Fun) String() string {
@@ -1021,7 +1030,7 @@ type FunObjT struct {
 var FunObj = &FunObjT{newCondFlyweightFactoryBase[rt.Tuple3[Identifier, []Sort, Sort], *Fun]()}
 
 func (o *FunObjT) Apply(v1 rt.Tuple3[Identifier, []Sort, Sort]) *Fun {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // Apply2: def apply(id: Identifier, argSorts: Seq[Sort], resultSort: Sort) = createIfNonExistent((id, argSorts, resultSort))
@@ -1041,6 +1050,7 @@ func (*FunObjT) ActualCreate(args rt.Tuple3[Identifier, []Sort, Sort]) *Fun {
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *FunObjT) CreateIfNonExistent(args rt.Tuple3[Identifier, []Sort, Sort]) *Fun {
+	args.F2 = slices.Clone(args.F2)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
@@ -1059,6 +1069,7 @@ type HeapDepFun struct {
 }
 
 func NewHeapDepFun(id Identifier, argSorts []Sort, resultSort Sort) *HeapDepFun {
+	argSorts = slices.Clone(argSorts)
 	x := &HeapDepFun{id: id, argSorts: argSorts, resultSort: resultSort}
 	x.initCF(x, rt.Tuple3[Identifier, []Sort, Sort]{F1: id, F2: argSorts, F3: resultSort})
 	return x
@@ -1069,7 +1080,14 @@ func (*HeapDepFun) Is_Applicable()      {}
 func (*HeapDepFun) Is_Function()        {}
 func (*HeapDepFun) Is_GenericFunction() {}
 func (x *HeapDepFun) Id() Identifier    { return x.id }
-func (x *HeapDepFun) ArgSorts() []Sort  { return x.argSorts }
+func (x *HeapDepFun) ArgSorts() []Sort  { return slices.Clone(x.argSorts) }
+
+// EqualityDefiningMembers exposes the immutable argument sequence through the native tuple.
+func (x *HeapDepFun) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[Identifier, []Sort, Sort])
+	args.F2 = slices.Clone(args.F2)
+	return args
+}
 func (x *HeapDepFun) ResultSort() Sort  { return x.resultSort }
 
 func (x *HeapDepFun) String() string {
@@ -1091,7 +1109,7 @@ type HeapDepFunObjT struct {
 var HeapDepFunObj = &HeapDepFunObjT{newCondFlyweightFactoryBase[rt.Tuple3[Identifier, []Sort, Sort], *HeapDepFun]()}
 
 func (o *HeapDepFunObjT) Apply(v1 rt.Tuple3[Identifier, []Sort, Sort]) *HeapDepFun {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // Apply2: def apply(id, argSorts, resultSort) = createIfNonExistent((id, argSorts, resultSort))
@@ -1111,6 +1129,7 @@ func (*HeapDepFunObjT) ActualCreate(args rt.Tuple3[Identifier, []Sort, Sort]) *H
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *HeapDepFunObjT) CreateIfNonExistent(args rt.Tuple3[Identifier, []Sort, Sort]) *HeapDepFun {
+	args.F2 = slices.Clone(args.F2)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
@@ -1123,6 +1142,7 @@ type DomainFun struct {
 }
 
 func NewDomainFun(id Identifier, argSorts []Sort, resultSort Sort) *DomainFun {
+	argSorts = slices.Clone(argSorts)
 	x := &DomainFun{id: id, argSorts: argSorts, resultSort: resultSort}
 	x.initCF(x, rt.Tuple3[Identifier, []Sort, Sort]{F1: id, F2: argSorts, F3: resultSort})
 	return x
@@ -1133,7 +1153,14 @@ func (*DomainFun) Is_Applicable()      {}
 func (*DomainFun) Is_Function()        {}
 func (*DomainFun) Is_GenericFunction() {}
 func (x *DomainFun) Id() Identifier    { return x.id }
-func (x *DomainFun) ArgSorts() []Sort  { return x.argSorts }
+func (x *DomainFun) ArgSorts() []Sort  { return slices.Clone(x.argSorts) }
+
+// EqualityDefiningMembers exposes the immutable argument sequence through the native tuple.
+func (x *DomainFun) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[Identifier, []Sort, Sort])
+	args.F2 = slices.Clone(args.F2)
+	return args
+}
 func (x *DomainFun) ResultSort() Sort  { return x.resultSort }
 
 func (x *DomainFun) String() string {
@@ -1155,7 +1182,7 @@ type DomainFunObjT struct {
 var DomainFunObj = &DomainFunObjT{newCondFlyweightFactoryBase[rt.Tuple3[Identifier, []Sort, Sort], *DomainFun]()}
 
 func (o *DomainFunObjT) Apply(v1 rt.Tuple3[Identifier, []Sort, Sort]) *DomainFun {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // Apply2: def apply(id, argSorts, resultSort) = createIfNonExistent((id, argSorts, resultSort))
@@ -1175,6 +1202,7 @@ func (*DomainFunObjT) ActualCreate(args rt.Tuple3[Identifier, []Sort, Sort]) *Do
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *DomainFunObjT) CreateIfNonExistent(args rt.Tuple3[Identifier, []Sort, Sort]) *DomainFun {
+	args.F2 = slices.Clone(args.F2)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
@@ -1187,6 +1215,7 @@ type SMTFun struct {
 }
 
 func NewSMTFun(id Identifier, argSorts []Sort, resultSort Sort) *SMTFun {
+	argSorts = slices.Clone(argSorts)
 	x := &SMTFun{id: id, argSorts: argSorts, resultSort: resultSort}
 	x.initCF(x, rt.Tuple3[Identifier, []Sort, Sort]{F1: id, F2: argSorts, F3: resultSort})
 	return x
@@ -1197,7 +1226,14 @@ func (*SMTFun) Is_Applicable()      {}
 func (*SMTFun) Is_Function()        {}
 func (*SMTFun) Is_GenericFunction() {}
 func (x *SMTFun) Id() Identifier    { return x.id }
-func (x *SMTFun) ArgSorts() []Sort  { return x.argSorts }
+func (x *SMTFun) ArgSorts() []Sort  { return slices.Clone(x.argSorts) }
+
+// EqualityDefiningMembers exposes the immutable argument sequence through the native tuple.
+func (x *SMTFun) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[Identifier, []Sort, Sort])
+	args.F2 = slices.Clone(args.F2)
+	return args
+}
 func (x *SMTFun) ResultSort() Sort  { return x.resultSort }
 
 func (x *SMTFun) String() string {
@@ -1219,7 +1255,7 @@ type SMTFunObjT struct {
 var SMTFunObj = &SMTFunObjT{newCondFlyweightFactoryBase[rt.Tuple3[Identifier, []Sort, Sort], *SMTFun]()}
 
 func (o *SMTFunObjT) Apply(v1 rt.Tuple3[Identifier, []Sort, Sort]) *SMTFun {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // Apply2: def apply(id, argSorts, resultSort) = createIfNonExistent((id, argSorts, resultSort))
@@ -1239,6 +1275,7 @@ func (*SMTFunObjT) ActualCreate(args rt.Tuple3[Identifier, []Sort, Sort]) *SMTFu
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *SMTFunObjT) CreateIfNonExistent(args rt.Tuple3[Identifier, []Sort, Sort]) *SMTFun {
+	args.F2 = slices.Clone(args.F2)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
@@ -1251,6 +1288,7 @@ type Macro struct {
 }
 
 func NewMacro(id Identifier, argSorts []Sort, resultSort Sort) *Macro {
+	argSorts = slices.Clone(argSorts)
 	x := &Macro{id: id, argSorts: argSorts, resultSort: resultSort}
 	x.initCF(x, rt.Tuple3[Identifier, []Sort, Sort]{F1: id, F2: argSorts, F3: resultSort})
 	return x
@@ -1259,7 +1297,14 @@ func NewMacro(id Identifier, argSorts []Sort, resultSort Sort) *Macro {
 func (*Macro) Is_Symbol()         {}
 func (*Macro) Is_Applicable()     {}
 func (x *Macro) Id() Identifier   { return x.id }
-func (x *Macro) ArgSorts() []Sort { return x.argSorts }
+func (x *Macro) ArgSorts() []Sort { return slices.Clone(x.argSorts) }
+
+// EqualityDefiningMembers exposes the immutable argument sequence through the native tuple.
+func (x *Macro) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[Identifier, []Sort, Sort])
+	args.F2 = slices.Clone(args.F2)
+	return args
+}
 func (x *Macro) ResultSort() Sort { return x.resultSort }
 
 // MacroObjT: object Macro extends CondFlyweightFactory[(Identifier, Seq[Sort], Sort), Macro, Macro]
@@ -1270,7 +1315,7 @@ type MacroObjT struct {
 var MacroObj = &MacroObjT{newCondFlyweightFactoryBase[rt.Tuple3[Identifier, []Sort, Sort], *Macro]()}
 
 func (o *MacroObjT) Apply(v1 rt.Tuple3[Identifier, []Sort, Sort]) *Macro {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // ActualCreate: override def actualCreate(args: (Identifier, Stack[Sort], Sort)): Macro
@@ -1280,6 +1325,7 @@ func (*MacroObjT) ActualCreate(args rt.Tuple3[Identifier, []Sort, Sort]) *Macro 
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *MacroObjT) CreateIfNonExistent(args rt.Tuple3[Identifier, []Sort, Sort]) *Macro {
+	args.F2 = slices.Clone(args.F2)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
