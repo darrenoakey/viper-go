@@ -28,13 +28,14 @@ type MultiRunCountingRecorder[K any] struct {
 	BufferingPrintWriterBasedMultiRunRecorderBase
 	sink           *silver.JPrintWriter
 	sourceProvider func() rt.Option[string]
-	data           *rt.MutMap[K, int]
+	data           *rt.MutMap[K, int32]
 }
 
 // NewMultiRunCountingRecorder constructs a MultiRunCountingRecorder.
 func NewMultiRunCountingRecorder[K any](sink *silver.JPrintWriter, sourceProvider func() rt.Option[string]) *MultiRunCountingRecorder[K] {
-	x := &MultiRunCountingRecorder[K]{sink: sink, sourceProvider: sourceProvider, data: rt.NewMutMap[K, int]()}
+	x := &MultiRunCountingRecorder[K]{sink: sink, sourceProvider: sourceProvider}
 	x.InitMultiRunRecorderBase(x)
+	x.data = rt.NewMutMap[K, int32]()
 	return x
 }
 
@@ -42,18 +43,29 @@ func (*MultiRunCountingRecorder[K]) Is_MultiRunCountingRecorder() {}
 
 func (r *MultiRunCountingRecorder[K]) Sink() *silver.JPrintWriter { return r.sink }
 
-func (r *MultiRunCountingRecorder[K]) Source() rt.Option[string] { return r.sourceProvider() }
+func (r *MultiRunCountingRecorder[K]) Source() rt.Option[string] {
+	if r.sourceProvider == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return r.sourceProvider()
+}
 
 func (r *MultiRunCountingRecorder[K]) Record(key K) {
 	r.detectSourceChange()
 
-	count := r.data.GetOrElseUpdate(key, func() int { return 0 })
+	count := r.data.GetOrElseUpdate(key, func() int32 { return 0 })
 	r.data.Put(key, count+1)
 }
 
 func (r *MultiRunCountingRecorder[K]) writeAndClearRecordedData() {
 	for _, kv := range r.data.Entries() {
-		r.sink.Println(fmt.Sprintf("%s: %s", rt.Str(kv.F1), rt.Str(kv.F2)))
+		// Scala interpolates the signed Int as decimal, not a Char.
+		sink := r.sink
+		line := fmt.Sprintf("%s: %d", rt.Str(kv.F1), kv.F2)
+		if sink == nil {
+			panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+		}
+		sink.Println(line)
 	}
 
 	r.data.Clear()

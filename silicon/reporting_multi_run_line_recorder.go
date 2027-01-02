@@ -44,10 +44,12 @@ func (r *MultiRunLineRecorder) Source() rt.Option[string] {
 }
 
 func (r *MultiRunLineRecorder) onSourceChanged(previousSource rt.Option[string], currentSource rt.Option[string]) {
-	if r.sink == nil {
+	sink := r.sink
+	line := r.formatNewSource(currentSource)
+	if sink == nil {
 		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
 	}
-	r.sink.Println(r.formatNewSource(currentSource))
+	sink.Println(line)
 }
 
 // Record is def record(a: Any, ln: Boolean = true); callers pass the default explicitly.

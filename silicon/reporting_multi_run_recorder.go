@@ -104,7 +104,11 @@ func (b *PrintWriterBasedMultiRunRecorderBase) formatNewSource(newSource rt.Opti
 }
 
 func (b *PrintWriterBasedMultiRunRecorderBase) Reset() {
-	b.Self().(PrintWriterBasedMultiRunRecorder).Sink().Flush()
+	sink := b.Self().(PrintWriterBasedMultiRunRecorder).Sink()
+	if sink == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	sink.Flush()
 
 	b.MultiRunRecorderBase.Reset()
 }
@@ -127,7 +131,12 @@ func (*BufferingPrintWriterBasedMultiRunRecorderBase) Is_BufferingPrintWriterBas
 func (b *BufferingPrintWriterBasedMultiRunRecorderBase) onSourceChanged(previousSource rt.Option[string], currentSource rt.Option[string]) {
 	b.Self().(BufferingPrintWriterBasedMultiRunRecorder).writeAndClearRecordedData()
 
-	b.Self().(PrintWriterBasedMultiRunRecorder).Sink().Println(b.Self().(PrintWriterBasedMultiRunRecorder).formatNewSource(currentSource))
+	sink := b.Self().(PrintWriterBasedMultiRunRecorder).Sink()
+	line := b.Self().(PrintWriterBasedMultiRunRecorder).formatNewSource(currentSource)
+	if sink == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	sink.Println(line)
 }
 
 func (b *BufferingPrintWriterBasedMultiRunRecorderBase) Stop() {
