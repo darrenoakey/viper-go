@@ -3,6 +3,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 )
 
@@ -77,6 +79,7 @@ func ViperFrontendAPI_Verify(self ViperFrontendAPI, p *Program) VerificationResu
 
 // ViperFrontendAPI_Initialize is def initialize(args: Seq[String]): Unit.
 func ViperFrontendAPI_Initialize(self ViperFrontendAPI, args []string) {
+	args = slices.Clone(args)
 	// create verifier
 	// parse args on frontend, set on verifier
 	v := self.CreateVerifier(joinWithSpace(args))
