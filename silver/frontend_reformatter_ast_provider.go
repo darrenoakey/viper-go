@@ -8,7 +8,11 @@
 
 package silver
 
-import "github.com/darrenoakey/viper-go/rt"
+import (
+	"slices"
+
+	"github.com/darrenoakey/viper-go/rt"
+)
 
 // ReformatterAstProvider is class ReformatterAstProvider(override val reporter: Reporter) extends ViperAstProvider(reporter).
 type ReformatterAstProvider struct {
@@ -26,7 +30,7 @@ func NewReformatterAstProvider(reporter Reporter) *ReformatterAstProvider {
 // Phases is the override val phases: Seq[Phase] = Seq(Parsing).
 func (x *ReformatterAstProvider) Phases() []*Phase {
 	if x.phasesOverride != nil {
-		return x.phasesOverride
+		return slices.Clone(x.phasesOverride)
 	}
 	return x.DefaultPhasesBase.Phases()
 }

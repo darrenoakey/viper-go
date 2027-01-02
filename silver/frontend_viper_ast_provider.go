@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -93,7 +95,7 @@ func (x *ViperAstProvider) initViperAstProvider(self SilFrontend, reporter Repor
 // Phases is the override val phases of ViperAstProvider.
 func (x *ViperAstProvider) Phases() []*Phase {
 	if x.phasesOverride != nil {
-		return x.phasesOverride
+		return slices.Clone(x.phasesOverride)
 	}
 	return x.DefaultPhasesBase.Phases()
 }
