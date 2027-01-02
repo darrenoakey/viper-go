@@ -24,12 +24,13 @@ type FunctionRecord struct {
 
 // NewFunctionRecord constructs a FunctionRecord.
 func NewFunctionRecord(v *silver.Function, p PathConditionStack) *FunctionRecord {
-	x := &FunctionRecord{value: v}
+	x := &FunctionRecord{}
+	x.InitSymbolicRecordBase(x)
 	x.initMemberRecordBase()
+	x.value = v
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

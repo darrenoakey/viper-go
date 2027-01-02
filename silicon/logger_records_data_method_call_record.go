@@ -22,11 +22,13 @@ type MethodCallRecord struct {
 
 // NewMethodCallRecord constructs a MethodCallRecord.
 func NewMethodCallRecord(v *silver.MethodCall, s *State, p PathConditionStack) *MethodCallRecord {
-	x := &MethodCallRecord{value: v, state: s}
+	x := &MethodCallRecord{}
+	x.InitSymbolicRecordBase(x)
+	x.value = v
+	x.state = s
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

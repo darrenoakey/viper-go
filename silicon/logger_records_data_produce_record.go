@@ -22,11 +22,13 @@ type ProduceRecord struct {
 
 // NewProduceRecord constructs a ProduceRecord.
 func NewProduceRecord(v silver.Exp, s *State, p PathConditionStack) *ProduceRecord {
-	x := &ProduceRecord{value: v, state: s}
+	x := &ProduceRecord{}
+	x.InitSymbolicRecordBase(x)
+	x.value = v
+	x.state = s
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

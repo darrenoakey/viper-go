@@ -24,12 +24,13 @@ type MethodRecord struct {
 
 // NewMethodRecord constructs a MethodRecord.
 func NewMethodRecord(v *silver.Method, p PathConditionStack) *MethodRecord {
-	x := &MethodRecord{value: v}
+	x := &MethodRecord{}
+	x.InitSymbolicRecordBase(x)
 	x.initMemberRecordBase()
+	x.value = v
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

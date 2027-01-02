@@ -31,8 +31,9 @@ func NewProverAssertRecord(term Term, timeout rt.Option[int]) *ProverAssertRecor
 	if n, ok := timeout.Unpack(); ok {
 		timeout = rt.Some(int(int32(n)))
 	}
-	x := &ProverAssertRecord{term: term, timeout: timeout, statistics: rt.None[rt.Map[string, string]]()}
+	x := &ProverAssertRecord{term: term, timeout: timeout}
 	x.InitSymbolicRecordBase(x)
+	x.statistics = rt.None[rt.Map[string, string]]()
 	return x
 }
 

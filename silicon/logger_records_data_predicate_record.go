@@ -24,12 +24,13 @@ type PredicateRecord struct {
 
 // NewPredicateRecord constructs a PredicateRecord.
 func NewPredicateRecord(v *silver.Predicate, p PathConditionStack) *PredicateRecord {
-	x := &PredicateRecord{value: v}
+	x := &PredicateRecord{}
+	x.InitSymbolicRecordBase(x)
 	x.initMemberRecordBase()
+	x.value = v
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 
