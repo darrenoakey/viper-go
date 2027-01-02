@@ -1243,6 +1243,11 @@ func NewPConstructorCall(idnref *PIdnRef, callArgs *PGrouped[*PDelimited[PExp, *
 	x.InitPOpApp()
 	return x
 }
+
+// NewPConstructorCallDefault applies the original NoPosition pair default.
+func NewPConstructorCallDefault(idnref *PIdnRef, callArgs *PGrouped[*PDelimited[PExp, *PReserved]], typeAnnotated rt.Option[rt.Tuple2[*PReserved, PType]]) *PConstructorCall {
+	return NewPConstructorCall(idnref, callArgs, typeAnnotated, rt.T2[Position, Position](NoPosition, NoPosition))
+}
 func (*PConstructorCall) Is_PCallLike()       {}
 func (*PConstructorCall) Is_PHeapOpApp()      {}
 func (*PConstructorCall) Is_PResourceAccess() {}
@@ -1393,6 +1398,11 @@ func NewPDestructorCall(rcv PExp, dot *PReserved, idnref *PIdnRef, pos rt.Tuple2
 	x.InitPExp(x, pos)
 	x.InitPOpApp()
 	return x
+}
+
+// NewPDestructorCallDefault applies the original NoPosition pair default.
+func NewPDestructorCallDefault(rcv PExp, dot *PReserved, idnref *PIdnRef) *PDestructorCall {
+	return NewPDestructorCall(rcv, dot, idnref, rt.T2[Position, Position](NoPosition, NoPosition))
 }
 
 // RequirePure is POpApp.requirePure.
@@ -1588,6 +1598,11 @@ func NewPDiscriminatorCall(rcv PExp, dot *PReserved, is *PReserved, idnref *PIdn
 	x.InitPExp(x, pos)
 	x.InitPOpApp()
 	return x
+}
+
+// NewPDiscriminatorCallDefault applies the original NoPosition pair default.
+func NewPDiscriminatorCallDefault(rcv PExp, dot *PReserved, is *PReserved, idnref *PIdnRef) *PDiscriminatorCall {
+	return NewPDiscriminatorCall(rcv, dot, is, idnref, rt.T2[Position, Position](NoPosition, NoPosition))
 }
 
 // RequirePure is POpApp.requirePure.
