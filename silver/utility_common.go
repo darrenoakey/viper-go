@@ -172,7 +172,15 @@ type Common_Rational struct {
 	str         rt.Lazy[string]
 }
 
+func commonRationalBigIntCopy(v *big.Int) *big.Int {
+	if v == nil {
+		return nil
+	}
+	return new(big.Int).Set(v)
+}
+
 func NewCommon_Rational(n, d *big.Int) *Common_Rational {
+	n, d = commonRationalBigIntCopy(n), commonRationalBigIntCopy(d)
 	rt.Require(d.Sign() != 0, func() string { return "Denominator of Rational must not be 0." })
 	r := &Common_Rational{n: n, d: d}
 	r.g = new(big.Int).GCD(nil, nil, n, d)
@@ -181,8 +189,8 @@ func NewCommon_Rational(n, d *big.Int) *Common_Rational {
 	return r
 }
 
-func (r *Common_Rational) Numerator() *big.Int   { return r.numerator }
-func (r *Common_Rational) Denominator() *big.Int { return r.denominator }
+func (r *Common_Rational) Numerator() *big.Int   { return commonRationalBigIntCopy(r.numerator) }
+func (r *Common_Rational) Denominator() *big.Int { return commonRationalBigIntCopy(r.denominator) }
 
 func (r *Common_Rational) Plus(that *Common_Rational) *Common_Rational {
 	newNum := new(big.Int).Add(
@@ -275,5 +283,5 @@ func (*Common_RationalObjT) Apply(numer, denom *big.Int) *Common_Rational {
 }
 
 func (*Common_RationalObjT) Unapply(r *Common_Rational) rt.Option[rt.Tuple2[*big.Int, *big.Int]] {
-	return rt.Some(rt.T2(r.numerator, r.denominator))
+	return rt.Some(rt.T2(r.Numerator(), r.Denominator()))
 }
