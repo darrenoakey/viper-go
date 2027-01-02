@@ -31,15 +31,15 @@ type Adt struct {
 }
 
 func NewAdt(name string, constructors []*AdtConstructor, typVars []*TypeVar, derivingInfo rt.Map[string, rt.Tuple2[rt.Option[Type], rt.Set[string]]], pos Position, info Info, errT ErrorTrafo) *Adt {
-	x := &Adt{name: name, constructors: constructors, typVars: typVars, derivingInfo: derivingInfo}
+	x := &Adt{name: name, constructors: append([]*AdtConstructor(nil), constructors...), typVars: append([]*TypeVar(nil), typVars...), derivingInfo: derivingInfo}
 	x.pos, x.info, x.errT = pos, info, errT
 	x.InitSelf(x)
 	return x
 }
 func (*Adt) Is_ExtensionMember()               {}
 func (x *Adt) Name() string                    { return x.name }
-func (x *Adt) Constructors() []*AdtConstructor { return x.constructors }
-func (x *Adt) TypVars() []*TypeVar             { return x.typVars }
+func (x *Adt) Constructors() []*AdtConstructor { return append([]*AdtConstructor(nil), x.constructors...) }
+func (x *Adt) TypVars() []*TypeVar             { return append([]*TypeVar(nil), x.typVars...) }
 func (x *Adt) DerivingInfo() rt.Map[string, rt.Tuple2[rt.Option[Type], rt.Set[string]]] {
 	return x.derivingInfo
 }
@@ -111,7 +111,7 @@ func (x *Adt) PrettyPrint() Cont {
 
 func (*Adt) ProductPrefix() string { return "Adt" }
 func (x *Adt) ProductElements() []any {
-	return []any{x.name, x.constructors, x.typVars, x.derivingInfo}
+	return []any{x.name, x.Constructors(), x.TypVars(), x.derivingInfo}
 }
 func (x *Adt) ConstructFrom(args []any) any {
 	return NewAdt(rt.As[string](args[0]), rt.CastSeq[*AdtConstructor](args[1]), rt.CastSeq[*TypeVar](args[2]), rt.As[rt.Map[string, rt.Tuple2[rt.Option[Type], rt.Set[string]]]](args[3]), rt.As[Position](args[4]), rt.As[Info](args[5]), rt.As[ErrorTrafo](args[6]))
@@ -135,14 +135,14 @@ type AdtConstructor struct {
 }
 
 func NewAdtConstructor(name string, formalArgs []*LocalVarDecl, pos Position, info Info, typ *AdtType, adtName string, errT ErrorTrafo) *AdtConstructor {
-	x := &AdtConstructor{name: name, formalArgs: formalArgs, typ: typ, adtName: adtName}
+	x := &AdtConstructor{name: name, formalArgs: append([]*LocalVarDecl(nil), formalArgs...), typ: typ, adtName: adtName}
 	x.pos, x.info, x.errT = pos, info, errT
 	x.InitSelf(x)
 	return x
 }
 func (*AdtConstructor) Is_ExtensionMember()           {}
 func (x *AdtConstructor) Name() string                { return x.name }
-func (x *AdtConstructor) FormalArgs() []*LocalVarDecl { return x.formalArgs }
+func (x *AdtConstructor) FormalArgs() []*LocalVarDecl { return append([]*LocalVarDecl(nil), x.formalArgs...) }
 func (x *AdtConstructor) Typ() *AdtType               { return x.typ }
 func (x *AdtConstructor) AdtName() string             { return x.adtName }
 func (x *AdtConstructor) Pos() Position               { return x.pos }
@@ -180,7 +180,7 @@ func (x *AdtConstructor) WithChildren(children []any, pos rt.Option[rt.Tuple2[Po
 }
 
 func (*AdtConstructor) ProductPrefix() string    { return "AdtConstructor" }
-func (x *AdtConstructor) ProductElements() []any { return []any{x.name, x.formalArgs} }
+func (x *AdtConstructor) ProductElements() []any { return []any{x.name, x.FormalArgs()} }
 func (x *AdtConstructor) ConstructFrom(args []any) any {
 	return NewAdtConstructor(rt.As[string](args[0]), rt.CastSeq[*LocalVarDecl](args[1]), rt.As[Position](args[2]), rt.As[Info](args[3]), rt.As[*AdtType](args[4]), rt.As[string](args[5]), rt.As[ErrorTrafo](args[6]))
 }
@@ -215,7 +215,7 @@ type AdtType struct {
 }
 
 func NewAdtType(adtName string, partialTypVarsMap rt.Map[*TypeVar, Type], typeParameters []*TypeVar) *AdtType {
-	x := &AdtType{adtName: adtName, partialTypVarsMap: partialTypVarsMap, typeParameters: typeParameters}
+	x := &AdtType{adtName: adtName, partialTypVarsMap: partialTypVarsMap, typeParameters: append([]*TypeVar(nil), typeParameters...)}
 	x.InitSelf(x)
 	// Map each type parameter `A` to `partialTypVarsMap(A)`, if defined, otherwise to `A` itself.
 	// `typVarsMap` thus contains a mapping for each type parameter.
@@ -230,7 +230,7 @@ func NewAdtType(adtName string, partialTypVarsMap rt.Map[*TypeVar, Type], typePa
 func (*AdtType) Is_ExtensionType()                           {}
 func (x *AdtType) AdtName() string                           { return x.adtName }
 func (x *AdtType) PartialTypVarsMap() rt.Map[*TypeVar, Type] { return x.partialTypVarsMap }
-func (x *AdtType) TypeParameters() []*TypeVar                { return x.typeParameters }
+func (x *AdtType) TypeParameters() []*TypeVar                { return append([]*TypeVar(nil), x.typeParameters...) }
 func (x *AdtType) TypVarsMap() rt.Map[*TypeVar, Type]        { return x.typVarsMap }
 
 // Check is override lazy val check: Seq[ConsistencyError].
@@ -320,7 +320,7 @@ type AdtConstructorApp struct {
 }
 
 func NewAdtConstructorApp(name string, args []Exp, typVarMap rt.Map[*TypeVar, Type], pos Position, info Info, typ Type, adtName string, errT ErrorTrafo) *AdtConstructorApp {
-	x := &AdtConstructorApp{name: name, args: args, typVarMap: typVarMap, adtName: adtName}
+	x := &AdtConstructorApp{name: name, args: append([]Exp(nil), args...), typVarMap: typVarMap, adtName: adtName}
 	x.pos, x.info, x.errT = pos, info, errT
 	x.typ_ = typ
 	x.InitSelf(x)
@@ -328,7 +328,7 @@ func NewAdtConstructorApp(name string, args []Exp, typVarMap rt.Map[*TypeVar, Ty
 }
 func (*AdtConstructorApp) Is_ExtensionExp()                    {}
 func (x *AdtConstructorApp) Name() string                      { return x.name }
-func (x *AdtConstructorApp) Args() []Exp                       { return x.args }
+func (x *AdtConstructorApp) Args() []Exp                       { return append([]Exp(nil), x.args...) }
 func (x *AdtConstructorApp) TypVarMap() rt.Map[*TypeVar, Type] { return x.typVarMap }
 func (x *AdtConstructorApp) AdtName() string                   { return x.adtName }
 func (x *AdtConstructorApp) Pos() Position                     { return x.pos }
@@ -391,7 +391,7 @@ func (x *AdtConstructorApp) ExtensionIsValidTrigger() bool {
 func (*AdtConstructorApp) ExtensionIsForbiddenInTrigger() bool { return false }
 
 func (*AdtConstructorApp) ProductPrefix() string    { return "AdtConstructorApp" }
-func (x *AdtConstructorApp) ProductElements() []any { return []any{x.name, x.args, x.typVarMap} }
+func (x *AdtConstructorApp) ProductElements() []any { return []any{x.name, x.Args(), x.typVarMap} }
 func (x *AdtConstructorApp) ConstructFrom(args []any) any {
 	return NewAdtConstructorApp(rt.As[string](args[0]), rt.CastSeq[Exp](args[1]), rt.As[rt.Map[*TypeVar, Type]](args[2]), rt.As[Position](args[3]), rt.As[Info](args[4]), rt.As[Type](args[5]), rt.As[string](args[6]), rt.As[ErrorTrafo](args[7]))
 }
