@@ -33,6 +33,11 @@ func NewFoldingRange(range_ *RangePosition, ignoreStartColumn bool, ignoreEndCol
 	x := &FoldingRange{range_: range_, ignoreStartColumn: ignoreStartColumn, ignoreEndColumn: ignoreEndColumn, kind: kind}
 	return x
 }
+// NewFoldingRangeDefault applies the original false, false, "region" defaults.
+func NewFoldingRangeDefault(range_ *RangePosition) *FoldingRange {
+	return NewFoldingRange(range_, false, false, "region")
+}
+
 func (x *FoldingRange) Range() *RangePosition   { return x.range_ }
 func (x *FoldingRange) IgnoreStartColumn() bool { return x.ignoreStartColumn }
 func (x *FoldingRange) IgnoreEndColumn() bool   { return x.ignoreEndColumn }

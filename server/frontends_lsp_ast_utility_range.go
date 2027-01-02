@@ -49,10 +49,10 @@ func (p *RangePosition) String() string {
 	return fmt.Sprintf("%s%d.%d--%d.%d", prefix, p.start.Line(), p.start.Column(), p.end_.Line(), p.end_.Column())
 }
 func (p *RangePosition) ShiftStart(deltaLine, deltaCol int) {
-	p.start = silver.NewLineColumnPosition(p.start.Line()+deltaLine, p.start.Column()+deltaCol)
+	p.start = silver.NewLineColumnPosition(int(int32(p.start.Line())+int32(deltaLine)), int(int32(p.start.Column())+int32(deltaCol)))
 }
 func (p *RangePosition) ShiftEnd(deltaLine, deltaCol int) {
-	p.end_ = silver.NewLineColumnPosition(p.end_.Line()+deltaLine, p.end_.Column()+deltaCol)
+	p.end_ = silver.NewLineColumnPosition(int(int32(p.end_.Line())+int32(deltaLine)), int(int32(p.end_.Column())+int32(deltaCol)))
 }
 func (p *RangePosition) ShiftInLine(delta int) {
 	p.ShiftStart(0, delta)
@@ -76,11 +76,14 @@ type RangePositionObjT struct{ _ byte }
 var RangePositionObj = &RangePositionObjT{}
 
 func (*RangePositionObjT) Apply(pos silver.AbstractSourcePosition) *RangePosition {
+	// Original Scala argument order: file, start, then optional end fallback.
+	file := pos.File()
+	start := pos.Start()
 	end, ok := pos.End().Unpack()
 	if !ok {
 		end = pos.Start()
 	}
-	return NewRangePosition(pos.File(), pos.Start(), end)
+	return NewRangePosition(file, start, end)
 }
 func (*RangePositionObjT) Apply2(where silver.Where) rt.Option[*RangePosition] {
 	pos := where.Pos()
