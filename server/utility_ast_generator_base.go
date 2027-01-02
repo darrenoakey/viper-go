@@ -10,6 +10,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
@@ -47,6 +48,7 @@ type AstGeneratorBaseBase[T any] struct {
 }
 
 func (b *AstGeneratorBaseBase[T]) InitAstGeneratorBase(self AstGeneratorBase[T], logger_ *logging.Logger, reporter_ silver.Reporter, argList []string, disablePlugins bool) {
+	argList = slices.Clone(argList)
 	b.InitProgramDefinitionsProvider(self)
 	b.logger_ = logger_
 	b.reporter_ = reporter_
@@ -111,10 +113,10 @@ func (b *AstGeneratorBaseBase[T]) GenerateViperAstImpl(vpr_file_path string, loa
 }
 
 // FlagWhiteList: parameters that are relevant for AST creation and are boolean flags
-func (b *AstGeneratorBaseBase[T]) FlagWhiteList() []string { return b.flagWhiteList }
+func (b *AstGeneratorBaseBase[T]) FlagWhiteList() []string { return slices.Clone(b.flagWhiteList) }
 
 // OptionWhiteList: parameters that are relevant for AST creation and are passed additional values
-func (b *AstGeneratorBaseBase[T]) OptionWhiteList() []string { return b.optionWhiteList }
+func (b *AstGeneratorBaseBase[T]) OptionWhiteList() []string { return slices.Clone(b.optionWhiteList) }
 
 // NoSuchFileException is java.nio.file.NoSuchFileException.
 type NoSuchFileException struct{ rt.Throwable }
