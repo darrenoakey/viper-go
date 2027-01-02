@@ -11,6 +11,7 @@ package silver
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -90,10 +91,10 @@ func (b *CfgBase[S, E]) this() Cfg[S, E] { return b.Self().(Cfg[S, E]) }
 
 func (*CfgBase[S, E]) Is_Cfg() {}
 func (b *CfgBase[S, E]) InEdges(block Block[S, E]) []Edge[S, E] {
-	return b.inEdgesMap.GetOrElse(block.Id(), func() []Edge[S, E] { return nil })
+	return slices.Clone(b.inEdgesMap.GetOrElse(block.Id(), func() []Edge[S, E] { return nil }))
 }
 func (b *CfgBase[S, E]) OutEdges(block Block[S, E]) []Edge[S, E] {
-	return b.outEdgesMap.GetOrElse(block.Id(), func() []Edge[S, E] { return nil })
+	return slices.Clone(b.outEdgesMap.GetOrElse(block.Id(), func() []Edge[S, E] { return nil }))
 }
 func (b *CfgBase[S, E]) Predecessors(block Block[S, E]) []Block[S, E] {
 	return rt.Map1(b.this().InEdges(block), Edge[S, E].Source)

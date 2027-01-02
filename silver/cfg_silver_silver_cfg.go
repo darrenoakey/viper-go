@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 )
 
@@ -30,15 +32,15 @@ type SilverCfg struct {
 }
 
 func NewSilverCfg(blocks []SilverBlock, edges []SilverEdge, entry SilverBlock, exit rt.Option[SilverBlock]) *SilverCfg {
-	x := &SilverCfg{blocks: blocks, edges: edges, entry: entry, exit: exit}
+	x := &SilverCfg{blocks: slices.Clone(blocks), edges: slices.Clone(edges), entry: entry, exit: exit}
 	x.InitSelf(x)
 	x.InitCfg()
 	x.cache_ = rt.NewMutMap[*SilverLoopHeadBlock, []*LocalVar]()
 	return x
 }
 
-func (x *SilverCfg) Blocks() []SilverBlock        { return x.blocks }
-func (x *SilverCfg) Edges() []SilverEdge          { return x.edges }
+func (x *SilverCfg) Blocks() []SilverBlock        { return slices.Clone(x.blocks) }
+func (x *SilverCfg) Edges() []SilverEdge          { return slices.Clone(x.edges) }
 func (x *SilverCfg) Entry() SilverBlock           { return x.entry }
 func (x *SilverCfg) Exit() rt.Option[SilverBlock] { return x.exit }
 
@@ -49,7 +51,7 @@ func (x *SilverCfg) Exit() rt.Option[SilverBlock] { return x.exit }
 // @return The list of written variables.
 func (x *SilverCfg) WrittenVars(loop *SilverLoopHeadBlock) []*LocalVar {
 	if cached, ok := x.cache_.Lookup(loop); ok {
-		return cached
+		return slices.Clone(cached)
 	}
 	visited := rt.NewMutSet[SilverBlock]()
 	queue := rt.NewBuffer[rt.Tuple2[SilverBlock, int]]()
@@ -92,7 +94,7 @@ func (x *SilverCfg) WrittenVars(loop *SilverLoopHeadBlock) []*LocalVar {
 	x.cache_.Put(loop, result)
 
 	// return result
-	return result
+	return slices.Clone(result)
 }
 
 func (x *SilverCfg) Copy(blocks []SilverBlock, edges []SilverEdge, entry SilverBlock, exit rt.Option[SilverBlock]) Cfg[Stmt, Exp] {
