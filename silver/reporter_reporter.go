@@ -399,7 +399,7 @@ func (r *StdIOReporter) DoReport(msg Message) {
 	default:
 		fmt.Println("Cannot properly print message of unsupported type: " + msg.String())
 	}
-	r.counter = r.counter + 1
+	r.counter = int(int32(r.counter) + 1)
 }
 
 // PollingReporter is the case class PollingReporter(name, pass_through_reporter): it stores the messages it
@@ -463,7 +463,7 @@ func (r *StdIOReporter) Config() rt.Option[SilFrontendConfig] { return r.config 
 func (r *StdIOReporter) Counter() int { return r.counter }
 
 // SetCounter is the setter of the var counter.
-func (r *StdIOReporter) SetCounter(v int) { r.counter = v }
+func (r *StdIOReporter) SetCounter(v int) { r.counter = int(int32(v)) }
 
 // CsvFile is the val csv_file of CSVReporter.
 func (r *CSVReporter) CsvFile() *bufio.Writer { return r.csvFile }
