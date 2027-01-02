@@ -22,11 +22,13 @@ type ExecuteRecord struct {
 
 // NewExecuteRecord constructs an ExecuteRecord.
 func NewExecuteRecord(v silver.Stmt, s *State, p PathConditionStack) *ExecuteRecord {
-	x := &ExecuteRecord{value: v, state: s}
+	x := &ExecuteRecord{}
+	x.InitSymbolicRecordBase(x)
+	x.value = v
+	x.state = s
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

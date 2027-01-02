@@ -22,11 +22,13 @@ type ConsumeRecord struct {
 
 // NewConsumeRecord constructs a ConsumeRecord.
 func NewConsumeRecord(v silver.Exp, s *State, p PathConditionStack) *ConsumeRecord {
-	x := &ConsumeRecord{value: v, state: s}
+	x := &ConsumeRecord{}
+	x.InitSymbolicRecordBase(x)
+	x.value = v
+	x.state = s
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

@@ -22,11 +22,13 @@ type EvaluateRecord struct {
 
 // NewEvaluateRecord constructs an EvaluateRecord.
 func NewEvaluateRecord(v silver.Exp, s *State, p PathConditionStack) *EvaluateRecord {
-	x := &EvaluateRecord{value: v, state: s}
+	x := &EvaluateRecord{}
+	x.InitSymbolicRecordBase(x)
+	x.value = v
+	x.state = s
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

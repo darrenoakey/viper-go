@@ -24,11 +24,13 @@ type CondExpRecord struct {
 
 // NewCondExpRecord constructs a CondExpRecord.
 func NewCondExpRecord(v *silver.CondExp, s *State, p PathConditionStack, env rt.Option[string]) *CondExpRecord {
-	x := &CondExpRecord{value: v, state: s, env: env}
+	x := &CondExpRecord{env: env}
+	x.InitSymbolicRecordBase(x)
+	x.value = v
+	x.state = s
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 

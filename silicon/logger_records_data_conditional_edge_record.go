@@ -22,11 +22,13 @@ type ConditionalEdgeRecord struct {
 
 // NewConditionalEdgeRecord constructs a ConditionalEdgeRecord.
 func NewConditionalEdgeRecord(v silver.Exp, s *State, p PathConditionStack) *ConditionalEdgeRecord {
-	x := &ConditionalEdgeRecord{value: v, state: s}
+	x := &ConditionalEdgeRecord{}
+	x.InitSymbolicRecordBase(x)
+	x.value = v
+	x.state = s
 	if p != nil {
 		x.pcs = p.Assumptions()
 	}
-	x.InitSymbolicRecordBase(x)
 	return x
 }
 
