@@ -12,6 +12,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -38,13 +39,42 @@ type AbstractNameSanitizerBase struct {
 
 func (*AbstractNameSanitizerBase) Is_AbstractNameSanitizer() {}
 
+// smtlibNameUTF16 is the UTF-16 Char sequence of a represented Java String,
+// including the three-byte isolated surrogate representation used by FileContent.
+func smtlibNameUTF16(name string) []uint16 {
+	units := make([]uint16, 0, len(name))
+	for i := 0; i < len(name); {
+		if i+2 < len(name) && name[i] == 0xed && name[i+1] >= 0xa0 && name[i+1] <= 0xbf && name[i+2]&0xc0 == 0x80 {
+			units = append(units, uint16(name[i]&15)<<12|uint16(name[i+1]&63)<<6|uint16(name[i+2]&63))
+			i += 3
+			continue
+		}
+		r, n := utf8.DecodeRuneInString(name[i:])
+		i += n
+		if r <= 0xffff {
+			units = append(units, uint16(r))
+		} else {
+			hi, lo := utf16.EncodeRune(r)
+			units = append(units, uint16(hi), uint16(lo))
+		}
+	}
+	return units
+}
+
 func (b *AbstractNameSanitizerBase) Sanitize(name string) string {
 	self := b.Self().(NameSanitizer)
 	rt.Assert(name != "", nil)
 
 	builder := &strings.Builder{}
 	// A Scala Char is a UTF-16 code unit, i.e. a supplementary character is handled as two characters.
-	chars := utf16.Encode([]rune(name))
+	var chars []uint16
+	if _, concrete := self.(*SmtlibNameSanitizer); concrete {
+		// The concrete regexes and substitutions are ASCII-only. Surrogate
+		// code units independently take the existing fallback branch.
+		chars = smtlibNameUTF16(name)
+	} else {
+		chars = utf16.Encode([]rune(name))
+	}
 	first := rune(chars[0])
 
 	handle := func(c rune, pattern *regexp.Regexp) {
