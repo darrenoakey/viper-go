@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"time"
 	"unicode/utf16"
 
@@ -889,11 +890,11 @@ type ViperCacheContent struct {
 }
 
 func NewViperCacheContent(errors []silver.AbstractVerificationError) *ViperCacheContent {
-	return &ViperCacheContent{errors}
+	return &ViperCacheContent{slices.Clone(errors)}
 }
-func (c *ViperCacheContent) Errors() []silver.AbstractVerificationError { return c.errors }
+func (c *ViperCacheContent) Errors() []silver.AbstractVerificationError { return slices.Clone(c.errors) }
 func (*ViperCacheContent) ProductPrefix() string                        { return "ViperCacheContent" }
-func (c *ViperCacheContent) ProductElements() []any                     { return []any{c.errors} }
+func (c *ViperCacheContent) ProductElements() []any                     { return []any{c.Errors()} }
 
 // viperCacheContentClass describes ViperCacheContent, which has no type hint.
 var viperCacheContentClass = liftjson.NewClass("viper.server.core.ViperCacheContent", NewViperCacheContent, "errors")
@@ -901,8 +902,8 @@ var viperCacheContentClass = liftjson.NewClass("viper.server.core.ViperCacheCont
 // AccessPath holds a List of Numbers
 type AccessPath struct{ accessPath []any }
 
-func NewAccessPath(accessPath []any) *AccessPath { return &AccessPath{accessPath} }
-func (a *AccessPath) AccessPath() []any          { return a.accessPath }
+func NewAccessPath(accessPath []any) *AccessPath { return &AccessPath{slices.Clone(accessPath)} }
+func (a *AccessPath) AccessPath() []any          { return slices.Clone(a.accessPath) }
 func (a *AccessPath) String() string {
 	hashes := rt.Map1(a.accessPath, func(n any) string { return fmt.Sprintf("%x", uint32(rt.Hash(n))) })
 	return "AccessPath(accessPath=" + rt.MkString(hashes, "List(", ", ", ")") + ")"
@@ -943,12 +944,12 @@ type CacheResult struct {
 }
 
 func NewCacheResult(method *silver.Method, verification_errors []silver.VerificationError) *CacheResult {
-	return &CacheResult{method, verification_errors}
+	return &CacheResult{method, slices.Clone(verification_errors)}
 }
 func (r *CacheResult) Method() *silver.Method                          { return r.method }
-func (r *CacheResult) Verification_errors() []silver.VerificationError { return r.verification_errors }
+func (r *CacheResult) Verification_errors() []silver.VerificationError { return slices.Clone(r.verification_errors) }
 func (*CacheResult) ProductPrefix() string                             { return "CacheResult" }
-func (r *CacheResult) ProductElements() []any                          { return []any{r.method, r.verification_errors} }
+func (r *CacheResult) ProductElements() []any                          { return []any{r.method, r.Verification_errors()} }
 
 type ViperMember struct{ h silver.Hashable }
 
