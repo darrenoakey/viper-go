@@ -2606,13 +2606,17 @@ var WandObj = newWandObjT()
 func newWandObjT() *WandObjT {
 	return &WandObjT{parser_parse_ast_keyword_tokBase{
 		token:       "--*",
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Wand()))),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*WandObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Wand())))
 }
 func (*WandObjT) Is_PBinaryOp()          {}
 func (*WandObjT) Is_POperator()          {}
@@ -2634,13 +2638,17 @@ var EqEq = newEqEqT()
 func newEqEqT() *EqEqT {
 	return &EqEqT{parser_parse_ast_keyword_tokBase{
 		token:       "==",
-		sigs:        parser_parse_ast_keyword_eqOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRSpace()),
 		rightNest:   true,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRLine()),
 		requirePure: true,
 	}}
+}
+
+func (*EqEqT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_eqOpSignatures()
 }
 func (*EqEqT) Is_PBinaryOp()          {}
 func (*EqEqT) Is_PEqOp()              {}
@@ -2664,13 +2672,17 @@ var Ne = newNeT()
 func newNeT() *NeT {
 	return &NeT{parser_parse_ast_keyword_tokBase{
 		token:       "!=",
-		sigs:        parser_parse_ast_keyword_eqOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: true,
 	}}
+}
+
+func (*NeT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_eqOpSignatures()
 }
 func (*NeT) Is_PBinaryOp()          {}
 func (*NeT) Is_PEqOp()              {}
@@ -2693,13 +2705,17 @@ var Le = newLeT()
 func newLeT() *LeT {
 	return &LeT{parser_parse_ast_keyword_tokBase{
 		token:       "<=",
-		sigs:        parser_parse_ast_keyword_cmpOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*LeT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_cmpOpSignatures()
 }
 func (*LeT) Is_PBinaryOp()          {}
 func (*LeT) Is_PCmpOp()             {}
@@ -2722,13 +2738,17 @@ var Ge = newGeT()
 func newGeT() *GeT {
 	return &GeT{parser_parse_ast_keyword_tokBase{
 		token:       ">=",
-		sigs:        parser_parse_ast_keyword_cmpOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*GeT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_cmpOpSignatures()
 }
 func (*GeT) Is_PBinaryOp()          {}
 func (*GeT) Is_PCmpOp()             {}
@@ -2751,13 +2771,17 @@ var Lt = newLtT()
 func newLtT() *LtT {
 	return &LtT{parser_parse_ast_keyword_tokBase{
 		token:       "<",
-		sigs:        parser_parse_ast_keyword_cmpOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*LtT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_cmpOpSignatures()
 }
 func (*LtT) Is_PBinaryOp()          {}
 func (*LtT) Is_PCmpOp()             {}
@@ -2780,13 +2804,17 @@ var Gt = newGtT()
 func newGtT() *GtT {
 	return &GtT{parser_parse_ast_keyword_tokBase{
 		token:       ">",
-		sigs:        parser_parse_ast_keyword_cmpOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*GtT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_cmpOpSignatures()
 }
 func (*GtT) Is_PBinaryOp()          {}
 func (*GtT) Is_PCmpOp()             {}
@@ -2809,13 +2837,17 @@ var AndAnd = newAndAndT()
 func newAndAndT() *AndAndT {
 	return &AndAndT{parser_parse_ast_keyword_tokBase{
 		token:       "&&",
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Bool())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Impure()))),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*AndAndT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Bool())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Impure())))
 }
 func (*AndAndT) Is_PBinaryOp()          {}
 func (*AndAndT) Is_POperator()          {}
@@ -2837,13 +2869,17 @@ var OrOr = newOrOrT()
 func newOrOrT() *OrOrT {
 	return &OrOrT{parser_parse_ast_keyword_tokBase{
 		token:       "||",
-		sigs:        parser_parse_ast_keyword_logicalOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*OrOrT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_logicalOpSignatures()
 }
 func (*OrOrT) Is_PBinaryOp()          {}
 func (*OrOrT) Is_PLogicalOp()         {}
@@ -2866,13 +2902,17 @@ var ImpliesObj = newImpliesObjT()
 func newImpliesObjT() *ImpliesObjT {
 	return &ImpliesObjT{parser_parse_ast_keyword_tokBase{
 		token:       "==>",
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Bool())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Impure()))),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRSpace()),
 		rightNest:   true,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRLine()),
 		requirePure: false,
 	}}
+}
+
+func (*ImpliesObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Bool())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Impure()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Impure())))
 }
 func (*ImpliesObjT) Is_PBinaryOp()          {}
 func (*ImpliesObjT) Is_POperator()          {}
@@ -2895,13 +2935,17 @@ var Iff = newIffT()
 func newIffT() *IffT {
 	return &IffT{parser_parse_ast_keyword_tokBase{
 		token:       "<==>",
-		sigs:        parser_parse_ast_keyword_logicalOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRSpace()),
 		rightNest:   true,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRLine()),
 		requirePure: false,
 	}}
+}
+
+func (*IffT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_logicalOpSignatures()
 }
 func (*IffT) Is_PBinaryOp()          {}
 func (*IffT) Is_PLogicalOp()         {}
@@ -2926,13 +2970,17 @@ func newMulObjT() *MulObjT {
 	return &MulObjT{parser_parse_ast_keyword_tokBase{
 		token: "*",
 		// The following two are not necessary if `Int` is a subtype of `Perm`
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Int()))),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*MulObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Int())))
 }
 func (*MulObjT) Is_PBinaryOp()          {}
 func (*MulObjT) Is_POperator()          {}
@@ -2954,13 +3002,17 @@ var DivObj = newDivObjT()
 func newDivObjT() *DivObjT {
 	return &DivObjT{parser_parse_ast_keyword_tokBase{
 		token:       "/",
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Int()))),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*DivObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Int())))
 }
 func (*DivObjT) Is_PBinaryOp()          {}
 func (*DivObjT) Is_POperator()          {}
@@ -2982,13 +3034,17 @@ var ArithDiv = newArithDivT()
 func newArithDivT() *ArithDivT {
 	return &ArithDivT{parser_parse_ast_keyword_tokBase{
 		token:       "\\",
-		sigs:        parser_parse_ast_keyword_intOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*ArithDivT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_intOpSignatures()
 }
 func (*ArithDivT) Is_PBinaryOp()          {}
 func (*ArithDivT) Is_PIntOp()             {}
@@ -3011,13 +3067,17 @@ var ModObj = newModObjT()
 func newModObjT() *ModObjT {
 	return &ModObjT{parser_parse_ast_keyword_tokBase{
 		token:       "%",
-		sigs:        parser_parse_ast_keyword_intOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*ModObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_intOpSignatures()
 }
 func (*ModObjT) Is_PBinaryOp()          {}
 func (*ModObjT) Is_PIntOp()             {}
@@ -3040,13 +3100,17 @@ var PlusObj = newPlusObjT()
 func newPlusObjT() *PlusObjT {
 	return &PlusObjT{parser_parse_ast_keyword_tokBase{
 		token:       "+",
-		sigs:        parser_parse_ast_keyword_arithOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*PlusObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_arithOpSignatures()
 }
 func (*PlusObjT) Is_PArithOp()           {}
 func (*PlusObjT) Is_PBinaryOp()          {}
@@ -3069,13 +3133,17 @@ var PSymOp_MinusObj = newPSymOp_MinusObjT()
 func newPSymOp_MinusObjT() *PSymOp_MinusObjT {
 	return &PSymOp_MinusObjT{parser_parse_ast_keyword_tokBase{
 		token:       "-",
-		sigs:        parser_parse_ast_keyword_arithOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*PSymOp_MinusObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_arithOpSignatures()
 }
 func (*PSymOp_MinusObjT) Is_PArithOp()           {}
 func (*PSymOp_MinusObjT) Is_PBinaryOp()          {}
@@ -3098,13 +3166,17 @@ var AppendObj = newAppendObjT()
 func newAppendObjT() *AppendObjT {
 	return &AppendObjT{parser_parse_ast_keyword_tokBase{
 		token:       "++",
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.MakeSeq(PCollectionOpObj.InfVar())), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.MakeSeq(PCollectionOpObj.InfVar())), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.MakeSeq(PCollectionOpObj.InfVar())))),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*AppendObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.MakeSeq(PCollectionOpObj.InfVar())), parser_parse_ast_keyword_entry(POpAppObj.PArgS(1), TypeHelper.MakeSeq(PCollectionOpObj.InfVar())), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.MakeSeq(PCollectionOpObj.InfVar()))))
 }
 func (*AppendObjT) Is_PBinaryOp()          {}
 func (*AppendObjT) Is_PCollectionOp()      {}
@@ -3127,13 +3199,17 @@ var Neg = newNegT()
 func newNegT() *NegT {
 	return &NegT{parser_parse_ast_keyword_tokBase{
 		token:       "-",
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Int()))),
+		sigs:        nil,
 		leftPad:     rt.None[RNode](),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.None[RNode](),
 		requirePure: false,
 	}}
+}
+
+func (*NegT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Perm()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Perm())), parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Int()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Int())))
 }
 func (*NegT) Is_POperator()          {}
 func (*NegT) Is_PReservedString()    {}
@@ -3155,13 +3231,17 @@ var NotObj = newNotObjT()
 func newNotObjT() *NotObjT {
 	return &NotObjT{parser_parse_ast_keyword_tokBase{
 		token:       "!",
-		sigs:        parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Bool()))),
+		sigs:        nil,
 		leftPad:     rt.None[RNode](),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.None[RNode](),
 		requirePure: false,
 	}}
+}
+
+func (*NotObjT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_sigs(parser_parse_ast_keyword_sub(parser_parse_ast_keyword_entry(POpAppObj.PArgS(0), TypeHelper.Bool()), parser_parse_ast_keyword_entry(POpAppObj.PResS(), TypeHelper.Bool())))
 }
 func (*NotObjT) Is_POperator()          {}
 func (*NotObjT) Is_PReservedString()    {}
@@ -3452,13 +3532,17 @@ var In = newInT()
 func newInT() *InT {
 	return &InT{parser_parse_ast_keyword_tokBase{
 		token:       "in",
-		sigs:        parser_parse_ast_keyword_inOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   true,
 		rightGroup:  true,
 		rightPad:    rt.Some[RNode](NewRLine()),
 		requirePure: false,
 	}}
+}
+
+func (*InT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_inOpSignatures()
 }
 func (*InT) Is_PBinaryOp()           {}
 func (*InT) Is_PCollectionOp()       {}
@@ -3484,13 +3568,17 @@ var Union = newUnionT()
 func newUnionT() *UnionT {
 	return &UnionT{parser_parse_ast_keyword_tokBase{
 		token:       "union",
-		sigs:        parser_parse_ast_keyword_setToSetOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*UnionT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_setToSetOpSignatures()
 }
 func (*UnionT) Is_PBinaryOp()          {}
 func (*UnionT) Is_PCollectionOp()      {}
@@ -3514,13 +3602,17 @@ var Intersection = newIntersectionT()
 func newIntersectionT() *IntersectionT {
 	return &IntersectionT{parser_parse_ast_keyword_tokBase{
 		token:       "intersection",
-		sigs:        parser_parse_ast_keyword_setToSetOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*IntersectionT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_setToSetOpSignatures()
 }
 func (*IntersectionT) Is_PBinaryOp()          {}
 func (*IntersectionT) Is_PCollectionOp()      {}
@@ -3544,13 +3636,17 @@ var Setminus = newSetminusT()
 func newSetminusT() *SetminusT {
 	return &SetminusT{parser_parse_ast_keyword_tokBase{
 		token:       "setminus",
-		sigs:        parser_parse_ast_keyword_setToSetOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*SetminusT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_setToSetOpSignatures()
 }
 func (*SetminusT) Is_PBinaryOp()          {}
 func (*SetminusT) Is_PCollectionOp()      {}
@@ -3574,13 +3670,17 @@ var Subset = newSubsetT()
 func newSubsetT() *SubsetT {
 	return &SubsetT{parser_parse_ast_keyword_tokBase{
 		token:       "subset",
-		sigs:        parser_parse_ast_keyword_subsetOpSignatures(),
+		sigs:        nil,
 		leftPad:     rt.Some[RNode](NewRLine()),
 		rightNest:   false,
 		rightGroup:  false,
 		rightPad:    rt.Some[RNode](NewRSpace()),
 		requirePure: false,
 	}}
+}
+
+func (*SubsetT) Signatures() []PTypeSubstitution {
+	return parser_parse_ast_keyword_subsetOpSignatures()
 }
 func (*SubsetT) Is_PBinaryOp()          {}
 func (*SubsetT) Is_PCollectionOp()      {}
