@@ -10,6 +10,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
@@ -47,8 +48,8 @@ type SeqActor struct {
 func NewSeqActor(jid *VerJobId, logger *logging.Logger) *SeqActor {
 	return &SeqActor{jid: jid, logger: logger, msgPromise: core.NewPromise[[]silver.Message]()}
 }
-func (a *SeqActor) Messages() []silver.Message     { return a.messages }
-func (a *SeqActor) SetMessages(v []silver.Message) { a.messages = v }
+func (a *SeqActor) Messages() []silver.Message     { return slices.Clone(a.messages) }
+func (a *SeqActor) SetMessages(v []silver.Message) { a.messages = slices.Clone(v) }
 
 func (a *SeqActor) Receive(ctx ActorContext, msg any) bool {
 	switch m := msg.(type) {
@@ -60,7 +61,7 @@ func (a *SeqActor) Receive(ctx ActorContext, msg any) bool {
 	case *StatusSuccessT:
 		// Success is sent when the stream is completed
 		a.logger.Trace(fmt.Sprintf("SeqActor(JID %d) has successfully completed receiving messages", a.jid.Id()))
-		a.completeMsgPromise(a.messages, nil)
+		a.completeMsgPromise(slices.Clone(a.messages), nil)
 	case *StatusFailure:
 		a.logger.Trace(fmt.Sprintf("SeqActor(JID %d) has failed receiving all messages: %s", a.jid.Id(), rt.Str(m.Cause())))
 		a.completeMsgPromise(nil, m.Cause())
