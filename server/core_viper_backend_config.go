@@ -10,6 +10,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -40,14 +41,14 @@ type SiliconConfig struct {
 }
 
 func NewSiliconConfig(partialCommandLine []string) *SiliconConfig {
-	return &SiliconConfig{partialCommandLine: partialCommandLine, backend_name: "silicon"}
+	return &SiliconConfig{partialCommandLine: slices.Clone(partialCommandLine), backend_name: "silicon"}
 }
 func (*SiliconConfig) Is_ViperBackendConfig()         {}
 func (s *SiliconConfig) Backend_name() string         { return s.backend_name }
-func (s *SiliconConfig) PartialCommandLine() []string { return s.partialCommandLine }
+func (s *SiliconConfig) PartialCommandLine() []string { return slices.Clone(s.partialCommandLine) }
 func (s *SiliconConfig) ToList() []string             { return ViperBackendConfig_ToList(s) }
 func (*SiliconConfig) ProductPrefix() string          { return "SiliconConfig" }
-func (s *SiliconConfig) ProductElements() []any       { return []any{s.partialCommandLine} }
+func (s *SiliconConfig) ProductElements() []any       { return []any{s.PartialCommandLine()} }
 
 type CarbonConfig struct {
 	partialCommandLine []string
@@ -55,14 +56,14 @@ type CarbonConfig struct {
 }
 
 func NewCarbonConfig(partialCommandLine []string) *CarbonConfig {
-	return &CarbonConfig{partialCommandLine: partialCommandLine, backend_name: "carbon"}
+	return &CarbonConfig{partialCommandLine: slices.Clone(partialCommandLine), backend_name: "carbon"}
 }
 func (*CarbonConfig) Is_ViperBackendConfig()         {}
 func (s *CarbonConfig) Backend_name() string         { return s.backend_name }
-func (s *CarbonConfig) PartialCommandLine() []string { return s.partialCommandLine }
+func (s *CarbonConfig) PartialCommandLine() []string { return slices.Clone(s.partialCommandLine) }
 func (s *CarbonConfig) ToList() []string             { return ViperBackendConfig_ToList(s) }
 func (*CarbonConfig) ProductPrefix() string          { return "CarbonConfig" }
-func (s *CarbonConfig) ProductElements() []any       { return []any{s.partialCommandLine} }
+func (s *CarbonConfig) ProductElements() []any       { return []any{s.PartialCommandLine()} }
 
 type CustomConfig struct {
 	partialCommandLine []string
@@ -70,14 +71,14 @@ type CustomConfig struct {
 }
 
 func NewCustomConfig(partialCommandLine []string, backend_name string) *CustomConfig {
-	return &CustomConfig{partialCommandLine: partialCommandLine, backend_name: backend_name}
+	return &CustomConfig{partialCommandLine: slices.Clone(partialCommandLine), backend_name: backend_name}
 }
 func (*CustomConfig) Is_ViperBackendConfig()         {}
 func (s *CustomConfig) Backend_name() string         { return s.backend_name }
-func (s *CustomConfig) PartialCommandLine() []string { return s.partialCommandLine }
+func (s *CustomConfig) PartialCommandLine() []string { return slices.Clone(s.partialCommandLine) }
 func (s *CustomConfig) ToList() []string             { return ViperBackendConfig_ToList(s) }
 func (*CustomConfig) ProductPrefix() string          { return "CustomConfig" }
-func (s *CustomConfig) ProductElements() []any       { return []any{s.partialCommandLine, s.backend_name} }
+func (s *CustomConfig) ProductElements() []any       { return []any{s.PartialCommandLine(), s.backend_name} }
 
 type ViperBackendConfigObjT struct{ _ byte }
 
