@@ -69,12 +69,12 @@ func (x *Adt) ExtensionSubnodes() []Node {
 
 // Check is override lazy val check: Seq[ConsistencyError].
 func (x *Adt) Check() []*ConsistencyError {
-	return x.check.Get(func() []*ConsistencyError {
+	return slices.Clone(x.check.Get(func() []*ConsistencyError {
 		if len(x.constructors) == 0 {
 			return []*ConsistencyError{NewConsistencyError(fmt.Sprintf("ADT %s must have at least one constructor.", x.name), x.pos)}
 		}
 		return nil
-	})
+	}))
 }
 
 // PrettyPrint is override def prettyPrint: PrettyPrintPrimitives#Cont.
@@ -236,12 +236,12 @@ func (x *AdtType) TypVarsMap() rt.Map[*TypeVar, Type]        { return x.typVarsM
 
 // Check is override lazy val check: Seq[ConsistencyError].
 func (x *AdtType) Check() []*ConsistencyError {
-	return x.check.Get(func() []*ConsistencyError {
+	return slices.Clone(x.check.Get(func() []*ConsistencyError {
 		if !rt.Equal(rt.SetOf(x.typeParameters...), x.typVarsMap.KeySet()) {
 			return []*ConsistencyError{NewConsistencyError(fmt.Sprintf("%s doesn't equal %s", rt.Str(rt.SetOf(x.typeParameters...)), rt.Str(x.typVarsMap.KeySet())), NoPosition)}
 		}
 		return nil
-	})
+	}))
 }
 
 // Substitute is override def substitute(newTypVarsMap: Map[TypeVar, Type]): Type:
@@ -339,9 +339,9 @@ func (x *AdtConstructorApp) Typ() Type                         { return x.typ_ }
 
 // Check is override lazy val check: Seq[ConsistencyError] = args.flatMap(Consistency.checkPure).
 func (x *AdtConstructorApp) Check() []*ConsistencyError {
-	return x.check.Get(func() []*ConsistencyError {
+	return slices.Clone(x.check.Get(func() []*ConsistencyError {
 		return rt.FlatMap(x.args, func(e Exp) []*ConsistencyError { return Consistency.CheckPure(e) })
-	})
+	}))
 }
 
 // PrettyPrint is override def prettyPrint.
@@ -447,9 +447,9 @@ func (x *AdtDestructorApp) Typ() Type                         { return x.typ_ }
 
 // Check is override lazy val check: Seq[ConsistencyError] = Consistency.checkPure(rcv).
 func (x *AdtDestructorApp) Check() []*ConsistencyError {
-	return x.check.Get(func() []*ConsistencyError {
+	return slices.Clone(x.check.Get(func() []*ConsistencyError {
 		return Consistency.CheckPure(x.rcv)
-	})
+	}))
 }
 
 // PrettyPrint is override def prettyPrint: PrettyPrintPrimitives#Cont = show(rcv) <> "." <> name.
@@ -555,9 +555,9 @@ func (x *AdtDiscriminatorApp) ErrT() ErrorTrafo                  { return x.errT
 
 // Check is override lazy val check: Seq[ConsistencyError] = Consistency.checkPure(rcv).
 func (x *AdtDiscriminatorApp) Check() []*ConsistencyError {
-	return x.check.Get(func() []*ConsistencyError {
+	return slices.Clone(x.check.Get(func() []*ConsistencyError {
 		return Consistency.CheckPure(x.rcv)
-	})
+	}))
 }
 
 // Typ is override def typ: Type = Bool.
