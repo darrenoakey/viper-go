@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -137,6 +138,7 @@ type SortBasedIdentifier struct {
 }
 
 func NewSortBasedIdentifier(template string, sorts []Sort) *SortBasedIdentifier {
+	sorts = slices.Clone(sorts)
 	args := make([]any, 0, len(sorts))
 	for _, s := range sorts {
 		args = append(args, rt.Str(s))
@@ -147,7 +149,7 @@ func NewSortBasedIdentifier(template string, sorts []Sort) *SortBasedIdentifier 
 }
 
 func (x *SortBasedIdentifier) Template() string { return x.template }
-func (x *SortBasedIdentifier) Sorts() []Sort    { return x.sorts }
+func (x *SortBasedIdentifier) Sorts() []Sort    { return slices.Clone(x.sorts) }
 func (x *SortBasedIdentifier) Name() string     { return x.name }
 func (*SortBasedIdentifier) Is_Identifier()     {}
 
@@ -171,7 +173,7 @@ func (x *SortBasedIdentifier) WithSuffix2(separator string, suffix string) *Suff
 // String: override val toString: String = name
 func (x *SortBasedIdentifier) String() string         { return x.name }
 func (*SortBasedIdentifier) ProductPrefix() string    { return "SortBasedIdentifier" }
-func (x *SortBasedIdentifier) ProductElements() []any { return []any{x.template, x.sorts} }
+func (x *SortBasedIdentifier) ProductElements() []any { return []any{x.template, slices.Clone(x.sorts)} }
 
 // IdentifierFactory: trait IdentifierFactory { def separator: String; def fresh(name: String): Identifier }
 type IdentifierFactory interface {
