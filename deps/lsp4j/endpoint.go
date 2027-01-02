@@ -72,6 +72,30 @@ type ResponseError struct {
 	data    any
 }
 
+// Original JSON-RPC 0.20.1 ResponseError metadata source SHA-256
+// ba618adc6071b50e7c36ae3ee43083a5937983499aff6e806f83b64a59d8e79f.
+// These direct data operations do not transmit or handle an error. The
+// existing message string represents the non-null String domain, the code
+// uses canonical Java Int values, and data remains an opaque reference.
+func NewResponseError(code int, message string, data any) *ResponseError {
+	return &ResponseError{code: code, message: message, data: data}
+}
+func NewResponseErrorWithCode(code *ResponseErrorCode, message string, data any) *ResponseError {
+	if code == nil {
+		throw(nullPointer, "")
+	}
+	return NewResponseError(code.GetValue(), message, data)
+}
+func (e *ResponseError) SetCode(value int) { e.code = value }
+func (e *ResponseError) SetCodeEnum(value *ResponseErrorCode) {
+	if value == nil {
+		throw(nullPointer, "")
+	}
+	e.SetCode(value.GetValue())
+}
+func (e *ResponseError) SetMessage(value string) { e.message = value }
+func (e *ResponseError) SetData(value any) { e.data = value }
+
 func (e *ResponseError) GetCode() int       { return e.code }
 func (e *ResponseError) GetMessage() string { return e.message }
 

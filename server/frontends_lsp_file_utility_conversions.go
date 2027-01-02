@@ -108,7 +108,7 @@ func (*FoldingRangeTranslatorT) Translate(fold *FoldingRange, i struct{}) *lsp4j
 		fr.SetStartCharacter(range_.Start.Character)
 	}
 	if !fold.IgnoreEndColumn() {
-		fr.SetEndCharacter(range_.End.Character - 1)
+		fr.SetEndCharacter(int(int32(range_.End.Character) - 1))
 	}
 	fr.SetKind(fold.Kind())
 	return fr
@@ -226,12 +226,13 @@ func (*SemanticHighlightTranslatorT) Translate2(tokens []*SemanticHighlight, i s
 			if start.Line != prev.Line {
 				prev.Character = 0
 			}
-			length := pos.End_().Column() - pos.Start().Column()
-			line, column := start.Line-prev.Line, start.Character-prev.Character
-			prev.Line = prev.Line + line
-			prev.Character = prev.Character + column
+			// Scala Int arithmetic and JVM shift widths are signed 32-bit.
+			length := int(int32(pos.End_().Column()) - int32(pos.Start().Column()))
+			line, column := int(int32(start.Line)-int32(prev.Line)), int(int32(start.Character)-int32(prev.Character))
+			prev.Line = int(int32(prev.Line) + int32(line))
+			prev.Character = int(int32(prev.Character) + int32(column))
 
-			mod := rt.FoldLeft(modifiers, 0, func(acc int, m *rt.EnumValue) int { return acc | (1 << m.Id()) })
+			mod := rt.FoldLeft(modifiers, 0, func(acc int, m *rt.EnumValue) int { return int(int32(uint32(acc) | (uint32(1) << (uint32(m.Id()) & 31)))) })
 			result = append(result, NewLsp4jSemanticHighlight(line, column, length, typ.Id(), mod))
 		}
 	}
@@ -258,14 +259,14 @@ func (*SignatureHelpTranslatorT) Translate(sh *SignatureHelp_SignatureHelp, i bo
 		length := len(fileContentUTF16(h.Text()))
 		if h.IsArgument() {
 			pi := lsp4j.NewParameterInformation()
-			pos := rt.T2(offset, offset+length)
+			pos := rt.T2(offset, int(int32(offset)+int32(length)))
 			pi.SetLabel(rt.Right[string](pos))
 			h.Documentation().Foreach(func(d string) {
 				pi.SetDocumentation(rt.Right[string](lsp4j.NewMarkupContent("markdown", d)))
 			})
 			parameters = append(parameters, pi)
 		}
-		offset += length
+		offset = int(int32(offset) + int32(length))
 	}
 	si.SetParameters(parameters)
 	return si
@@ -351,7 +352,7 @@ func (*SuggestionScopeRangeTranslatorT) Translate(ssr *SuggestionScopeRange, i b
 func (*SuggestionScopeRangeTranslatorT) Translate2(ssrs []*SuggestionScopeRange, i boundRangeKey, log *logging.Logger) []SuggestionScope {
 	ordering := func(ssr *SuggestionScopeRange) (int, int) {
 		start, end := ssr.Range().Start(), ssr.Range().End_()
-		return end.Line() - start.Line(), end.Column() - start.Column()
+		return int(int32(end.Line()) - int32(start.Line())), int(int32(end.Column()) - int32(start.Column()))
 	}
 	// minByOption keeps the first of several minimal elements.
 	var min_ SuggestionScope = MemberScope

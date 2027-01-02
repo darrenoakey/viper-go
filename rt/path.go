@@ -20,7 +20,12 @@ type Path struct {
 }
 
 // in is the path s of the same file system.
-func (p *Path) in(s string) *Path { return &Path{pathNorm(s), p.fs} }
+func (p *Path) in(s string) *Path {
+	if p.fs != nil {
+		return p.fs.GetPath(s)
+	}
+	return NewNioPath(s)
+}
 
 func pathNorm(s string) string {
 	var b strings.Builder
@@ -52,16 +57,17 @@ func (p *Path) Equals(o any) bool {
 	q, ok := o.(*Path)
 	return ok && q != nil && p.p == q.p && p.fs == q.fs
 }
-func (p *Path) HashCode() int32 { return hashString(p.p) }
+func (p *Path) HashCode() int32 {
+	if p.fs != nil {
+		return zipPathHash(p.p)
+	}
+	return hashString(p.p)
+}
 func (p *Path) Resolve(s string) *Path {
-	o := p.in(s)
-	if o.IsAbsolute() || p.p == "" {
-		return o
+	if p.fs != nil {
+		return p.zipResolveString(s)
 	}
-	if o.p == "" {
-		return p
-	}
-	return p.in(p.p + "/" + o.p)
+	return p.unixResolveString(s)
 }
 func (p *Path) ResolveSibling(s string) *Path {
 	parent := p.GetParent()
@@ -71,69 +77,66 @@ func (p *Path) ResolveSibling(s string) *Path {
 	return parent.Resolve(s)
 }
 
-// Normalize removes "." and resolvable ".." names lexically.
+// Normalize removes redundant dot names using the owning Path provider.
 func (p *Path) Normalize() *Path {
-	abs := p.IsAbsolute()
-	var out []string
-	for _, n := range strings.Split(p.p, "/") {
-		switch {
-		case n == "" || n == ".":
-		case n == ".." && len(out) > 0 && out[len(out)-1] != "..":
-			out = out[:len(out)-1]
-		case n == ".." && abs:
-		default:
-			out = append(out, n)
-		}
+	if p.fs != nil {
+		return p.zipNormalizePath()
 	}
-	s := strings.Join(out, "/")
-	if abs {
-		s = "/" + s
-	}
-	return &Path{s, p.fs}
+	return p.unixNormalizePath()
 }
 func (p *Path) ToAbsolutePath() *Path {
 	if p.IsAbsolute() {
 		return p
 	}
 	if p.fs != nil {
-		return p.in("/" + p.p)
+		return p.zipAbsolutePath()
 	}
 	wd, err := os.Getwd()
 	if err != nil {
 		panic(NewIOException(err.Error()))
 	}
-	return NewPath(wd).Resolve(p.p)
+	return &Path{p: unixResolveBytes(NewPath(wd).p, p.p)}
 }
 
 // GetFileName is nil when the path has no name component (the root).
 func (p *Path) GetFileName() *Path {
-	if p.p == "/" {
-		return nil
+	if p.fs != nil {
+		return p.zipFileName()
 	}
-	return &Path{p.p[strings.LastIndexByte(p.p, '/')+1:], p.fs}
+	return p.unixFileName()
 }
 
 // GetParent is nil when there is no parent component.
 func (p *Path) GetParent() *Path {
-	i := strings.LastIndexByte(p.p, '/')
-	switch {
-	case i < 0 || p.p == "/":
-		return nil
-	case i == 0:
-		return &Path{"/", p.fs}
-	}
-	return &Path{p.p[:i], p.fs}
-}
-func (p *Path) IsAbsolute() bool  { return strings.HasPrefix(p.p, "/") }
-func (p *Path) Exists() bool      { _, err := p.stat(); return err == nil }
-func (p *Path) IsDirectory() bool { fi, err := p.stat(); return err == nil && fi.IsDir() }
-func (p *Path) IsFile() bool      { fi, err := p.stat(); return err == nil && fi.Mode().IsRegular() }
-
-func (p *Path) stat() (fs.FileInfo, error) {
 	if p.fs != nil {
-		return p.fs.stat(p.p)
+		return p.zipParentPath()
 	}
-	return os.Stat(p.p)
+	return p.unixParentPath()
+}
+func (p *Path) IsAbsolute() bool { return strings.HasPrefix(p.p, "/") }
+func (p *Path) Exists() bool {
+	if p.fs != nil {
+		_, exists := p.fs.metadata(p.p)
+		return exists
+	}
+	_, err := os.Stat(p.p)
+	return err == nil
+}
+func (p *Path) IsDirectory() bool {
+	if p.fs != nil {
+		directory, exists := p.fs.metadata(p.p)
+		return exists && directory
+	}
+	fi, err := os.Stat(p.p)
+	return err == nil && fi.IsDir()
+}
+func (p *Path) IsFile() bool {
+	if p.fs != nil {
+		directory, exists := p.fs.metadata(p.p)
+		return exists && !directory
+	}
+	fi, err := os.Stat(p.p)
+	return err == nil && fi.Mode().IsRegular()
 }
 
 // FileNotFoundException is java.io.FileNotFoundException.

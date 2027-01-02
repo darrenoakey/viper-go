@@ -11,6 +11,7 @@ package silver
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -184,16 +185,46 @@ type layoutSeq struct {
 	tail *layoutSeq
 }
 
-// layoutLength is String.length, which counts UTF-16 code units.
+// layoutLength is the pinned pretty-printer's String.length. Count
+// valid UTF-8 plus the existing file-content reversible representation of
+// isolated UTF-16 surrogate units (their three-byte WTF-8 sequence is one
+// Java char, not three invalid UTF-8 bytes). Other malformed native bytes
+// retain their previous Go replacement-unit count. This pure width metric
+// does not change the text, Char conversion, concatenation, or any codec.
+// OpenJDK 11+28 String.java SHA-256
+// f9061e7f91c87728adc6a8d40056fbc08f705b2e43f584ec6a04f05f30ade3aa.
 func layoutLength(s Layout) int {
 	n := 0
-	for _, r := range s {
+	for i := 0; i < len(s); {
+		if i+2 < len(s) && s[i] == 0xed && s[i+1] >= 0xa0 && s[i+1] <= 0xbf && s[i+2]&0xc0 == 0x80 {
+			n++
+			i += 3
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
 		if r > 0xFFFF {
 			n++
 		}
 		n++
+		i += size
 	}
 	return n
+}
+
+// The pinned Scala pretty-printer uses Int for Width, Indent, Position
+// and Remaining. Preserve signed 32-bit arithmetic at each source operation;
+// canonical Scala Int inputs only. Source PrettyPrinter.scala SHA-256
+// eb9fb69ac8d82f666e52c8b3fbbfe877534defd7c01010630b1726642c01fefc.
+func prettyWidthAdd(a, b int) int { return int(int32(a) + int32(b)) }
+func prettyWidthSub(a, b int) int { return int(int32(a) - int32(b)) }
+
+// Scala 2.13.18 StringOps.* returns empty for n <= 0, rather than panicking.
+// StringOps.scala SHA-256 e3eaded1b29d8fa44ec7c7525352401b68f5b7df9d2530fa85f221d59e0d2396.
+func prettyIndentSpaces(n int) string {
+	if n <= 0 {
+		return ""
+	}
+	return strings.Repeat(" ", n)
 }
 
 // PrettyPrintPrimitives is the trait PrettyPrintPrimitives: the primitive document combinators.
@@ -246,7 +277,7 @@ func PrettyPrintPrimitives_Scan(l int, out OutGroup, c TreeCont) Bounce {
 			return func(dq Dq) Bounce {
 				if len(dq) == 0 {
 					return NewCall(func() Bounce {
-						return Bounce_FlatMap(c(p+l)(Dq{}), func(t any) Bounce {
+						return Bounce_FlatMap(c(prettyWidthAdd(p, l))(Dq{}), func(t any) Bounce {
 							return out(false)(t.(Out))
 						})
 					})
@@ -262,7 +293,7 @@ func PrettyPrintPrimitives_Scan(l int, out OutGroup, c TreeCont) Bounce {
 						})
 					}
 				}
-				return PrettyPrintPrimitives_Prune(c)(p + l)(append(append(Dq{}, dq[:len(dq)-1]...), rt.T2(s, outThenGrp)))
+				return PrettyPrintPrimitives_Prune(c)(prettyWidthAdd(p, l))(append(append(Dq{}, dq[:len(dq)-1]...), rt.T2(s, outThenGrp)))
 			}
 		}
 	})
@@ -289,7 +320,7 @@ func PrettyPrintPrimitives_Leave(c TreeCont) TreeCont {
 				return func(c0 Out) Bounce {
 					var inner Out = func(r Remaining) Bounce {
 						return NewCall(func() Bounce {
-							return Bounce_FlatMap(grp1(p <= s1+r)(c0), func(t any) Bounce {
+							return Bounce_FlatMap(grp1(p <= prettyWidthAdd(s1, r))(c0), func(t any) Bounce {
 								return t.(Out)(r)
 							})
 						})
@@ -315,7 +346,7 @@ func PrettyPrintPrimitives_Prune(c TreeCont) TreeCont {
 					})
 				}
 				s, grp := dq[0].F1, dq[0].F2
-				if p > s+r {
+				if p > prettyWidthAdd(s, r) {
 					return NewCall(func() Bounce {
 						return Bounce_FlatMap(PrettyPrintPrimitives_Prune(c)(p)(dq[1:]), func(t any) Bounce {
 							return Bounce_FlatMap(grp(false)(t.(Out)), func(t2 any) Bounce {
@@ -364,7 +395,7 @@ func PrettyPrintPrimitives_Text(t string) Cont {
 				return PrettyPrintPrimitives_Step(func() Out {
 					return func(r Remaining) Bounce {
 						return NewCall(func() Bounce {
-							return Bounce_Map(c(r-l), func(t2 any) any {
+							return Bounce_Map(c(prettyWidthSub(r, l)), func(t2 any) any {
 								return &layoutSeq{t, t2.(*layoutSeq)}
 							})
 						})
@@ -385,14 +416,14 @@ func PrettyPrintPrimitives_Line(repl Layout) Cont {
 				return NewDone(func(r Remaining) Bounce {
 					if h {
 						return NewCall(func() Bounce {
-							return Bounce_Map(c(r-layoutLength(repl)), func(t any) any {
+							return Bounce_Map(c(prettyWidthSub(r, layoutLength(repl))), func(t any) any {
 								return &layoutSeq{repl, t.(*layoutSeq)}
 							})
 						})
 					}
 					return NewCall(func() Bounce {
-						return Bounce_Map(c(w-i), func(t any) any {
-							return &layoutSeq{"\n", &layoutSeq{strings.Repeat(" ", i), t.(*layoutSeq)}}
+						return Bounce_Map(c(prettyWidthSub(w, i)), func(t any) any {
+							return &layoutSeq{"\n", &layoutSeq{prettyIndentSpaces(i), t.(*layoutSeq)}}
 						})
 					})
 				})
@@ -425,7 +456,7 @@ func PrettyPrintPrimitives_Group(d Cont) Cont {
 // PrettyPrintPrimitives_Nest is `def nest(j: Indent, d: Cont): Cont`.
 func PrettyPrintPrimitives_Nest(j int, d Cont) Cont {
 	return func(iw IW) func(TreeCont) Bounce {
-		return contApply(d, IW{I: iw.I + j, W: iw.W})
+		return contApply(d, IW{I: prettyWidthAdd(iw.I, j), W: iw.W})
 	}
 }
 
@@ -826,7 +857,10 @@ func (b *BracketPrettyPrinterBase) Bracket(inner PrettyOperatorExpression, outer
 	return pr.Parens(d)
 }
 
-// Noparens: decides whether parentheses are needed.
+// Noparens: decides whether parentheses are needed. The original Scala
+// lazy fi/fo and short-circuit && force the outer Fixity only on an
+// equal-priority matching infix branch or the NonAssociative branch.
+// PrettyPrinter.scala SHA-256 eb9fb69ac8d82f666e52c8b3fbbfe877534defd7c01010630b1726642c01fefc.
 func (b *BracketPrettyPrinterBase) Noparens(inner PrettyOperatorExpression, outer PrettyOperatorExpression, side Associativity) bool {
 	pi := inner.Priority()
 	po := outer.Priority()
@@ -834,17 +868,16 @@ func (b *BracketPrettyPrinterBase) Noparens(inner PrettyOperatorExpression, oute
 		return true
 	}
 	fi := inner.Fixity()
-	fo := outer.Fixity()
 	switch side.(type) {
 	case *LeftAssociativeT:
 		if _, ok := fi.(*PostfixT); ok {
 			return true
 		}
 		if infi, ok := fi.(*Infix); ok {
-			if _, ok := infi.Assoc().(*LeftAssociativeT); ok {
-				if info, ok2 := fo.(*Infix); ok2 {
+			if _, ok := infi.Assoc().(*LeftAssociativeT); ok && pi == po {
+				if info, ok2 := outer.Fixity().(*Infix); ok2 {
 					if _, ok3 := info.Assoc().(*LeftAssociativeT); ok3 {
-						return pi == po
+						return true
 					}
 				}
 			}
@@ -854,16 +887,16 @@ func (b *BracketPrettyPrinterBase) Noparens(inner PrettyOperatorExpression, oute
 			return true
 		}
 		if infi, ok := fi.(*Infix); ok {
-			if _, ok := infi.Assoc().(*RightAssociativeT); ok {
-				if info, ok2 := fo.(*Infix); ok2 {
+			if _, ok := infi.Assoc().(*RightAssociativeT); ok && pi == po {
+				if info, ok2 := outer.Fixity().(*Infix); ok2 {
 					if _, ok3 := info.Assoc().(*RightAssociativeT); ok3 {
-						return pi == po
+						return true
 					}
 				}
 			}
 		}
 	case *NonAssociativeT:
-		return rt.Equal(fi, fo)
+		return rt.Equal(fi, outer.Fixity())
 	}
 	return false
 }
@@ -992,11 +1025,16 @@ func (x *FastPrettyPrinterT) ShowMember(m Member) Cont {
 				aPosts = append(aPosts, e)
 			}
 		}
+		// In the source group(text("method") ... showVars(formalArgs) <>
+		// { if (...) ... showVars(formalReturns) }), the formal argument
+		// document is constructed before the optional returns document.
+		// Preserve this pure document construction order.
+		head := ContCat(ContPlus(x.Text("method"), x.Text(v.Name())), PrettyPrintPrimitives_Nest(x.DefaultIndent(), x.Parens(x.ShowVars(v.FormalArgs()))))
 		returns := PrettyPrintPrimitives_Nil
 		if len(v.FormalReturns()) > 0 {
 			returns = PrettyPrintPrimitives_Nest(x.DefaultIndent(), ContPlus(ContCat(x.Line2(), x.Text("returns")), x.Parens(x.ShowVars(rt.Up[AnyLocalVarDecl](v.FormalReturns())))))
 		}
-		head := PrettyPrintPrimitives_Group(ContCat(ContCat(ContPlus(x.Text("method"), x.Text(v.Name())), PrettyPrintPrimitives_Nest(x.DefaultIndent(), x.Parens(x.ShowVars(v.FormalArgs())))), returns))
+		head = PrettyPrintPrimitives_Group(ContCat(head, returns))
 		contracts := PrettyPrintPrimitives_Nest(x.DefaultIndent(), ContCat(ContCat(
 			x.ShowContracts("requires", aPres),
 			x.ShowContracts("ensures", aPosts)),
@@ -1577,17 +1615,20 @@ func (x *FastPrettyPrinterT) ShowPrettyUnaryExp(u PrettyUnaryExpression) Cont {
 
 // ShowPrettyBinaryExp shows a binary operator expression.
 func (x *FastPrettyPrinterT) ShowPrettyBinaryExp(b PrettyBinaryExpression) Cont {
+	// Bind the source match scrutinee once for either branch.
+	left := b.Left()
 	var ld Cont
-	if l, ok := b.Left().(PrettyOperatorExpression); ok {
+	if l, ok := left.(PrettyOperatorExpression); ok {
 		ld = x.Bracket(l, b, LeftAssociative)
 	} else {
-		ld = x.ToParenDoc(b.Left())
+		ld = x.ToParenDoc(left)
 	}
+	right := b.Right()
 	var rd Cont
-	if r, ok := b.Right().(PrettyOperatorExpression); ok {
+	if r, ok := right.(PrettyOperatorExpression); ok {
 		rd = x.Bracket(r, b, RightAssociative)
 	} else {
-		rd = x.ToParenDoc(b.Right())
+		rd = x.ToParenDoc(right)
 	}
 	return PrettyPrintPrimitives_Group(ContCatLinebreak(ContPlus(ld, x.Text(b.Op())), rd))
 }

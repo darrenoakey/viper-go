@@ -37,6 +37,7 @@ These packages replace JVM libraries. No library archive is included.
 | `fastparse` | fastparse 2.2.2 | MIT | `fastparse-MIT.txt` |
 | `liftjson` | lift-json 3.5.0 | Apache 2.0 | `Apache-2.0.txt` |
 | `lsp4j` | LSP4J 0.20.1 | EPL 2.0 or BSD 3-Clause (EDL 1.0) | `lsp4j-EPL-2.0-and-EDL-1.0.txt` |
+| `lsp4j/data.go` (Iterable format) | Xbase lib 2.28.0, `ToStringBuilder.java` SHA-256 `6e3c4d539a3be4019050becc873400a88665b833e1a5d752c085536fc5df7d67` | EPL 2.0 | `EPL-2.0.txt` |
 | `lsp4j/reader.go`, part of `lsp4j/codec.go` | Gson 2.10.1 | Apache 2.0 | `Apache-2.0.txt` |
 | `scallop` | Scallop 4.0.4 | MIT | `scallop-MIT.txt` |
 | `z3` | Java API of Z3 4.16.0 | MIT | `z3-MIT.txt` |
@@ -44,6 +45,16 @@ These packages replace JVM libraries. No library archive is included.
 | `logging/appender_*.go`, `logging/status*.go`, part of `logging/logging.go` | Logback 1.2.3 | EPL 1.0 (also offered under LGPL 2.1) | `EPL-1.0.txt` |
 
 Two server files are of the same kind: `server/vsi_source_queue.go`, from Akka Streams 2.6.10, and `server/core/actor.go`, from Akka Actor 2.6.10, both Apache 2.0.
+
+The `rt/unix_path_norm.go` source translates the lexical default [OpenJDK 11 UnixPath](https://github.com/openjdk/jdk/blob/jdk-11%2B28/src/java.base/unix/classes/sun/nio/fs/UnixPath.java) name-offset/normalization/parent/filename/raw resolve and UnixFileSystem String constructor subset, tag `jdk-11+28`, under GPL version 2 only with the Classpath exception. See `licenses/openjdk-11-GPL2-Classpath.txt`.
+
+The `rt/zip_metadata_index.go` source translates the read-only Exists/IsDirectory/IsFile inode metadata subset of [OpenJDK 11 ZipFileSystem](https://github.com/openjdk/jdk/blob/jdk-11%2B28/src/jdk.zipfs/share/classes/jdk/nio/zipfs/ZipFileSystem.java), tag `jdk-11+28`, under GPL version 2 only with the Classpath exception. See `licenses/openjdk-11-GPL2-Classpath.txt`.
+
+The `rt/zip_path_norm.go` source translates the UTF-8 ZIP path construction, resolve, absolute-path, filename, parent, dot-resolution and signed byte-hash subset of OpenJDK 11 ZipPath/ZipCoder and Arrays.hashCode, tag `jdk-11+28`, under GPL version 2 only with the Classpath exception. See `licenses/openjdk-11-GPL2-Classpath.txt`.
+
+The `rt/zip_provider_uri.go` source translates the raw and decoded URI component subset of [OpenJDK 11 ZipFileSystemProvider](https://github.com/openjdk/jdk/blob/jdk-11%2B28/src/jdk.zipfs/share/classes/jdk/nio/zipfs/ZipFileSystemProvider.java) URI, and the validation and raw-byte constructor subset of [UnixUriUtils](https://github.com/openjdk/jdk/blob/jdk-11%2B28/src/java.base/unix/classes/sun/nio/fs/UnixUriUtils.java), tag `jdk-11+28`, under the same GPL version 2 only with the Classpath exception.
+
+The `server/frontends_lsp_jar_uri.go` source translates the ZIP location URI construction subset of [OpenJDK 11 ZipPath](https://github.com/openjdk/jdk/blob/jdk-11%2B28/src/jdk.zipfs/share/classes/jdk/nio/zipfs/ZipPath.java) and [URI](https://github.com/openjdk/jdk/blob/jdk-11%2B28/src/java.base/share/classes/java/net/URI.java), tag `jdk-11+28`, under GPL version 2 only with the Classpath exception. See `licenses/openjdk-11-GPL2-Classpath.txt`.
 
 These are ports or bindings of the parts Viper uses, changed from the originals. `pool` and the rest of `jgrapht` and `logging` are this project's own code under the MPL 2.0, written for the behaviour Viper needs from Commons Pool, the Java standard library and Logback, not translated from their source.
 

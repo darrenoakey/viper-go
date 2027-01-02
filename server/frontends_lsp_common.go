@@ -25,7 +25,10 @@ import (
 func (*CommonT) UriFromString(uri string) *url.URL {
 	component := "path"
 	for i, c := range uri {
-		if strings.ContainsRune(" \"<>\\^`{|}", c) {
+		// URI.scanEscape admits raw non-ASCII only when visible: Java
+		// Character.isSpaceChar and isISOControl must both be false.
+		if strings.ContainsRune(" \"<>\\^`{|}", c) ||
+			commonJavaCharIn(c, commonJavaSpaceChars[:]) || c <= 0x1f || c >= 0x7f && c <= 0x9f {
 			index := len(fileContentUTF16(uri[:i]))
 			panic(rt.NewIllegalArgumentException(fmt.Sprintf("Illegal character in %s at index %d: %s", component, index, uri)))
 		}
@@ -43,7 +46,14 @@ func (*CommonT) UriFromString(uri string) *url.URL {
 }
 
 // UriToPath is java.nio.file.Paths.get(URI) for the default file system provider.
-func (*CommonT) UriToPath(uri *url.URL) *rt.Path {
+func (c *CommonT) UriToPath(uri *url.URL) *rt.Path {
+	return c.uriToPath(uri, uri.Fragment != "", uri.String())
+}
+
+// The actual PathInfo caller retains the original URI spelling. Java URI
+// distinguishes a present-but-empty fragment from an absent fragment;
+// Go url.URL alone cannot represent that distinction.
+func (*CommonT) uriToPath(uri *url.URL, hasRawFragment bool, rawURI string) *rt.Path {
 	if uri.Scheme == "" {
 		panic(rt.NewIllegalArgumentException("Missing scheme"))
 	}
@@ -56,7 +66,7 @@ func (*CommonT) UriToPath(uri *url.URL) *rt.Path {
 	if uri.Host != "" || uri.User != nil {
 		panic(rt.NewIllegalArgumentException("URI has an authority component"))
 	}
-	if uri.Fragment != "" {
+	if hasRawFragment || uri.Fragment != "" {
 		panic(rt.NewIllegalArgumentException("URI has a fragment component"))
 	}
 	if uri.RawQuery != "" || uri.ForceQuery {
@@ -68,17 +78,17 @@ func (*CommonT) UriToPath(uri *url.URL) *rt.Path {
 	if strings.ContainsRune(uri.Path, 0) {
 		panic(rt.NewIllegalArgumentException("Nul character not allowed"))
 	}
-	return rt.NewPath(uri.Path)
+	return rt.DefaultFilePathFromURI(rawURI)
 }
 
 func (*CommonT) FilenameFromUri(uri string) string {
-	return rt.NewPath(uri).GetFileName().String()
+	return rt.NewNioPath(uri).GetFileName().String()
 }
 
 func (*CommonT) ToPosition(pos silver.Position) *LSPPosition {
 	switch lc := pos.(type) {
 	case silver.HasLineColumn:
-		return &LSPPosition{Line: lc.Line() - 1, Character: lc.Column() - 1}
+		return &LSPPosition{Line: int(int32(lc.Line()) - 1), Character: int(int32(lc.Column()) - 1)}
 	case *silver.NoPositionT:
 		return &LSPPosition{Line: 0, Character: 0}
 	case *silver.VirtualPosition:
@@ -100,9 +110,18 @@ func (c *CommonT) ToLocation(sp silver.AbstractSourcePosition) *LSPLocation {
 	return &LSPLocation{URI: commonPathToUri(sp.File()), Range: c.ToRange(sp)}
 }
 
-// commonPathToUri is java.nio.file.Path.toUri().toString() on a Unix file system:
-// the absolute path is percent-encoded and directories get a trailing slash.
+// commonPathToUri is java.nio.file.Path.toUri().toString(), preserving
+// the zip file system of Silver resource paths.
 func commonPathToUri(p *rt.Path) string {
+	if archive, entry, ok := p.ZipURIComponents(); ok {
+		return commonJarPathToUri(archive, entry)
+	}
+	return commonUnixPathToUri(p)
+}
+
+// The Unix provider percent-encodes the absolute path; directories get a
+// trailing slash. The ZIP provider constructs its own opaque jar URI.
+func commonUnixPathToUri(p *rt.Path) string {
 	abs := p.ToAbsolutePath()
 	path := abs.String()
 	var sb strings.Builder

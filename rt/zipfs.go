@@ -4,8 +4,6 @@ package rt
 
 import (
 	"archive/zip"
-	"io/fs"
-	"net/url"
 	"strings"
 	"sync"
 )
@@ -16,6 +14,8 @@ type ZipFileSystem struct {
 	uri    string
 	mu     sync.RWMutex
 	reader *zip.ReadCloser // nil after Close
+	root   *Path // the immutable ZIP file-system root identity
+	index  zipMetadataIndex // admitted central-directory metadata, no entry data
 }
 
 // FileSystemAlreadyExistsException is java.nio.file.FileSystemAlreadyExistsException.
@@ -32,12 +32,8 @@ func zipFileOfURI(uri string) string {
 	if !strings.EqualFold(scheme, "jar") {
 		panic(NewThrowableOf("java.nio.file.ProviderNotFoundException", "Provider \""+scheme+"\" not found"))
 	}
-	rest, _, _ = strings.Cut(rest, "!")
-	u, err := url.Parse(rest)
-	if err != nil || u.Scheme != "file" {
-		panic(NewIllegalArgumentException("URI is not hierarchical"))
-	}
-	return NewPath(u.Path).ToAbsolutePath().Normalize().p
+	rest = zipRawArchiveURI(zipRawSchemeSpecificPart(rest))
+	return DefaultFilePathFromURI(rest).ToAbsolutePath().Normalize().p
 }
 
 // NewThrowableOf builds an exception of a class that has no Go type of its own.
@@ -56,9 +52,22 @@ func NewFileSystem(uri string) *ZipFileSystem {
 	}
 	r, err := zip.OpenReader(file)
 	if err != nil {
+		// archive/zip may return a reader alongside a path-policy error.
+		// Keep the original refusal and close the unadmitted reader.
+		if r != nil {
+			_ = r.Close()
+		}
 		panic(NewIOException(err.Error()))
 	}
-	z := &ZipFileSystem{uri: file, reader: r}
+	index, indexErr := buildZipMetadataIndex(r.File)
+	if indexErr != nil {
+		// The ZIP provider rejects the archive before publishing a file
+		// system. Retire the exact newly opened reader on this failed start.
+		_ = r.Close()
+		panic(indexErr)
+	}
+	z := &ZipFileSystem{uri: file, reader: r, index: index}
+	z.root = &Path{"/", z}
 	zipFileSystems.open[file] = z
 	return z
 }
@@ -93,31 +102,34 @@ func (z *ZipFileSystem) Close() {
 	}
 	_ = z.reader.Close()
 	z.reader = nil
+	z.index = nil // closed paths cannot observe metadata; release native ownership
 	delete(zipFileSystems.open, z.uri)
 }
 
 // GetPath is FileSystem.getPath(name).
-func (z *ZipFileSystem) GetPath(name string) *Path { return &Path{pathNorm(name), z} }
+func (z *ZipFileSystem) GetPath(name string) *Path { return &Path{zipPathNorm(name), z} }
 
-// entry is the name of p in the form that io/fs wants.
-func (z *ZipFileSystem) entry(p string) string {
-	name := strings.TrimPrefix((&Path{"/" + p, z}).Normalize().p, "/")
-	if name == "" {
-		return "."
+// ZipURIComponents exposes the existing archive identity and absolute entry
+// for Path.toUri. It does not open or stat the entry, including after the
+// file system closes; the entry path retains this file system's identity.
+func (p *Path) ZipURIComponents() (archive *Path, entry string, ok bool) {
+	if p.fs == nil {
+		return nil, "", false
 	}
-	return name
+	return NewPath(p.fs.uri), p.ToAbsolutePath().p, true
 }
 
-// stat serves Exists, IsDirectory and IsFile of Path. A closed file system throws ClosedFileSystemException.
-func (z *ZipFileSystem) stat(p string) (fs.FileInfo, error) {
+// metadata serves only Exists/IsDirectory/IsFile, using the ZIP path's
+// resolved absolute byte name and the admitted read-only inode map. It never
+// uses the archive/zip fs.FS path coercion or opens member data. A successful
+// lookup supplies the JDK's directory flag; all other admitted entries are
+// regular files (ZIP symlink/other attributes are false in this JDK provider).
+func (z *ZipFileSystem) metadata(p string) (directory bool, exists bool) {
 	z.mu.RLock()
 	defer z.mu.RUnlock()
-	return fs.Stat(z.opened(), z.entry(p))
-}
-
-func (z *ZipFileSystem) opened() *zip.ReadCloser {
 	if z.reader == nil {
 		panic(NewThrowableOf("java.nio.file.ClosedFileSystemException", ""))
 	}
-	return z.reader
+	directory, exists = z.index[zipAbsoluteResolvedPath(p)]
+	return directory, exists
 }

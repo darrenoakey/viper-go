@@ -100,7 +100,7 @@ func (b *Cvc5ProverStdIO) SetTimeout(timeout rt.Option[int]) {
 }
 
 func (b *Cvc5ProverStdIO) GetProverPath() *rt.Path {
-	return rt.NewPath(VerifierObj.Config().Cvc5Exe())
+	return rt.NewNioPath(VerifierObj.Config().Cvc5Exe())
 }
 
 func (b *Cvc5ProverStdIO) EmitSettings(contents []string) {

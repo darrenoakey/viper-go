@@ -116,7 +116,7 @@ func (b *Z3ProverStdIOBase) SetTimeout(timeout rt.Option[int]) {
 }
 
 func (b *Z3ProverStdIOBase) GetProverPath() *rt.Path {
-	return rt.NewPath(VerifierObj.Config().Z3Exe())
+	return rt.NewNioPath(VerifierObj.Config().Z3Exe())
 }
 
 func (b *Z3ProverStdIOBase) EmitSettings(contents []string) {

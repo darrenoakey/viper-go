@@ -26,7 +26,7 @@ type PathInfo struct {
 func NewPathInfo(file_uri string) *PathInfo {
 	p := &PathInfo{file_uri: file_uri}
 	p.uri = Common.UriFromString(file_uri)
-	p.path = Common.UriToPath(p.uri)
+	p.path = Common.uriToPath(p.uri, strings.Contains(file_uri, "#"), file_uri)
 	p.filename = p.path.GetFileName().String()
 	return p
 }

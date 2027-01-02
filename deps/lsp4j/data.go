@@ -1,5 +1,7 @@
-// SPDX-License-Identifier: EPL-2.0 OR BSD-3-Clause
+// SPDX-License-Identifier: (EPL-2.0 OR BSD-3-Clause) AND EPL-2.0
 // Copyright (c) 2016-2018 TypeFox and others.
+// Copyright (c) 2014, 2018 itemis AG and others.
+// Xbase ToStringBuilder 2.28.0 empty Iterable formatting translated 2027-01-01.
 // Go port or binding of the parts Viper uses, changed from the original: org.eclipse.lsp4j:org.eclipse.lsp4j:0.20.1.
 // See THIRD_PARTY.md and licenses/.
 
@@ -102,7 +104,13 @@ func fieldString(v reflect.Value) string {
 			}
 			out.WriteString("\n  " + indented(fieldString(v.Index(i))))
 		}
-		out.WriteString("\n)")
+		// Xbase ToStringBuilder.serializeIterable emits its closing
+		// newline only after at least one element. The existing slice
+		// representation retains its ArrayList label and null handling.
+		if v.Len() != 0 {
+			out.WriteString("\n")
+		}
+		out.WriteString(")")
 		return out.String()
 	}
 	return rt.Str(v.Interface())

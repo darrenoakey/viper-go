@@ -88,8 +88,9 @@ wrong type is a MessageIssueException.
 Compared with the sources of org.eclipse.lsp4j 0.20.1, org.eclipse.lsp4j.jsonrpc 0.20.1 and Gson 2.10.1,
 by reading. `codec_test.go` covers null fields and unexported fields; nothing else is tested.
 
-* `String()` of the data classes follows Xtext's `ToStringBuilder`, whose source was not available, so its layout is not
-  compared. It leaves out the Java properties that ViperServer never sets, which Java prints as null.
+* `String()` of the data classes follows Xtext's `ToStringBuilder`. The empty Iterable layout is verified against
+  Xbase 2.28.0; represented nonempty lists retain the existing layout. Other layout differences remain unqualified:
+  omitted Java properties, concrete Java collection class names, cycles and identity references.
 * `capabilities` and `options` are not checked against their Java types, and neither are the params of default methods
   that ViperServer does not override: those classes are not in the package.
 * A result is decoded by the caller and not while the response is read, because `Endpoint.Request` does not know its type.
@@ -104,4 +105,5 @@ by reading. `codec_test.go` covers null fields and unexported fields; nothing el
   Malformed UTF-8 may give a different number of replacement characters.
 * A nil list as the result of a request is `[]`, because the Go code does not distinguish it from an empty list.
 * `HashCode` is consistent with `Equals`, but its numbers differ from Java's, because `rt.Hash` differs for strings.
-* `Equals` compares two `WorkspaceEdit` objects including the insertion history of their maps. ViperServer never does this.
+* Represented `WorkspaceEdit` changes-only values compare by URI associations and ordered edit-list values, independent
+  of map insertion history. The Java variants containing documentChanges or changeAnnotations remain outside this representation.

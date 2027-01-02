@@ -965,7 +965,7 @@ func (c *Config) Z3Exe() string {
 				panic(&rt.RuntimeException{Throwable: rt.NewThrowable("java.lang.NullPointerException", "PATH is not set")})
 			}
 			for _, dirname := range configJavaSplit(path, separator) {
-				if p := rt.NewPath(dirname, filename); p.Exists() {
+				if p := rt.NewNioPath(dirname, filename); p.Exists() {
 					return p.String()
 				}
 			}
@@ -1007,10 +1007,10 @@ func (c *Config) GetProverLogfile(suffix string, rawLogFile ConfigValue[string])
 			// Upstream also throws here: the prover is started before the input file is known.
 			panic(rt.NewRuntimeException("Implementation missing"))
 		default:
-			return rt.NewPath(fmt.Sprintf("%s-%s.%s", logfile, suffix, c.ProverLogFileExtension()))
+			return rt.NewNioPath(fmt.Sprintf("%s-%s.%s", logfile, suffix, c.ProverLogFileExtension()))
 		}
 	case *DefaultValue[string]:
-		return rt.NewPath(c.TempDirectory().Apply(),
+		return rt.NewNioPath(c.TempDirectory().Apply(),
 			fmt.Sprintf("%s-%s.%s", c.DefaultRawProverLogFile(), suffix, c.ProverLogFileExtension()))
 	default:
 		panic(rt.NewMatchError(rawLogFile))

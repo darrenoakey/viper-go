@@ -115,7 +115,7 @@ func QuantifierCodeLens_QuantToPos(self QuantifierCodeLens, quantifier string) r
 	endLine, ok3 := commonJavaTryParseInt(filePos[3])
 	endCol, ok4 := commonJavaTryParseInt(filePos[4])
 	if ok1 && ok2 && ok3 && ok4 {
-		path := rt.NewPath(filePos[0])
+		path := rt.NewNioPath(filePos[0])
 		pos := NewRangePosition(path, silver.NewLineColumnPosition(startLine, startCol), silver.NewLineColumnPosition(endLine, endCol))
 		return rt.Some(pos)
 	}

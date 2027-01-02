@@ -845,7 +845,7 @@ func (d *SiliconDebugger) translateStringToExp(str string, obl *ProofObligation)
 			}()
 			fp := NewDebugParser()
 			fp.SetLine_offset([]int{0, utf8.RuneCountInString(str) + 1})
-			fp.SetFile_(rt.NewPath("userInput"))
+			fp.SetFile_(rt.NewNioPath("userInput"))
 			parsedExp := fastparseParseDebugExp(str, fp)
 			pexp = parsedExp
 		}()
