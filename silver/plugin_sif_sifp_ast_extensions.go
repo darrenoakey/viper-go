@@ -27,6 +27,11 @@ func NewPLowExp(e PExp, pos rt.Tuple2[Position, Position]) *PLowExp {
 	x.typ = TypeHelper.Bool()
 	return x
 }
+// NewPLowExpDefault applies the original NoPosition pair default.
+func NewPLowExpDefault(e PExp) *PLowExp {
+	return NewPLowExp(e, rt.T2[Position, Position](NoPosition, NoPosition))
+}
+
 func (*PLowExp) Is_PExtender()   {}
 func (*PLowExp) Is_PDefineBody() {}
 func (x *PLowExp) Reformat(ctx *ReformatterContext, f rt.PF[PNode, []RNode]) []RNode {
@@ -110,6 +115,11 @@ func NewPLowEventExp(pos rt.Tuple2[Position, Position]) *PLowEventExp {
 	x.typ = TypeHelper.Bool()
 	return x
 }
+// NewPLowEventExpDefault applies the original NoPosition pair default.
+func NewPLowEventExpDefault() *PLowEventExp {
+	return NewPLowEventExp(rt.T2[Position, Position](NoPosition, NoPosition))
+}
+
 func (*PLowEventExp) Is_PExtender()   {}
 func (*PLowEventExp) Is_PDefineBody() {}
 func (x *PLowEventExp) Reformat(ctx *ReformatterContext, f rt.PF[PNode, []RNode]) []RNode {
@@ -191,6 +201,11 @@ func NewPRelExp(e PExp, i *PIntLit, pos rt.Tuple2[Position, Position]) *PRelExp 
 	x.InitPExp(x, pos)
 	return x
 }
+// NewPRelExpDefault applies the original NoPosition pair default.
+func NewPRelExpDefault(e PExp, i *PIntLit) *PRelExp {
+	return NewPRelExp(e, i, rt.T2[Position, Position](NoPosition, NoPosition))
+}
+
 func (*PRelExp) Is_PExtender()   {}
 func (*PRelExp) Is_PDefineBody() {}
 func (x *PRelExp) Reformat(ctx *ReformatterContext, f rt.PF[PNode, []RNode]) []RNode {
