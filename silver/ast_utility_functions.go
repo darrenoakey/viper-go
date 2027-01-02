@@ -39,7 +39,12 @@ func (*FunctionsT) AllSubexpressions(func_ *Function) []Exp {
 
 func (o *FunctionsT) AllSubexpressionsIncludingUnfoldings(program *Program, func_ *Function) []Exp {
 	unfoldingsIn := func(e Exp) []*Unfolding {
-		return Node_DeepCollect(e, func(n Node) (*Unfolding, bool) { u, ok := n.(*Unfolding); return u, ok })
+		return Node_DeepCollectDefined(e, func(n Node) bool { _, ok := n.(*Unfolding); return ok }, func(n Node) *Unfolding {
+			if u, ok := n.(*Unfolding); ok {
+				return u
+			}
+			panic(rt.NewMatchError(n))
+		})
 	}
 	visitedPredicates := rt.EmptySet[string]()
 	subexpressions := o.AllSubexpressions(func_)

@@ -215,6 +215,11 @@ func Node_DeepCollect[A any](self Node, f rt.PF[Node, A]) []A {
 	return Visitor.DeepCollect([]Node{self}, Nodes.Subnodes, f)
 }
 
+// Node_DeepCollectDefined preserves the separate source partial-function calls.
+func Node_DeepCollectDefined[A any](self Node, isDefinedAt func(Node) bool, apply func(Node) A) []A {
+	return Visitor.DeepCollectDefined([]Node{self}, Nodes.Subnodes, isDefinedAt, apply)
+}
+
 // Node_ShallowCollect: see Visitor.ShallowCollect.
 func Node_ShallowCollect[R any](self Node, f rt.PF[Node, R]) []R {
 	return Visitor.ShallowCollect([]Node{self}, Nodes.Subnodes, f)

@@ -161,11 +161,14 @@ func (x *Program) ScopedDecls() []Declaration { return x.scopedDecls }
 // MagicWandStructures: lazy val magicWandStructures = this.deepCollect({ case wand: MagicWand => wand.structure(this) }).distinct
 func (x *Program) MagicWandStructures() []*MagicWand {
 	return x.magicWandStructures.Get(func() []*MagicWand {
-		return rt.Distinct(Node_DeepCollect(x, func(n Node) (*MagicWand, bool) {
+		return rt.Distinct(Node_DeepCollectDefined(x, func(n Node) bool {
+			_, ok := n.(*MagicWand)
+			return ok
+		}, func(n Node) *MagicWand {
 			if wand, ok := n.(*MagicWand); ok {
-				return wand.Structure(x, false), true
+				return wand.Structure(x, false)
 			}
-			return nil, false
+			panic(rt.NewMatchError(n))
 		}))
 	})
 }
@@ -913,11 +916,25 @@ func (x *Method) DeepCollectInBody[A any](f rt.PF[Node, A]) []A {
 	return nil
 }
 
+// DeepCollectInBodyDefined is the original body-optional collector with
+// explicit source definedness and application.
+func (x *Method) DeepCollectInBodyDefined[A any](isDefinedAt func(Node) bool, apply func(Node) A) []A {
+	if actualBody, ok := x.body.Unpack(); ok {
+		return Node_DeepCollectDefined(actualBody, isDefinedAt, apply)
+	}
+	return nil
+}
+
 // Labels: def labels: Seq[Label] = deepCollectInBody { case l: Label => l }
 func (x *Method) Labels() []*Label {
-	return x.DeepCollectInBody(func(n Node) (*Label, bool) {
-		l, ok := n.(*Label)
-		return l, ok
+	return x.DeepCollectInBodyDefined(func(n Node) bool {
+		_, ok := n.(*Label)
+		return ok
+	}, func(n Node) *Label {
+		if l, ok := n.(*Label); ok {
+			return l
+		}
+		panic(rt.NewMatchError(n))
 	})
 }
 
@@ -964,9 +981,14 @@ func (x *Method) Check() []*ConsistencyError {
 func (x *Method) CheckReturnsNotUsedInPreconditions() []*ConsistencyError {
 	return x.checkReturnsNotUsedInPreconditions.Get(func() []*ConsistencyError {
 		varsInPreconditions := rt.FlatMap(x.pres, func(e Exp) []*LocalVar {
-			return Node_DeepCollect(e, func(n Node) (*LocalVar, bool) {
-				l, ok := n.(*LocalVar)
-				return l, ok
+			return Node_DeepCollectDefined(e, func(n Node) bool {
+				_, ok := n.(*LocalVar)
+				return ok
+			}, func(n Node) *LocalVar {
+				if l, ok := n.(*LocalVar); ok {
+					return l
+				}
+				panic(rt.NewMatchError(n))
 			})
 		})
 		var s []*ConsistencyError

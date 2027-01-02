@@ -994,15 +994,25 @@ func (x *MagicWand) IsValid() bool {
 	if Node_Contains2[*ForPerm](x.left) || Node_Contains2[*ForPerm](x.right) {
 		return false
 	}
-	if len(Node_DeepCollect(x.left, func(n Node) (*Forall, bool) {
+	if len(Node_DeepCollectDefined(x.left, func(n Node) bool {
 		q, ok := n.(*Forall)
-		return q, ok && !q.IsPure()
+		return ok && !q.IsPure()
+	}, func(n Node) *Forall {
+		if q, ok := n.(*Forall); ok && !q.IsPure() {
+			return q
+		}
+		panic(rt.NewMatchError(n))
 	})) > 0 {
 		return false
 	}
-	if len(Node_DeepCollect(x.right, func(n Node) (*Forall, bool) {
+	if len(Node_DeepCollectDefined(x.right, func(n Node) bool {
 		q, ok := n.(*Forall)
-		return q, ok && !q.IsPure()
+		return ok && !q.IsPure()
+	}, func(n Node) *Forall {
+		if q, ok := n.(*Forall); ok && !q.IsPure() {
+			return q
+		}
+		panic(rt.NewMatchError(n))
 	})) > 0 {
 		return false
 	}

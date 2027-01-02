@@ -207,14 +207,25 @@ func (*ConsistencyT) CheckPure(e Exp) []*ConsistencyError {
 
 // Checks that no perm or forperm expression occurs in a node, except inside inhale/exhale statements
 func (*ConsistencyT) CheckNoPermForpermExceptInhaleExhale(e Exp) []*ConsistencyError {
-	permsAndForperms := Node_DeepCollect(e, func(n Node) (Node, bool) {
+	permsAndForperms := Node_DeepCollectDefined(e, func(n Node) bool {
 		switch n.(type) {
 		case *CurrentPerm, *ForPerm:
-			return n, true
+			return true
 		}
-		return nil, false
+		return false
+	}, func(n Node) Node {
+		switch n.(type) {
+		case *CurrentPerm, *ForPerm:
+			return n
+		}
+		panic(rt.NewMatchError(n))
 	})
-	inhalesExhales := Node_DeepCollect(e, func(n Node) (Node, bool) { _, ok := n.(*InhaleExhaleExp); return n, ok })
+	inhalesExhales := Node_DeepCollectDefined(e, func(n Node) bool { _, ok := n.(*InhaleExhaleExp); return ok }, func(n Node) Node {
+		if _, ok := n.(*InhaleExhaleExp); ok {
+			return n
+		}
+		panic(rt.NewMatchError(n))
+	})
 	return rt.FlatMap(permsAndForperms, func(p Node) []*ConsistencyError {
 		if rt.Exists(inhalesExhales, func(ie Node) bool { return ie.Contains(p) }) {
 			return nil
@@ -390,9 +401,14 @@ func (*ConsistencyT) AllVariablesUsed(vars []*LocalVarDecl, resArgs []Exp) bool 
 	return rt.Forall(vars, func(v *LocalVarDecl) bool {
 		return rt.Exists(resArgs, func(a Exp) bool {
 			return rt.Equal(a, v.LocalVar()) ||
-				len(Node_DeepCollect(a, func(n Node) (*LocalVar, bool) {
+				len(Node_DeepCollectDefined(a, func(n Node) bool {
 					vr, ok := n.(*LocalVar)
-					return vr, ok && rt.Equal(vr, v.LocalVar())
+					return ok && rt.Equal(vr, v.LocalVar())
+				}, func(n Node) *LocalVar {
+					if vr, ok := n.(*LocalVar); ok && rt.Equal(vr, v.LocalVar()) {
+						return vr
+					}
+					panic(rt.NewMatchError(n))
 				})) != 0
 		})
 	})

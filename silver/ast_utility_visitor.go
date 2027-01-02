@@ -208,6 +208,21 @@ func (v *VisitorT) DeepCollect[N, R any](ns []N, subs func(N) []N, f rt.PF[N, R]
 	})
 }
 
+// DeepCollectDefined retains the original separate isDefinedAt and apply
+// after computing each node's children. As upstream, its returned values
+// place the matching parent before the already evaluated child values.
+func (v *VisitorT) DeepCollectDefined[N, R any](ns []N, subs func(N) []N,
+	isDefinedAt func(N) bool, apply func(N) R) []R {
+	return rt.FlatMap(ns, func(node N) []R {
+		return v.ReduceTree[N, []R](node, subs, func(n N, vs [][]R) []R {
+			if isDefinedAt(n) {
+				return rt.Concat([]R{apply(n)}, rt.Flatten(vs))
+			}
+			return rt.Flatten(vs)
+		})
+	})
+}
+
 // ShallowCollect is similar to `deepCollect`, but each node from `ns` is traversed top to
 // bottom, and the children of a parent are only visited if `f` is *not*
 // defined for the parent.
