@@ -9,6 +9,7 @@
 package silicon
 
 import (
+	"slices"
 	"strconv"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -59,9 +60,9 @@ func (b *VerificationResultBase) VerificationResultInit() {
 
 func (b *VerificationResultBase) ContinueVerification() bool { return b.continueVerification }
 
-func (b *VerificationResultBase) Previous() []VerificationResult { return b.previous }
+func (b *VerificationResultBase) Previous() []VerificationResult { return slices.Clone(b.previous) }
 
-func (b *VerificationResultBase) SetPrevious(v []VerificationResult) { b.previous = v }
+func (b *VerificationResultBase) SetPrevious(v []VerificationResult) { b.previous = slices.Clone(v) }
 
 func (b *VerificationResultBase) IsReported() bool { return b.isReported }
 
@@ -220,7 +221,7 @@ type SiliconFailureContext struct {
 
 func NewSiliconFailureContext(branchConditions []silver.Exp, counterExample rt.Option[silver.Counterexample], reasonUnknown rt.Option[string]) *SiliconFailureContext {
 	return &SiliconFailureContext{
-		branchConditions: branchConditions,
+		branchConditions: slices.Clone(branchConditions),
 		counterExample:   counterExample,
 		reasonUnknown:    reasonUnknown,
 	}
@@ -228,7 +229,7 @@ func NewSiliconFailureContext(branchConditions []silver.Exp, counterExample rt.O
 
 func (*SiliconFailureContext) Is_FailureContext() {}
 
-func (x *SiliconFailureContext) BranchConditions() []silver.Exp { return x.branchConditions }
+func (x *SiliconFailureContext) BranchConditions() []silver.Exp { return slices.Clone(x.branchConditions) }
 
 func (x *SiliconFailureContext) CounterExample() rt.Option[silver.Counterexample] {
 	return x.counterExample
@@ -279,7 +280,7 @@ func (x *SiliconFailureContext) String() string {
 func (*SiliconFailureContext) ProductPrefix() string { return "SiliconFailureContext" }
 
 func (x *SiliconFailureContext) ProductElements() []any {
-	return []any{x.branchConditions, x.counterExample, x.reasonUnknown}
+	return []any{slices.Clone(x.branchConditions), x.counterExample, x.reasonUnknown}
 }
 
 type SiliconDebuggingFailureContext struct {
@@ -312,15 +313,15 @@ func NewSiliconDebuggingFailureContext(branchConditions []Term,
 	failedAssertion Term,
 	failedAssertionExp *DebugExp) *SiliconDebuggingFailureContext {
 	return &SiliconDebuggingFailureContext{
-		branchConditions:    branchConditions,
-		branchConditionExps: branchConditionExps,
+		branchConditions:    slices.Clone(branchConditions),
+		branchConditionExps: slices.Clone(branchConditionExps),
 		counterExample:      counterExample,
 		reasonUnknown:       reasonUnknown,
 		state:               state,
 		verifier:            verifier,
-		proverDecls:         proverDecls,
-		preambleAssumptions: preambleAssumptions,
-		macroDecls:          macroDecls,
+		proverDecls:         slices.Clone(proverDecls),
+		preambleAssumptions: slices.Clone(preambleAssumptions),
+		macroDecls:          slices.Clone(macroDecls),
 		functionDecls:       functionDecls,
 		assumptions:         assumptions,
 		failedAssertion:     failedAssertion,
@@ -337,8 +338,8 @@ func (*SiliconDebuggingFailureContext) ProductPrefix() string {
 }
 
 func (x *SiliconDebuggingFailureContext) ProductElements() []any {
-	return []any{x.branchConditions, x.branchConditionExps, x.counterExample, x.reasonUnknown, x.state,
-		x.verifier, x.proverDecls, x.preambleAssumptions, x.macroDecls, x.functionDecls, x.assumptions,
+	return []any{slices.Clone(x.branchConditions), slices.Clone(x.branchConditionExps), x.counterExample, x.reasonUnknown, x.state,
+		x.verifier, slices.Clone(x.proverDecls), slices.Clone(x.preambleAssumptions), slices.Clone(x.macroDecls), x.functionDecls, x.assumptions,
 		x.failedAssertion, x.failedAssertionExp}
 }
 
@@ -609,10 +610,10 @@ func (x *SiliconMappedCounterexample) ProductElements() []any {
 	return []any{x.internalStore, x.heap, x.oldHeaps, x.nativeModel, x.program}
 }
 
-func (x *SiliconDebuggingFailureContext) BranchConditions() []Term { return x.branchConditions }
+func (x *SiliconDebuggingFailureContext) BranchConditions() []Term { return slices.Clone(x.branchConditions) }
 
 func (x *SiliconDebuggingFailureContext) BranchConditionExps() []rt.Tuple2[silver.Exp, silver.Exp] {
-	return x.branchConditionExps
+	return slices.Clone(x.branchConditionExps)
 }
 
 func (x *SiliconDebuggingFailureContext) CounterExample() rt.Option[silver.Counterexample] {
@@ -625,13 +626,13 @@ func (x *SiliconDebuggingFailureContext) State() rt.Option[*State] { return x.st
 
 func (x *SiliconDebuggingFailureContext) Verifier() rt.Option[Verifier] { return x.verifier }
 
-func (x *SiliconDebuggingFailureContext) ProverDecls() []string { return x.proverDecls }
+func (x *SiliconDebuggingFailureContext) ProverDecls() []string { return slices.Clone(x.proverDecls) }
 
 func (x *SiliconDebuggingFailureContext) PreambleAssumptions() []*DebugAxiom {
-	return x.preambleAssumptions
+	return slices.Clone(x.preambleAssumptions)
 }
 
-func (x *SiliconDebuggingFailureContext) MacroDecls() []*MacroDecl { return x.macroDecls }
+func (x *SiliconDebuggingFailureContext) MacroDecls() []*MacroDecl { return slices.Clone(x.macroDecls) }
 
 func (x *SiliconDebuggingFailureContext) FunctionDecls() rt.Set[*FunctionDecl] {
 	return x.functionDecls
