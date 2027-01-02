@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -264,11 +265,11 @@ func NewDependencyAnalysisInfos(sourceInfos []silver.DependencyAnalysisSourceInf
 	mergeInfos []silver.DependencyAnalysisMergeInfo, joinInfos []silver.DependencyAnalysisJoinInfo,
 	nodes []silver.Node) *DependencyAnalysisInfos {
 	return &DependencyAnalysisInfos{
-		sourceInfos:     sourceInfos,
-		dependencyTypes: dependencyTypes,
-		mergeInfos:      mergeInfos,
-		joinInfos:       joinInfos,
-		nodes:           nodes,
+		sourceInfos:     slices.Clone(sourceInfos),
+		dependencyTypes: slices.Clone(dependencyTypes),
+		mergeInfos:      slices.Clone(mergeInfos),
+		joinInfos:       slices.Clone(joinInfos),
+		nodes:           slices.Clone(nodes),
 	}
 }
 
@@ -276,26 +277,26 @@ func (*DependencyAnalysisInfos) Is_AnalysisInfos() {}
 
 // SourceInfos is the param val `sourceInfos`.
 func (x *DependencyAnalysisInfos) SourceInfos() []silver.DependencyAnalysisSourceInfo {
-	return x.sourceInfos
+	return slices.Clone(x.sourceInfos)
 }
 
 // DependencyTypes is the param val `dependencyTypes`.
 func (x *DependencyAnalysisInfos) DependencyTypes() []*silver.DependencyTypeInfo {
-	return x.dependencyTypes
+	return slices.Clone(x.dependencyTypes)
 }
 
 // MergeInfos is the param val `mergeInfos`.
 func (x *DependencyAnalysisInfos) MergeInfos() []silver.DependencyAnalysisMergeInfo {
-	return x.mergeInfos
+	return slices.Clone(x.mergeInfos)
 }
 
 // JoinInfos is the param val `joinInfos`.
 func (x *DependencyAnalysisInfos) JoinInfos() []silver.DependencyAnalysisJoinInfo {
-	return x.joinInfos
+	return slices.Clone(x.joinInfos)
 }
 
 // Nodes is the param val `nodes`.
-func (x *DependencyAnalysisInfos) Nodes() []silver.Node { return x.nodes }
+func (x *DependencyAnalysisInfos) Nodes() []silver.Node { return slices.Clone(x.nodes) }
 
 // AnalysisEnabled is `val analysisEnabled: Boolean = true`.
 func (*DependencyAnalysisInfos) AnalysisEnabled() bool { return true }
@@ -482,7 +483,7 @@ func (x *DependencyAnalysisInfos) ForExhaledChunk() *AnalysisInfosForChunks {
 }
 func (*DependencyAnalysisInfos) ProductPrefix() string { return "DependencyAnalysisInfos" }
 func (x *DependencyAnalysisInfos) ProductElements() []any {
-	return []any{x.sourceInfos, x.dependencyTypes, x.mergeInfos, x.joinInfos, x.nodes}
+	return []any{slices.Clone(x.sourceInfos), slices.Clone(x.dependencyTypes), slices.Clone(x.mergeInfos), slices.Clone(x.joinInfos), slices.Clone(x.nodes)}
 }
 
 // copyFields is the case class `copy` operation: it replaces the constructor parameters.
