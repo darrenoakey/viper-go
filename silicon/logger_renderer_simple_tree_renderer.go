@@ -33,6 +33,9 @@ func (r *SimpleTreeRenderer) Render(memberList []*MemberSymbExLog) string {
 
 func (r *SimpleTreeRenderer) RenderMember(member *MemberSymbExLog) string {
 	// val filteredLog = filterEmptyScopes(member.log)
+	if member == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
 	return r.toSimpleTree(member.Log(), 0, 0)
 }
 
@@ -67,7 +70,7 @@ func (r *SimpleTreeRenderer) getIndent(indentLevel int) string {
 
 func (r *SimpleTreeRenderer) toSimpleTree2(dr DataRecord, minN int, n int) string {
 	indent := r.getIndent(n)
-	return fmt.Sprintf("%s%s\n", indent, dr.String())
+	return fmt.Sprintf("%s%s\n", indent, rt.Str(dr))
 }
 
 func (r *SimpleTreeRenderer) toSimpleTree3(br *BranchingRecord, minN int, n int) string {
@@ -76,22 +79,23 @@ func (r *SimpleTreeRenderer) toSimpleTree3(br *BranchingRecord, minN int, n int)
 	branches := br.GetBranches()
 	for branchIndex := 0; branchIndex < len(branches); branchIndex++ {
 		if len(branches) <= 2 && br.Condition().IsDefined() {
-			var condition string
+			var condition Term
 			if branchIndex == 0 {
-				condition = rt.Str(br.Condition().Get())
+				condition = br.Condition().Get()
 			} else {
-				condition = NotObj.Apply(br.Condition().Get()).String()
+				condition = NotObj.Apply(br.Condition().Get())
 			}
-			res = fmt.Sprintf("%s%sBranch %s:\n", res, indent, condition)
+			res = fmt.Sprintf("%s%sBranch %s:\n", res, indent, rt.Str(condition))
 		} else {
-			res = fmt.Sprintf("%s%sBranch %d:\n", res, indent, branchIndex+1)
+			res = fmt.Sprintf("%s%sBranch %d:\n", res, indent, int(int32(branchIndex)+1))
 		}
 		branch := branches[branchIndex]
 		if br.IsReachable(branchIndex) {
-			res = fmt.Sprintf("%s%scomment: Reachable\n", res, r.getIndent(n+1))
-			res = res + r.toSimpleTree(branch, n+1, n+1)
+			childIndent := int(int32(n) + 1)
+			res = fmt.Sprintf("%s%scomment: Reachable\n", res, r.getIndent(childIndent))
+			res = res + r.toSimpleTree(branch, childIndent, childIndent)
 		} else {
-			res = fmt.Sprintf("%s%scomment: Unreachable\n", res, r.getIndent(n+1))
+			res = fmt.Sprintf("%s%scomment: Unreachable\n", res, r.getIndent(int(int32(n)+1)))
 		}
 	}
 	return res
