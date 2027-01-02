@@ -382,10 +382,17 @@ func (*AstT) SourceLine(node interface {
 	silver.Node
 	silver.Positioned
 }) string {
-	if pos, ok := node.Pos().(silver.HasLineColumn); ok {
-		return fmt.Sprintf("%d", pos.Line())
+	if node == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
 	}
-	return rt.Str(node.Pos())
+	if pos, ok := node.Pos().(silver.HasLineColumn); ok {
+		return fmt.Sprintf("%d", int32(pos.Line()))
+	}
+	pos := node.Pos()
+	if pos == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return rt.Str(pos)
 }
 
 // SourceLineColumn: def sourceLineColumn(node: Node with Positioned): String
@@ -393,10 +400,7 @@ func (*AstT) SourceLineColumn(node interface {
 	silver.Node
 	silver.Positioned
 }) string {
-	if pos, ok := node.Pos().(silver.HasLineColumn); ok {
-		return fmt.Sprintf("%d:%d", pos.Line(), pos.Column())
-	}
-	return rt.Str(node.Pos())
+	return SourceLineColumn(node)
 }
 
 // FlattenOperator: def flattenOperator(e: Exp, getArgs: PartialFunction[Exp, Seq[Exp]]): Seq[Exp]
