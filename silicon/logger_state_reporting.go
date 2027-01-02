@@ -154,11 +154,13 @@ func (*StateReporterObjT) Step(record DataRecord) *silver.VerifierStep {
 	if len(firstLine) < len(text) {
 		description = firstLine + " ..."
 	}
+	// Scala evaluates VerifierStep arguments left to right.
+	typeString := record.ToTypeString()
 	var node rt.Option[silver.Node] = rt.None[silver.Node]()
 	if v := record.Value(); v != nil {
 		node = rt.Some(v)
 	}
-	return silver.NewVerifierStep(record.ToTypeString(), node, description)
+	return silver.NewVerifierStep(typeString, node, description)
 }
 
 // TakenBranch is the branch currently being explored at some branch point.
@@ -220,7 +222,10 @@ func (x *TakenBranch_Term) Next() TakenBranch {
 	return NewTakenBranch_Term(NotObj.Apply(x.term))
 }
 func (x *TakenBranch_Term) Condition() silver.BranchCondition {
-	return silver.NewOpaqueCondition(rt.Str(x.term))
+	if x.term == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return silver.NewOpaqueCondition(x.term.String())
 }
 
 func (*TakenBranch_Term) ProductPrefix() string    { return "Term" }
@@ -240,7 +245,7 @@ func (*Alternative) Is_TakenBranch() {}
 func (x *Alternative) Index() int    { return x.index }
 func (x *Alternative) Count() int    { return x.count }
 func (x *Alternative) Next() TakenBranch {
-	return NewAlternative(x.index+1, x.count)
+	return NewAlternative(int(int32(x.index)+1), x.count)
 }
 func (x *Alternative) Condition() silver.BranchCondition {
 	return silver.NewAlternative(x.index, x.count)
