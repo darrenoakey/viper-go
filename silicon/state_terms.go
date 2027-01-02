@@ -1576,7 +1576,9 @@ func (b *TermBase) Convert(to Sort) Term {
 
 // Subterms: lazy val subterms: Seq[Term] = state.utils.subterms(this)
 func (b *TermBase) Subterms() []Term {
-	return b.subterms.Get(func() []Term { return UtilsPkgObj.Subterms(b.term()) })
+	return slices.Clone(b.subterms.Get(func() []Term {
+		return slices.Clone(UtilsPkgObj.Subterms(b.term()))
+	}))
 }
 
 // Visit: see ast.utility.Visitor.visit
@@ -1677,7 +1679,7 @@ func flattenIOS(xs []*InsertionOrderedSet[*Var]) []*Var {
 
 // TopLevelConjuncts: lazy val topLevelConjuncts: Seq[Term]
 func (b *TermBase) TopLevelConjuncts() []Term {
-	return b.topLevelConjuncts.Get(func() []Term {
+	return slices.Clone(b.topLevelConjuncts.Get(func() []Term {
 		if and, ok := b.term().(*And); ok {
 			out := []Term{}
 			for _, s := range and.Subterms() {
@@ -1686,7 +1688,7 @@ func (b *TermBase) TopLevelConjuncts() []Term {
 			return out
 		}
 		return []Term{b.term()}
-	})
+	}))
 }
 
 // Term_ReduceTree: see ast.utility.Visitor.reduceTree
@@ -1734,7 +1736,17 @@ type IntLiteral struct {
 	n *big.Int
 }
 
+// cloneIntLiteralBigInt preserves the immutable Scala BigInt value at the native boundary.
+// Nil is outside the lawful represented source value but retains its previous native representation.
+func cloneIntLiteralBigInt(n *big.Int) *big.Int {
+	if n == nil {
+		return nil
+	}
+	return new(big.Int).Set(n)
+}
+
 func NewIntLiteral(n *big.Int) *IntLiteral {
+	n = cloneIntLiteralBigInt(n)
 	x := &IntLiteral{n: n}
 	x.initCF(x, n)
 	x.InitSelf(x)
@@ -1744,7 +1756,12 @@ func NewIntLiteral(n *big.Int) *IntLiteral {
 func (*IntLiteral) Is_ArithmeticTerm() {}
 func (*IntLiteral) Is_Term()           {}
 func (*IntLiteral) Is_Literal()        {}
-func (x *IntLiteral) N() *big.Int      { return x.n }
+func (x *IntLiteral) N() *big.Int      { return cloneIntLiteralBigInt(x.n) }
+
+// EqualityDefiningMembers exposes the immutable numeric value to the native extractor.
+func (x *IntLiteral) EqualityDefiningMembers() any {
+	return cloneIntLiteralBigInt(x.CondFlyweight.EqualityDefiningMembers().(*big.Int))
+}
 func (*IntLiteral) Sort() Sort         { return Int }
 
 // Plus: def +(m: Int) = IntLiteral(n + m)
@@ -1782,7 +1799,7 @@ type IntLiteralObjT struct {
 var IntLiteralObj = &IntLiteralObjT{newCondFlyweightFactoryBase[*big.Int, *IntLiteral]()}
 
 func (o *IntLiteralObjT) Apply(v1 *big.Int) *IntLiteral {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // ActualCreate: override def actualCreate(args: BigInt): IntLiteral = new IntLiteral(args)
@@ -1790,6 +1807,7 @@ func (*IntLiteralObjT) ActualCreate(args *big.Int) *IntLiteral { return NewIntLi
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *IntLiteralObjT) CreateIfNonExistent(args *big.Int) *IntLiteral {
+	args = cloneIntLiteralBigInt(args)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
