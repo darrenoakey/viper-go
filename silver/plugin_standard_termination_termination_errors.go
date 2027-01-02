@@ -56,12 +56,21 @@ func NewFunctionTerminationError(offendingNode ErrorNode, reason ErrorReason, ca
 	x.InitSelf(x)
 	return x
 }
+// NewFunctionTerminationErrorDefault applies the original cached=false argument default.
+func NewFunctionTerminationErrorDefault(offendingNode ErrorNode, reason ErrorReason) *FunctionTerminationError {
+	return NewFunctionTerminationError(offendingNode, reason, false)
+}
+
 func (x *FunctionTerminationError) OffendingNode() ErrorNode { return x.offendingNode }
 func (x *FunctionTerminationError) Reason() ErrorReason      { return x.reason }
 func (x *FunctionTerminationError) Cached() bool             { return x.cached }
 func (*FunctionTerminationError) Text() string               { return "Function might not terminate." }
 func (x *FunctionTerminationError) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewFunctionTerminationError(x.offendingNode, x.reason, x.cached)
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *FunctionTerminationError) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (x *FunctionTerminationError) WithReason(r ErrorReason) AbstractVerificationError {
 	return NewFunctionTerminationError(x.offendingNode, r, x.cached)
@@ -83,12 +92,21 @@ func NewMethodTerminationError(offendingNode ErrorNode, reason ErrorReason, cach
 	x.InitSelf(x)
 	return x
 }
+// NewMethodTerminationErrorDefault applies the original cached=false argument default.
+func NewMethodTerminationErrorDefault(offendingNode ErrorNode, reason ErrorReason) *MethodTerminationError {
+	return NewMethodTerminationError(offendingNode, reason, false)
+}
+
 func (x *MethodTerminationError) OffendingNode() ErrorNode { return x.offendingNode }
 func (x *MethodTerminationError) Reason() ErrorReason      { return x.reason }
 func (x *MethodTerminationError) Cached() bool             { return x.cached }
 func (*MethodTerminationError) Text() string               { return "Method might not terminate." }
 func (x *MethodTerminationError) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewMethodTerminationError(x.offendingNode, x.reason, x.cached)
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *MethodTerminationError) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (x *MethodTerminationError) WithReason(r ErrorReason) AbstractVerificationError {
 	return NewMethodTerminationError(x.offendingNode, r, x.cached)
@@ -110,12 +128,21 @@ func NewLoopTerminationError(offendingNode ErrorNode, reason ErrorReason, cached
 	x.InitSelf(x)
 	return x
 }
+// NewLoopTerminationErrorDefault applies the original cached=false argument default.
+func NewLoopTerminationErrorDefault(offendingNode ErrorNode, reason ErrorReason) *LoopTerminationError {
+	return NewLoopTerminationError(offendingNode, reason, false)
+}
+
 func (x *LoopTerminationError) OffendingNode() ErrorNode { return x.offendingNode }
 func (x *LoopTerminationError) Reason() ErrorReason      { return x.reason }
 func (x *LoopTerminationError) Cached() bool             { return x.cached }
 func (*LoopTerminationError) Text() string               { return "Loop might not terminate." }
 func (x *LoopTerminationError) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewLoopTerminationError(x.offendingNode, x.reason, x.cached)
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *LoopTerminationError) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (x *LoopTerminationError) WithReason(r ErrorReason) AbstractVerificationError {
 	return NewLoopTerminationError(x.offendingNode, r, x.cached)
