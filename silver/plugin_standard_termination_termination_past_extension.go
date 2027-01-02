@@ -189,6 +189,11 @@ func NewPDecreasesTuple(tuple *PDelimited[PExp, *PReserved], condition rt.Option
 	x.InitPDecreasesClause(x, pos)
 	return x
 }
+
+// NewPDecreasesTupleDefault applies the original absent condition default.
+func NewPDecreasesTupleDefault(tuple *PDelimited[PExp, *PReserved], pos rt.Tuple2[Position, Position]) *PDecreasesTuple {
+	return NewPDecreasesTuple(tuple, rt.None[rt.Tuple2[*PReserved, PExp]](), pos)
+}
 func (*PDecreasesTuple) ProductPrefix() string    { return "PDecreasesTuple" }
 func (x *PDecreasesTuple) ProductElements() []any { return []any{x.tuple, x.condition} }
 func (x *PDecreasesTuple) ConstructFrom(args []any) any {
@@ -233,6 +238,11 @@ func NewPDecreasesWildcard(wildcard *PReserved, condition rt.Option[rt.Tuple2[*P
 	x := &PDecreasesWildcard{wildcard: wildcard, condition: condition}
 	x.InitPDecreasesClause(x, pos)
 	return x
+}
+
+// NewPDecreasesWildcardDefault applies the original absent condition default.
+func NewPDecreasesWildcardDefault(wildcard *PReserved, pos rt.Tuple2[Position, Position]) *PDecreasesWildcard {
+	return NewPDecreasesWildcard(wildcard, rt.None[rt.Tuple2[*PReserved, PExp]](), pos)
 }
 func (*PDecreasesWildcard) ProductPrefix() string    { return "PDecreasesWildcard" }
 func (x *PDecreasesWildcard) ProductElements() []any { return []any{x.wildcard, x.condition} }
