@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 	"sync/atomic"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -54,18 +55,18 @@ type StatementBlock[S, E any] struct {
 }
 
 func newStatementBlock[S, E any](id int, stmts []S, invs rt.Option[[]E], loopId rt.Option[rt.Option[int]]) *StatementBlock[S, E] {
-	return &StatementBlock[S, E]{id: id, stmts: stmts, invs: invs, loopId: loopId}
+	return &StatementBlock[S, E]{id: id, stmts: slices.Clone(stmts), invs: invs.Map(func(es []E) []E { return slices.Clone(es) }), loopId: loopId}
 }
 
 func (*StatementBlock[S, E]) Is_Block()                           {}
 func (b *StatementBlock[S, E]) Id() int                           { return b.id }
-func (b *StatementBlock[S, E]) Stmts() []S                        { return b.stmts }
-func (b *StatementBlock[S, E]) Invs() rt.Option[[]E]              { return b.invs }
+func (b *StatementBlock[S, E]) Stmts() []S                        { return slices.Clone(b.stmts) }
+func (b *StatementBlock[S, E]) Invs() rt.Option[[]E]              { return b.invs.Map(func(es []E) []E { return slices.Clone(es) }) }
 func (b *StatementBlock[S, E]) LoopId() rt.Option[rt.Option[int]] { return b.loopId }
 func (b *StatementBlock[S, E]) Elements() []rt.Either[S, E] {
-	return b.elements.Get(func() []rt.Either[S, E] {
+	return slices.Clone(b.elements.Get(func() []rt.Either[S, E] {
 		return rt.Map1(b.stmts, rt.Left[S, E])
-	})
+	}))
 }
 func (b *StatementBlock[S, E]) String() string {
 	return fmt.Sprintf("StatementBlock(%d)", b.id)
@@ -98,16 +99,16 @@ type PreconditionBlock[S, E any] struct {
 }
 
 func newPreconditionBlock[S, E any](id int, pres []E) *PreconditionBlock[S, E] {
-	return &PreconditionBlock[S, E]{id: id, pres: pres}
+	return &PreconditionBlock[S, E]{id: id, pres: slices.Clone(pres)}
 }
 
 func (*PreconditionBlock[S, E]) Is_Block()   {}
 func (b *PreconditionBlock[S, E]) Id() int   { return b.id }
-func (b *PreconditionBlock[S, E]) Pres() []E { return b.pres }
+func (b *PreconditionBlock[S, E]) Pres() []E { return slices.Clone(b.pres) }
 func (b *PreconditionBlock[S, E]) Elements() []rt.Either[S, E] {
-	return b.elements.Get(func() []rt.Either[S, E] {
+	return slices.Clone(b.elements.Get(func() []rt.Either[S, E] {
 		return rt.Map1(b.pres, rt.Right[S, E])
-	})
+	}))
 }
 func (b *PreconditionBlock[S, E]) String() string {
 	return fmt.Sprintf("PreconditionBlock(%d)", b.id)
@@ -137,16 +138,16 @@ type PostconditionBlock[S, E any] struct {
 }
 
 func newPostconditionBlock[S, E any](id int, posts []E) *PostconditionBlock[S, E] {
-	return &PostconditionBlock[S, E]{id: id, posts: posts}
+	return &PostconditionBlock[S, E]{id: id, posts: slices.Clone(posts)}
 }
 
 func (*PostconditionBlock[S, E]) Is_Block()    {}
 func (b *PostconditionBlock[S, E]) Id() int    { return b.id }
-func (b *PostconditionBlock[S, E]) Posts() []E { return b.posts }
+func (b *PostconditionBlock[S, E]) Posts() []E { return slices.Clone(b.posts) }
 func (b *PostconditionBlock[S, E]) Elements() []rt.Either[S, E] {
-	return b.elements.Get(func() []rt.Either[S, E] {
+	return slices.Clone(b.elements.Get(func() []rt.Either[S, E] {
 		return rt.Map1(b.posts, rt.Right[S, E])
-	})
+	}))
 }
 func (b *PostconditionBlock[S, E]) String() string {
 	return fmt.Sprintf("PostconditionBlock(%d)", b.id)
@@ -180,18 +181,18 @@ type LoopHeadBlock[S, E any] struct {
 }
 
 func newLoopHeadBlock[S, E any](id int, invs []E, stmts []S, loopId rt.Option[int]) *LoopHeadBlock[S, E] {
-	return &LoopHeadBlock[S, E]{id: id, invs: invs, stmts: stmts, loopId: loopId}
+	return &LoopHeadBlock[S, E]{id: id, invs: slices.Clone(invs), stmts: slices.Clone(stmts), loopId: loopId}
 }
 
 func (*LoopHeadBlock[S, E]) Is_Block()                {}
 func (b *LoopHeadBlock[S, E]) Id() int                { return b.id }
-func (b *LoopHeadBlock[S, E]) Invs() []E              { return b.invs }
-func (b *LoopHeadBlock[S, E]) Stmts() []S             { return b.stmts }
+func (b *LoopHeadBlock[S, E]) Invs() []E              { return slices.Clone(b.invs) }
+func (b *LoopHeadBlock[S, E]) Stmts() []S             { return slices.Clone(b.stmts) }
 func (b *LoopHeadBlock[S, E]) LoopId() rt.Option[int] { return b.loopId }
 func (b *LoopHeadBlock[S, E]) Elements() []rt.Either[S, E] {
-	return b.elements.Get(func() []rt.Either[S, E] {
+	return slices.Clone(b.elements.Get(func() []rt.Either[S, E] {
 		return rt.Concat(rt.Map1(b.invs, rt.Right[S, E]), rt.Map1(b.stmts, rt.Left[S, E]))
-	})
+	}))
 }
 func (b *LoopHeadBlock[S, E]) String() string {
 	ids := fmt.Sprintf("%d", b.id)
