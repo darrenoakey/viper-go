@@ -78,6 +78,22 @@ func (v *VisitorT) Visit2[N, A any](n N, subs func(N) []N, f1 rt.PF[N, A], f2 rt
 	f2(n)
 }
 
+// Visit2Defined preserves the separate Scala PartialFunction.isDefinedAt
+// and apply calls when both are represented by the caller. This path does
+// not adapt the legacy combined rt.PF, which cannot separate those effects.
+func (v *VisitorT) Visit2Defined[N, A any](n N, subs func(N) []N,
+	defined1 func(N) bool, apply1 func(N) A, defined2 func(N) bool, apply2 func(N) A) {
+	if defined1(n) {
+		apply1(n)
+	}
+	for _, sub := range subs(n) {
+		v.Visit2Defined(sub, subs, defined1, apply1, defined2, apply2)
+	}
+	if defined2(n) {
+		apply2(n)
+	}
+}
+
 // VisitOpt applies the function `f` to this node, then visits all subnodes if `f`
 // returned true.
 func (v *VisitorT) VisitOpt[N any](n N, subs func(N) []N, f func(N) bool) {
@@ -119,10 +135,24 @@ func (v *VisitorT) ExistsDefined[N, A any](n N, subs func(N) []N, f rt.PF[N, A])
 	return false
 }
 
+// ExistsDefinedAt is the original guard-only query for callers which
+// represent PartialFunction.isDefinedAt separately. Never invoke apply.
+func (v *VisitorT) ExistsDefinedAt[N any](n N, subs func(N) []N, isDefinedAt func(N) bool) bool {
+	if isDefinedAt(n) {
+		return true
+	}
+	for _, sub := range subs(n) {
+		if v.ExistsDefinedAt(sub, subs, isDefinedAt) {
+			return true
+		}
+	}
+	return false
+}
+
 // HasSubnode checks whether the parameter is a proper subnode of this node.
 func (v *VisitorT) HasSubnode[N any](parent N, toFind N, subs func(N) []N) bool {
-	return v.ExistsDefined(parent, subs, func(found N) (struct{}, bool) {
-		return struct{}{}, rt.Equal(any(found), any(toFind)) && !rt.Equal(any(found), any(parent))
+	return v.ExistsDefinedAt(parent, subs, func(found N) bool {
+		return rt.Equal(any(found), any(toFind)) && !rt.Equal(any(found), any(parent))
 	})
 }
 

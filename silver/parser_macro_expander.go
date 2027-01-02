@@ -427,11 +427,8 @@ func MacroExpander_DoExpandDefines[T PNode](macros []*PDefine, subtree T, progra
 
 	// Skip expansion if there is nothing to expand
 	var root PNode = subtree
-	expansionNeeded := Visitor.ExistsDefined[PNode, struct{}](root, PNodeObj.CallSubnodes, func(n PNode) (struct{}, bool) {
-		if selectMacroCall(n) != nil || macroExpander_expanderHandlesWithoutMacro(n) {
-			return struct{}{}, true
-		}
-		return struct{}{}, false
+	expansionNeeded := Visitor.ExistsDefinedAt(root, PNodeObj.CallSubnodes, func(n PNode) bool {
+		return selectMacroCall(n) != nil || macroExpander_expanderHandlesWithoutMacro(n)
 	})
 	if !expansionNeeded {
 		return subtree
@@ -776,11 +773,9 @@ func macroExpander_expanderHandlesWithoutMacro(n PNode) bool {
 // expanderHandlesWithoutMacro holds.
 func (me *MacroExpanderT) mayInvolveMacros(p *PProgram) bool {
 	var root PNode = p
-	return Visitor.ExistsDefined[PNode, struct{}](root, PNodeObj.CallSubnodes, func(n PNode) (struct{}, bool) {
-		if _, isDefine := n.(*PDefine); isDefine || macroExpander_expanderHandlesWithoutMacro(n) {
-			return struct{}{}, true
-		}
-		return struct{}{}, false
+	return Visitor.ExistsDefinedAt(root, PNodeObj.CallSubnodes, func(n PNode) bool {
+		_, isDefine := n.(*PDefine)
+		return isDefine || macroExpander_expanderHandlesWithoutMacro(n)
 	})
 }
 

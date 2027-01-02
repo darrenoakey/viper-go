@@ -1446,7 +1446,7 @@ func (x *NameAnalyser) Check(g PNode, target rt.Option[PNode], initialCurScope P
 	}
 	var scopeStack []PScope
 	opaque := 0
-	nodeDownNameCollectorVisitor := rt.NewPartialFunction(func(n PNode) bool {
+	nodeDownNameCollectorDefined := func(n PNode) bool {
 		switch n.(type) {
 		case PDeclaration:
 			return true
@@ -1459,7 +1459,8 @@ func (x *NameAnalyser) Check(g PNode, target rt.Option[PNode], initialCurScope P
 		default:
 			return target.IsDefined()
 		}
-	}, func(n PNode) {
+	}
+	nodeDownNameCollectorApply := func(n PNode) struct{} {
 		if target.IsDefined() && rt.Equal(n, target.Get()) {
 			for _, k := range getMap().Keys() {
 				x.namesInScope_.Add(k)
@@ -1491,8 +1492,9 @@ func (x *NameAnalyser) Check(g PNode, target rt.Option[PNode], initialCurScope P
 				curScope = s
 			}
 		}
-	})
-	nodeUpNameCollectorVisitor := rt.NewPartialFunction(func(n PNode) bool {
+		return struct{}{}
+	}
+	nodeUpNameCollectorDefined := func(n PNode) bool {
 		switch n.(type) {
 		case PScope:
 			return true
@@ -1501,7 +1503,8 @@ func (x *NameAnalyser) Check(g PNode, target rt.Option[PNode], initialCurScope P
 		default:
 			return false
 		}
-	}, func(n PNode) {
+	}
+	nodeUpNameCollectorApply := func(n PNode) struct{} {
 		switch n.(type) {
 		case PNameAnalyserOpaque:
 			opaque--
@@ -1519,9 +1522,11 @@ func (x *NameAnalyser) Check(g PNode, target rt.Option[PNode], initialCurScope P
 				}
 			}
 		}
-	})
-	// find all declarations
-	g.Visit2(nodeDownNameCollectorVisitor, nodeUpNameCollectorVisitor)
+		return struct{}{}
+	}
+	// find all declarations, preserving the original distinct isDefinedAt and apply calls
+	Visitor.Visit2Defined(g, PNodeObj.CallSubnodes, nodeDownNameCollectorDefined, nodeDownNameCollectorApply,
+		nodeUpNameCollectorDefined, nodeUpNameCollectorApply)
 	// If we started from some inner scope, walk all the way back out to the whole program
 	// with a variation of nodeUpNameCollectorVisitor
 	if initialCurScope != nil {
