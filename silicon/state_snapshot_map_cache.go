@@ -45,9 +45,8 @@ func (x *SnapshotMapCache) Get(resource silver.Resource, relevantChunks []Quanti
 func (x *SnapshotMapCache) Get2(key rt.Tuple2[silver.Resource, []QuantifiedBasicChunk], optSmDomainDefinitionCondition rt.Option[Term]) rt.Option[rt.Tuple2[*SnapshotMapDefinition, Term]] {
 	if v, ok := x.cache.Lookup(key); ok {
 		smDef, totalPermissions, cachedSmDomainDefinitionCondition := v.F1, v.F2, v.F3
-		sameCondition := rt.Equal(cachedSmDomainDefinitionCondition, optSmDomainDefinitionCondition)
-		cachedAlwaysTrue := cachedSmDomainDefinitionCondition.IsDefined() && rt.Equal(cachedSmDomainDefinitionCondition.Get(), Term(TrueObj)) && optSmDomainDefinitionCondition.IsEmpty()
-		if sameCondition || cachedAlwaysTrue {
+		if rt.Equal(cachedSmDomainDefinitionCondition, optSmDomainDefinitionCondition) ||
+			(cachedSmDomainDefinitionCondition.IsDefined() && rt.Equal(cachedSmDomainDefinitionCondition.Get(), Term(TrueObj)) && optSmDomainDefinitionCondition.IsEmpty()) {
 			return rt.Some(rt.Tuple2[*SnapshotMapDefinition, Term]{F1: smDef, F2: totalPermissions})
 		}
 	}
