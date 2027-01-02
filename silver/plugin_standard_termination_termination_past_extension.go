@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 )
 
@@ -124,11 +126,11 @@ func (*PDecreasesClauseBase) Is_PDecreasesClause() {}
 func (*PDecreasesClauseBase) Is_PExtender()        {}
 func (*PDecreasesClauseBase) Is_PDefineBody()      {}
 func (b *PDecreasesClauseBase) TypeSubstitutions_() []PTypeSubstitution {
-	return b.typeSubstitutions_
+	return slices.Clone(b.typeSubstitutions_)
 }
 
 // TypeSubstitutions is override def typeSubstitutions: Seq[PTypeSubstitution] = _typeSubstitutions.
-func (b *PDecreasesClauseBase) TypeSubstitutions() []PTypeSubstitution { return b.typeSubstitutions_ }
+func (b *PDecreasesClauseBase) TypeSubstitutions() []PTypeSubstitution { return slices.Clone(b.typeSubstitutions_) }
 
 // TypeSubsDistinct is PExp.typeSubsDistinct.
 func (b *PDecreasesClauseBase) TypeSubsDistinct() []PTypeSubstitution {

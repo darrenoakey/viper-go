@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 )
 
@@ -67,13 +69,13 @@ type DecreasesTuple struct {
 }
 
 func NewDecreasesTuple(tupleExpressions []Exp, condition rt.Option[Exp], pos Position, info Info, errT ErrorTrafo) *DecreasesTuple {
-	x := &DecreasesTuple{tupleExpressions: tupleExpressions}
+	x := &DecreasesTuple{tupleExpressions: slices.Clone(tupleExpressions)}
 	x.condition = condition
 	x.pos, x.info, x.errT = pos, info, errT
 	x.InitSelf(x)
 	return x
 }
-func (x *DecreasesTuple) TupleExpressions() []Exp { return x.tupleExpressions }
+func (x *DecreasesTuple) TupleExpressions() []Exp { return slices.Clone(x.tupleExpressions) }
 
 // ExtensionIsPure is override val extensionIsPure: Boolean = true.
 func (*DecreasesTuple) ExtensionIsPure() bool { return true }
@@ -111,7 +113,7 @@ func (x *DecreasesTuple) Check() []*ConsistencyError {
 }
 
 func (*DecreasesTuple) ProductPrefix() string    { return "DecreasesTuple" }
-func (x *DecreasesTuple) ProductElements() []any { return []any{x.tupleExpressions, x.condition} }
+func (x *DecreasesTuple) ProductElements() []any { return []any{slices.Clone(x.tupleExpressions), x.condition} }
 func (x *DecreasesTuple) ConstructFrom(args []any) any {
 	return NewDecreasesTuple(rt.CastSeq[Exp](args[0]), rt.CastOption[Exp](args[1]), rt.As[Position](args[2]), rt.As[Info](args[3]), rt.As[ErrorTrafo](args[4]))
 }
@@ -226,7 +228,7 @@ func (x *DecreasesSpecification) Star() rt.Option[*DecreasesStar]         { retu
 
 // Comment is override lazy val comment: Seq[String] = (tuple ++ wildcard ++ star).map(_.toString).toSeq: the comment of this metadata are the provided decreases clauses.
 func (x *DecreasesSpecification) Comment() []string {
-	return x.comment.Get(x.computeComment)
+	return slices.Clone(x.comment.Get(x.computeComment))
 }
 
 func (x *DecreasesSpecification) computeComment() []string {
