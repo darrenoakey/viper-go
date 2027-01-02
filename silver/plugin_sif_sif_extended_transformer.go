@@ -495,9 +495,9 @@ func (x *SIFExtendedTransformerBase) Transform(p *Program, enableTiming bool) *P
 	var newMethods []*Method
 	if ConfigObj.OnlyTransformMethodsWithRelationalSpecs() {
 		relationalMethods := rt.Filter(p.Methods(), func(m *Method) bool {
-			return Node_ExistsDefined(m, func(n Node) (bool, bool) {
+			return Node_ExistsDefinedAt(m, func(n Node) bool {
 				e, ok := n.(Exp)
-				return true, ok && !t.IsDirectlyUnary(e)
+				return ok && !t.IsDirectlyUnary(e)
 			})
 		})
 		unaryMethods := rt.Filter(p.Methods(), func(m *Method) bool { return !rt.Contains(relationalMethods, m) })
@@ -767,11 +767,14 @@ func (x *SIFExtendedTransformerBase) AllReachableStateLow(m *Method, old bool, p
 
 	// all accs to fields in preconditions
 	allFieldAccesses := rt.Distinct(rt.FlatMap(m.Pres(), func(e Exp) []*FieldAccess {
-		return Node_DeepCollect(e, func(n Node) (*FieldAccess, bool) {
+		return Node_DeepCollectDefined(e, func(n Node) bool {
+			_, ok := n.(*FieldAccessPredicate)
+			return ok
+		}, func(n Node) *FieldAccess {
 			if fap, ok := n.(*FieldAccessPredicate); ok {
-				return fap.Loc().(*FieldAccess), true
+				return fap.Loc().(*FieldAccess)
 			}
-			return nil, false
+			panic(rt.NewMatchError(n))
 		})
 	}))
 	for _, fieldAcc := range allFieldAccesses {
@@ -785,17 +788,20 @@ func (x *SIFExtendedTransformerBase) AllReachableStateLow(m *Method, old bool, p
 
 	// all accs we get via predicates
 	lowExpressions = append(lowExpressions, rt.FlatMap(predicateSrc, func(e Exp) []Exp {
-		return Node_DeepCollect(e, func(n Node) (Exp, bool) {
+		return Node_DeepCollectDefined(e, func(n Node) bool {
+			_, ok := n.(*PredicateAccessPredicate)
+			return ok
+		}, func(n Node) Exp {
 			p, ok := n.(*PredicateAccessPredicate)
 			if !ok {
-				return nil, false
+				panic(rt.NewMatchError(n))
 			}
 			loc := p.Loc().(*PredicateAccess)
 			funcApp := NewFuncApp(NameTransformer.GetPredAllLowFuncName2(loc.PredicateName()), sifBothArgs(t, loc, nil, nil), p.Pos(), p.Info(), Bool, p.ErrT())
 			if old {
-				return NewOld(funcApp, m.Pos(), m.Info(), m.ErrT()), true
+				return NewOld(funcApp, m.Pos(), m.Info(), m.ErrT())
 			}
-			return funcApp, true
+			return funcApp
 		})
 	})...)
 
@@ -872,16 +878,22 @@ func (x *SIFExtendedTransformerBase) InferLowLoopInvariants(m *Method, preserves
 		if !ok {
 			return nil, false
 		}
-		targets := rt.FilterNot(rt.Distinct(rt.Flatten(Node_DeepCollect(w, func(n Node) ([]*LocalVar, bool) {
+		targets := rt.FilterNot(rt.Distinct(rt.Flatten(Node_DeepCollectDefined(w, func(n Node) bool {
+			switch n.(type) {
+			case *LocalVarAssign, *MethodCall, *NewStmt:
+				return true
+			}
+			return false
+		}, func(n Node) []*LocalVar {
 			switch s := n.(type) {
 			case *LocalVarAssign:
-				return []*LocalVar{s.Lhs().(*LocalVar)}, true
+				return []*LocalVar{s.Lhs().(*LocalVar)}
 			case *MethodCall:
-				return s.Targets(), true
+				return s.Targets()
 			case *NewStmt:
-				return []*LocalVar{s.Lhs()}, true
+				return []*LocalVar{s.Lhs()}
 			}
-			return nil, false
+			panic(rt.NewMatchError(n))
 		}))), func(v *LocalVar) bool { return rt.Contains(_obligationVars, v.Name()) })
 		additionalInvs := rt.Concat(
 			rt.Map1(targets, func(lv *LocalVar) Exp { return sifLow(lv, NoPosition, NoInfo, NoTrafos) }),
@@ -1229,40 +1241,53 @@ func (x *SIFExtendedTransformerBase) translateWhileStmt(w *While, ctx *Translati
 	stmts := x.bypassPreamble(p1, p2, ctrlVars, bypass1r, bypass2r)
 
 	// modified variables
-	var targetCollectF rt.PF[Node, []*LocalVar] // TODO REM: make val
-	collected := func(s *Seqn) []*LocalVar {
-		return rt.Flatten(rt.Distinct(Node_DeepCollect(s, targetCollectF)))
+	var targetCollectF func() (func(Node) bool, func(Node) []*LocalVar) // TODO REM: make val
+	collectFrom := func(n Node) [][]*LocalVar {
+		defined, apply := targetCollectF()
+		return Node_DeepCollectDefined(n, defined, apply)
 	}
-	targetCollectF = func(n Node) ([]*LocalVar, bool) {
-		switch s := n.(type) {
-		case *LocalVarAssign:
-			return []*LocalVar{s.Lhs().(*LocalVar)}, true
-		case *MethodCall:
-			return s.Targets(), true
-		case *NewStmt:
-			return []*LocalVar{s.Lhs()}, true
-		case *SIFReturnStmt:
-			return []*LocalVar{ctrlVars.Ret1r().Get()}, true
-		case *SIFRaiseStmt:
-			return []*LocalVar{ctrlVars.Except1r().Get()}, true
-		case *SIFTryCatchStmt:
-			vars := collected(s.Body())
-			vars = rt.Concat(vars, rt.Flatten(rt.Distinct(rt.Map1(s.CatchBlocks(), func(h *SIFExceptionHandler) []*LocalVar {
-				return rt.Flatten(Node_DeepCollect(h.Body(), targetCollectF))
-			}))))
-			if s.ElseBlock().IsDefined() {
-				vars = rt.Concat(vars, collected(s.ElseBlock().Get()))
+	collected := func(s *Seqn) []*LocalVar {
+		return rt.Flatten(rt.Distinct(collectFrom(s)))
+	}
+	// The original def creates a fresh partial function on each use.
+	targetCollectF = func() (func(Node) bool, func(Node) []*LocalVar) {
+		return func(n Node) bool {
+			switch n.(type) {
+			case *LocalVarAssign, *MethodCall, *NewStmt, *SIFReturnStmt, *SIFRaiseStmt, *SIFTryCatchStmt:
+				return true
 			}
-			if s.FinallyBlock().IsDefined() {
-				vars = rt.Concat(vars, collected(s.FinallyBlock().Get()))
+			return false
+		}, func(n Node) []*LocalVar {
+			switch s := n.(type) {
+			case *LocalVarAssign:
+				return []*LocalVar{s.Lhs().(*LocalVar)}
+			case *MethodCall:
+				return s.Targets()
+			case *NewStmt:
+				return []*LocalVar{s.Lhs()}
+			case *SIFReturnStmt:
+				return []*LocalVar{ctrlVars.Ret1r().Get()}
+			case *SIFRaiseStmt:
+				return []*LocalVar{ctrlVars.Except1r().Get()}
+			case *SIFTryCatchStmt:
+				vars := collected(s.Body())
+				vars = rt.Concat(vars, rt.Flatten(rt.Distinct(rt.Map1(s.CatchBlocks(), func(h *SIFExceptionHandler) []*LocalVar {
+					return rt.Flatten(collectFrom(h.Body()))
+				}))))
+				if s.ElseBlock().IsDefined() {
+					vars = rt.Concat(vars, collected(s.ElseBlock().Get()))
+				}
+				if s.FinallyBlock().IsDefined() {
+					vars = rt.Concat(vars, collected(s.FinallyBlock().Get()))
+				}
+				return rt.Distinct(vars)
 			}
-			return rt.Distinct(vars), true
+			panic(rt.NewMatchError(n))
 		}
-		return nil, false
 	}
 
 	// continue and break control variables will be assigned even if there is no continue in this loop -> add to targets
-	targets := rt.Distinct(rt.Flatten(Node_DeepCollect(w, targetCollectF))) // TODO REM: remove cont2 break2, they are too much
+	targets := rt.Distinct(rt.Flatten(collectFrom(w))) // TODO REM: remove cont2 break2, they are too much
 	if ctrlVars.Cont1r().IsDefined() {
 		targets = append(targets, ctrlVars.Cont1r().Get(), ctrlVars.Cont2r().Get())
 	}
