@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -161,7 +162,21 @@ func NewState(
 }
 
 // newStateFrom runs the class body of State: computes every derived val.
+// snapshotStateSequences retains the original immutable List/Stack slots
+// without copying the symbolic objects stored in them. Map-valued fields and
+// their nested values are outside this local sequence boundary.
+func snapshotStateSequences(f StateFields) StateFields {
+	f.visited = slices.Clone(f.visited)
+	f.invariantContexts = slices.Clone(f.invariantContexts)
+	f.quantifiedVariables = slices.Clone(f.quantifiedVariables)
+	f.packagingWandSnapshots = slices.Clone(f.packagingWandSnapshots)
+	f.reserveHeaps = slices.Clone(f.reserveHeaps)
+	f.reserveCfgs = slices.Clone(f.reserveCfgs)
+	return f
+}
+
 func newStateFrom(f StateFields) *State {
+	f = snapshotStateSequences(f)
 	s := &State{StateFields: f}
 	// currentMember being None means we're verifying a CFG; this should behave like verifying a method.
 	s.isMethodVerification = f.currentMember.IsEmpty() || func() bool {
@@ -179,7 +194,7 @@ func newStateFrom(f StateFields) *State {
 
 // Copy: def copy(...) on the case class.
 func (s *State) Copy(set func(c *StateFields)) *State {
-	c := s.StateFields
+	c := snapshotStateSequences(s.StateFields)
 	set(&c)
 	return newStateFrom(c)
 }
@@ -188,7 +203,7 @@ func (s *State) Copy(set func(c *StateFields)) *State {
 func (*State) Is_Mergeable()         {}
 func (*State) ProductPrefix() string { return "State" }
 func (s *State) ProductElements() []any {
-	f := s.StateFields
+	f := snapshotStateSequences(s.StateFields)
 	var methodCfg any // null stays an untyped nil
 	if f.methodCfg != nil {
 		methodCfg = f.methodCfg
@@ -222,15 +237,15 @@ func (s *State) TemporaryHeapRecord() rt.Option[rt.Tuple4[HeapLabel, HeapCause, 
 }
 func (s *State) ParallelizeBranches() bool                     { return s.parallelizeBranches }
 func (s *State) RecordVisited() bool                           { return s.recordVisited }
-func (s *State) Visited() []*silver.Predicate                  { return s.visited }
+func (s *State) Visited() []*silver.Predicate                  { return slices.Clone(s.visited) }
 func (s *State) MethodCfg() *silver.SilverCfg                  { return s.methodCfg }
-func (s *State) InvariantContexts() []Heap                     { return s.invariantContexts }
+func (s *State) InvariantContexts() []Heap                     { return slices.Clone(s.invariantContexts) }
 func (s *State) ConstrainableARPs() *InsertionOrderedSet[*Var] { return s.constrainableARPs }
 func (s *State) QuantifiedVariables() []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]] {
-	return s.quantifiedVariables
+	return slices.Clone(s.quantifiedVariables)
 }
 func (s *State) PackagingWandSnapshots() []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]] {
-	return s.packagingWandSnapshots
+	return slices.Clone(s.packagingWandSnapshots)
 }
 func (s *State) Retrying() bool                             { return s.retrying }
 func (s *State) UnderJoin() bool                            { return s.underJoin }
@@ -245,8 +260,8 @@ func (s *State) PermissionScalingFactorExp() rt.Option[silver.Exp] {
 	return s.permissionScalingFactorExp
 }
 func (s *State) IsEvalInOld() bool                                        { return s.isEvalInOld }
-func (s *State) ReserveHeaps() []Heap                                     { return s.reserveHeaps }
-func (s *State) ReserveCfgs() []*silver.SilverCfg                         { return s.reserveCfgs }
+func (s *State) ReserveHeaps() []Heap                                     { return slices.Clone(s.reserveHeaps) }
+func (s *State) ReserveCfgs() []*silver.SilverCfg                         { return slices.Clone(s.reserveCfgs) }
 func (s *State) ExhaleExt() bool                                          { return s.exhaleExt }
 func (s *State) IsInPackage() bool                                        { return s.isInPackage }
 func (s *State) SsCache() StateSsCache                                    { return s.ssCache }
@@ -422,7 +437,7 @@ func (s *State) PreserveAfterLocalEvaluation(post *State) *State {
 // FunctionRecorderQuantifiedVariables: def functionRecorderQuantifiedVariables(): Seq[(Var, Option[ast.AbstractLocalVar])]
 func (s *State) FunctionRecorderQuantifiedVariables() []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]] {
 	if args, ok := s.functionRecorder.Arguments().Unpack(); ok {
-		return args
+		return slices.Clone(args)
 	}
 	return []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]]{}
 }
@@ -467,12 +482,12 @@ func (s *State) SubstituteVarsInExp(e silver.Exp) silver.Exp {
 
 // RelevantQuantifiedVariables3: lazy val relevantQuantifiedVariables
 func (s *State) RelevantQuantifiedVariables3() []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]] {
-	return s.relevantQuantifiedVariablesLazy.Get(func() []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]] {
+	return slices.Clone(s.relevantQuantifiedVariablesLazy.Get(func() []rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]] {
 		out := append([]rt.Tuple2[*Var, rt.Option[silver.AbstractLocalVar]]{}, s.FunctionRecorderQuantifiedVariables()...)
 		out = append(out, s.packagingWandSnapshots...)
 		out = append(out, s.quantifiedVariables...)
 		return out
-	})
+	}))
 }
 
 // String: override val toString = s"${this.getClass.getSimpleName}(...)"
@@ -626,19 +641,19 @@ type HeapRecord struct {
 }
 
 func NewHeapRecord(heap Heap, parentLabel HeapLabel, cause HeapCause, branchConds []rt.Tuple2[silver.Exp, Term], intermediateHeaps rt.Map[HeapLabel, *IntermediateHeapRecord]) *HeapRecord {
-	return &HeapRecord{heap: heap, parentLabel: parentLabel, cause: cause, branchConds: branchConds, intermediateHeaps: intermediateHeaps}
+	return &HeapRecord{heap: heap, parentLabel: parentLabel, cause: cause, branchConds: slices.Clone(branchConds), intermediateHeaps: intermediateHeaps}
 }
 
 func (x *HeapRecord) Heap() Heap                                 { return x.heap }
 func (x *HeapRecord) ParentLabel() HeapLabel                     { return x.parentLabel }
 func (x *HeapRecord) Cause() HeapCause                           { return x.cause }
-func (x *HeapRecord) BranchConds() []rt.Tuple2[silver.Exp, Term] { return x.branchConds }
+func (x *HeapRecord) BranchConds() []rt.Tuple2[silver.Exp, Term] { return slices.Clone(x.branchConds) }
 func (x *HeapRecord) IntermediateHeaps() rt.Map[HeapLabel, *IntermediateHeapRecord] {
 	return x.intermediateHeaps
 }
 func (*HeapRecord) ProductPrefix() string { return "HeapRecord" }
 func (x *HeapRecord) ProductElements() []any {
-	return []any{x.heap, x.parentLabel, x.cause, x.branchConds, x.intermediateHeaps}
+	return []any{x.heap, x.parentLabel, x.cause, slices.Clone(x.branchConds), x.intermediateHeaps}
 }
 
 // Copy: case class copy(intermediateHeaps = ...)
@@ -654,17 +669,17 @@ type IntermediateHeapRecord struct {
 }
 
 func NewIntermediateHeapRecord(heap Heap, intermediateCause rt.Option[HeapCause], newBranchConds []rt.Tuple2[silver.Exp, Term]) *IntermediateHeapRecord {
-	return &IntermediateHeapRecord{heap: heap, intermediateCause: intermediateCause, newBranchConds: newBranchConds}
+	return &IntermediateHeapRecord{heap: heap, intermediateCause: intermediateCause, newBranchConds: slices.Clone(newBranchConds)}
 }
 
 func (x *IntermediateHeapRecord) Heap() Heap                              { return x.heap }
 func (x *IntermediateHeapRecord) IntermediateCause() rt.Option[HeapCause] { return x.intermediateCause }
 func (x *IntermediateHeapRecord) NewBranchConds() []rt.Tuple2[silver.Exp, Term] {
-	return x.newBranchConds
+	return slices.Clone(x.newBranchConds)
 }
 func (*IntermediateHeapRecord) ProductPrefix() string { return "IntermediateHeapRecord" }
 func (x *IntermediateHeapRecord) ProductElements() []any {
-	return []any{x.heap, x.intermediateCause, x.newBranchConds}
+	return []any{x.heap, x.intermediateCause, slices.Clone(x.newBranchConds)}
 }
 
 /*
