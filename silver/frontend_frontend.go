@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -245,12 +247,12 @@ type Fail struct {
 	errors []AbstractError
 }
 
-func NewFail(errors []AbstractError) *Fail { return &Fail{errors: errors} }
+func NewFail(errors []AbstractError) *Fail { return &Fail{errors: slices.Clone(errors)} }
 
 func (*Fail) Is_DefaultFrontend_Result() {}
-func (x *Fail) Errors() []AbstractError  { return x.errors }
+func (x *Fail) Errors() []AbstractError  { return slices.Clone(x.errors) }
 func (*Fail) ProductPrefix() string      { return "Fail" }
-func (x *Fail) ProductElements() []any   { return []any{x.errors} }
+func (x *Fail) ProductElements() []any   { return []any{x.Errors()} }
 
 // DefaultFrontend is a default implementation of a frontend that keeps track of the state of the verification.
 type DefaultFrontend interface {
@@ -353,7 +355,7 @@ func (b *DefaultFrontendBase) Input_() rt.Option[string] { return b.input_ }
 func (b *DefaultFrontendBase) InputFile_() rt.Option[*rt.Path] { return b.inputFile_ }
 
 // Errors_ is the protected var _errors: Seq[AbstractError].
-func (b *DefaultFrontendBase) Errors_() []AbstractError { return b.errors_ }
+func (b *DefaultFrontendBase) Errors_() []AbstractError { return slices.Clone(b.errors_) }
 
 // ParsingResult_ is the protected var _parsingResult: Option[ParsingResult].
 func (b *DefaultFrontendBase) ParsingResult_() rt.Option[any] { return b.parsingResult_ }
@@ -408,7 +410,7 @@ func (b *DefaultFrontendBase) TranslationResult() *Program {
 func (b *DefaultFrontendBase) State() *rt.EnumValue { return b.state_ }
 
 // Errors is def errors = _errors.
-func (b *DefaultFrontendBase) Errors() []AbstractError { return b.errors_ }
+func (b *DefaultFrontendBase) Errors() []AbstractError { return slices.Clone(b.errors_) }
 
 // PProgram is def pProgram = _parsingResult.
 func (b *DefaultFrontendBase) PProgram() rt.Option[any] { return b.parsingResult_ }
@@ -537,7 +539,7 @@ func (b *DefaultFrontendBase) Result() VerificationResult {
 		}
 		return b.verificationResult_.Get()
 	}
-	return NewFailure(b.errors_)
+	return NewFailure(slices.Clone(b.errors_))
 }
 
 // DefaultStatesT is the object DefaultStates extends Enumeration.
