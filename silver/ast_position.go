@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -95,6 +96,12 @@ type AbstractSourcePositionBase struct {
 	file  *rt.Path
 	start HasLineColumn
 	end   rt.Option[HasLineColumn]
+
+	// Original AbstractSourcePosition lazy coordinate values, excluding
+	// them from the source's equality-defining members and products.
+	coordMu sync.Mutex
+	lineReady, columnReady bool
+	lineValue, columnValue int
 }
 
 func (*AbstractSourcePositionBase) Is_Position()                    {}
@@ -103,8 +110,24 @@ func (*AbstractSourcePositionBase) Is_AbstractSourcePosition()      {}
 func (b *AbstractSourcePositionBase) File() *rt.Path                { return b.file }
 func (b *AbstractSourcePositionBase) Start() HasLineColumn          { return b.start }
 func (b *AbstractSourcePositionBase) End() rt.Option[HasLineColumn] { return b.end }
-func (b *AbstractSourcePositionBase) Line() int                     { return b.start.Line() }
-func (b *AbstractSourcePositionBase) Column() int                   { return b.start.Column() }
+func (b *AbstractSourcePositionBase) Line() int {
+	b.coordMu.Lock()
+	defer b.coordMu.Unlock()
+	if !b.lineReady {
+		b.lineValue = b.start.Line()
+		b.lineReady = true
+	}
+	return b.lineValue
+}
+func (b *AbstractSourcePositionBase) Column() int {
+	b.coordMu.Lock()
+	defer b.coordMu.Unlock()
+	if !b.columnReady {
+		b.columnValue = b.start.Column()
+		b.columnReady = true
+	}
+	return b.columnValue
+}
 func (b *AbstractSourcePositionBase) Le(other HasLineColumn) bool {
 	return HasLineColumn_Le(b.Self().(HasLineColumn), other)
 }
@@ -265,10 +288,19 @@ func (p *TranslatedPosition) ProductElements() []any { return []any{p.pos} }
 type FilePosition struct {
 	file       *rt.Path
 	vline, col int
+
+	// The original lazy toString and lineContents are separate values.
+	// Neither contributes to the case-class product.
+	stringMu sync.Mutex
+	stringReady bool
+	stringValue string
+	contentsMu sync.Mutex
+	contentsReady bool
+	contentsValue string
 }
 
 func NewFilePosition(file *rt.Path, vline int, col int) *FilePosition {
-	return &FilePosition{file, vline, col}
+	return &FilePosition{file: file, vline: vline, col: col}
 }
 func (*FilePosition) Is_Position()                  {}
 func (*FilePosition) Is_HasLineColumn()             {}
@@ -278,9 +310,23 @@ func (p *FilePosition) Col() int                    { return p.col }
 func (p *FilePosition) Line() int                   { return p.vline }
 func (p *FilePosition) Column() int                 { return p.col }
 func (p *FilePosition) Le(other HasLineColumn) bool { return HasLineColumn_Le(p, other) }
-func (p *FilePosition) LineContents() string        { return p.String() }
+func (p *FilePosition) LineContents() string {
+	p.contentsMu.Lock()
+	defer p.contentsMu.Unlock()
+	if !p.contentsReady {
+		p.contentsValue = p.String()
+		p.contentsReady = true
+	}
+	return p.contentsValue
+}
 func (p *FilePosition) String() string {
-	return fmt.Sprintf("%s@%d.%d", rt.Str(pathOrNull(p.file.GetFileName())), p.vline, p.col)
+	p.stringMu.Lock()
+	defer p.stringMu.Unlock()
+	if !p.stringReady {
+		p.stringValue = fmt.Sprintf("%s@%d.%d", rt.Str(pathOrNull(p.file.GetFileName())), p.vline, p.col)
+		p.stringReady = true
+	}
+	return p.stringValue
 }
 func (p *FilePosition) DeltaColumn(delta int) Position {
 	return NewFilePosition(p.file, p.vline, p.col+delta)
