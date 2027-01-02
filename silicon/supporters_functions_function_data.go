@@ -11,6 +11,7 @@ package silicon
 import (
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
@@ -342,7 +343,7 @@ func (x *FunctionData) initDerived() {
 	 */
 
 	x.function = x.symbolConverter.ToFunction3(x.programFunction, x.program)
-	x.stateArgs = x.functionEncoding.StateArgs(x.programFunction, x.program, x.identifierFactory)
+	x.stateArgs = slices.Clone(x.functionEncoding.StateArgs(x.programFunction, x.program, x.identifierFactory))
 	x.limitedFunction = FunctionSupporter.LimitedVersion(x.function)
 	x.statelessFunction = FunctionSupporter.StatelessVersion(x.function, len(x.stateArgs))
 	x.preconditionFunction = FunctionSupporter.PreconditionVersion(x.function)
@@ -458,7 +459,7 @@ func (x *FunctionData) expressionTranslator() *HeapAccessReplacingExpressionTran
 
 func (x *FunctionData) FunctionEncoding() FunctionEncoding                { return x.functionEncoding }
 func (x *FunctionData) Function() *HeapDepFun                             { return x.function }
-func (x *FunctionData) StateArgs() []*Var                                 { return x.stateArgs }
+func (x *FunctionData) StateArgs() []*Var                                 { return slices.Clone(x.stateArgs) }
 func (x *FunctionData) LimitedFunction() *HeapDepFun                      { return x.limitedFunction }
 func (x *FunctionData) StatelessFunction() *Fun                           { return x.statelessFunction }
 func (x *FunctionData) PreconditionFunction() *HeapDepFun                 { return x.preconditionFunction }
@@ -467,14 +468,14 @@ func (x *FunctionData) FormalResult() *Var                                { retu
 func (x *FunctionData) ValFormalResultExp() rt.Option[*silver.LocalVarWithVersion] {
 	return x.valFormalResultExp
 }
-func (x *FunctionData) Arguments() []*Var { return x.arguments }
+func (x *FunctionData) Arguments() []*Var { return slices.Clone(x.arguments) }
 func (x *FunctionData) ArgumentsDuringFunctionVerification() []*Var {
-	return x.argumentsDuringFunctionVerification
+	return slices.Clone(x.argumentsDuringFunctionVerification)
 }
 func (x *FunctionData) ArgumentExpsDuringFunctionVerification() []rt.Option[silver.AbstractLocalVar] {
-	return x.argumentExpsDuringFunctionVerification
+	return slices.Clone(x.argumentExpsDuringFunctionVerification)
 }
-func (x *FunctionData) ArgumentExps() []rt.Option[silver.AbstractLocalVar] { return x.argumentExps }
+func (x *FunctionData) ArgumentExps() []rt.Option[silver.AbstractLocalVar] { return slices.Clone(x.argumentExps) }
 func (x *FunctionData) IsAnalysisEnabled() bool                            { return x.isAnalysisEnabled }
 func (x *FunctionData) DefaultAnalysisInfo() AnalysisInfos                 { return x.defaultAnalysisInfo }
 func (x *FunctionData) FunctionApplication() *App                          { return x.functionApplication }
@@ -494,9 +495,9 @@ func (x *FunctionData) TriggerAxiomWithInfo() rt.Tuple2[*Quantification, *Depend
 }
 func (x *FunctionData) TriggerAxiom() *Quantification { return x.triggerAxiom }
 func (x *FunctionData) VerificationFailures() []FatalResult {
-	return x.verificationFailures
+	return slices.Clone(x.verificationFailures)
 }
-func (x *FunctionData) SetVerificationFailures(v []FatalResult) { x.verificationFailures = v }
+func (x *FunctionData) SetVerificationFailures(v []FatalResult) { x.verificationFailures = slices.Clone(v) }
 func (x *FunctionData) Phase() int                              { return x.phase }
 
 // advancePhase is `private[functions] def advancePhase(recorders: Seq[FunctionRecorder])`.
@@ -588,11 +589,11 @@ func functionDataReplaceAnalysisLabels(t Term) Term {
  */
 
 func (x *FunctionData) TranslatedPres() []Term {
-	return x.translatedPres.Get(func() []Term {
+	return slices.Clone(x.translatedPres.Get(func() []Term {
 		rt.Assert(1 <= x.phase && x.phase <= 2, func() string { return fmt.Sprintf("Cannot translate precondition in phase %d", x.phase) })
 
-		return x.expressionTranslatorField.TranslatePrecondition(x.program, x.programFunction.Pres(), x)
-	})
+		return slices.Clone(x.expressionTranslatorField.TranslatePrecondition(x.program, x.programFunction.Pres(), x))
+	}))
 }
 
 func (x *FunctionData) PostConditionInfo(post silver.Exp) *DependencyAnalysisAxiomInfo {
@@ -601,13 +602,13 @@ func (x *FunctionData) PostConditionInfo(post silver.Exp) *DependencyAnalysisAxi
 }
 
 func (x *FunctionData) TranslatedPosts() []Term {
-	return x.translatedPosts.Get(func() []Term {
+	return slices.Clone(x.translatedPosts.Get(func() []Term {
 		return rt.Map1(x.TranslatedPostsWithInfo(), func(t rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]) Term { return t.F1 })
-	})
+	}))
 }
 
 func (x *FunctionData) TranslatedPostsWithInfo() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
-	return x.translatedPostsWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
+	return slices.Clone(x.translatedPostsWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
 		rt.Assert(x.phase == 1, func() string {
 			return fmt.Sprintf("Postcondition axiom must be generated in phase 1, current phase is %d", x.phase)
 		})
@@ -621,11 +622,11 @@ func (x *FunctionData) TranslatedPostsWithInfo() []rt.Tuple2[Term, *DependencyAn
 			})
 		}
 		return []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]{}
-	})
+	}))
 }
 
 func (x *FunctionData) PostAxiomWithInfo() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
-	return x.postAxiomWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
+	return slices.Clone(x.postAxiomWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
 		rt.Assert(x.phase == 1, func() string {
 			return fmt.Sprintf("Postcondition axiom must be generated in phase 1, current phase is %d", x.phase)
 		})
@@ -651,13 +652,13 @@ func (x *FunctionData) PostAxiomWithInfo() []rt.Tuple2[Term, *DependencyAnalysis
 			return []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]{rt.T2(x.functionEncoding.AdaptAxiom(axiom, x), NewDependencyAnalysisAxiomInfo(x.defaultAnalysisInfo, x.programFunction.Name()))}
 		}
 		return []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]{}
-	})
+	}))
 }
 
 func (x *FunctionData) PostAxiom() []Term {
-	return x.postAxiom.Get(func() []Term {
+	return slices.Clone(x.postAxiom.Get(func() []Term {
 		return rt.Map1(x.PostAxiomWithInfo(), func(t rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]) Term { return t.F1 })
-	})
+	}))
 }
 
 /*
@@ -764,7 +765,7 @@ func (x *FunctionData) DefinitionalAxiom() rt.Option[Term] {
 }
 
 func (x *FunctionData) BodyPreconditionPropagationAxiomWithInfo() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
-	return x.bodyPreconditionPropagationAxiomWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
+	return slices.Clone(x.bodyPreconditionPropagationAxiomWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
 		pre := x.preconditionFunctionApplication
 		var bodyPreconditions []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]
 		if _, ok := x.programFunction.Body().Unpack(); ok {
@@ -775,17 +776,17 @@ func (x *FunctionData) BodyPreconditionPropagationAxiomWithInfo() []rt.Tuple2[Te
 			}
 		}
 		return bodyPreconditions
-	})
+	}))
 }
 
 func (x *FunctionData) BodyPreconditionPropagationAxiom() []Term {
-	return x.bodyPreconditionPropagationAxiom.Get(func() []Term {
+	return slices.Clone(x.bodyPreconditionPropagationAxiom.Get(func() []Term {
 		return rt.Map1(x.BodyPreconditionPropagationAxiomWithInfo(), func(t rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]) Term { return t.F1 })
-	})
+	}))
 }
 
 func (x *FunctionData) PostPreconditionPropagationAxiomWithInfo() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
-	return x.postPreconditionPropagationAxiomWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
+	return slices.Clone(x.postPreconditionPropagationAxiomWithInfo.Get(func() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
 		pre := x.preconditionFunctionApplication
 		if len(x.programFunction.Posts()) != 0 {
 			bodyBindings := rt.MapOf(rt.T2[*Var, Term](x.formalResult, x.limitedFunctionApplication))
@@ -801,11 +802,11 @@ func (x *FunctionData) PostPreconditionPropagationAxiomWithInfo() []rt.Tuple2[Te
 			return out
 		}
 		return []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]{}
-	})
+	}))
 }
 
 func (x *FunctionData) PostPreconditionPropagationAxiom() []Term {
-	return x.postPreconditionPropagationAxiom.Get(func() []Term {
+	return slices.Clone(x.postPreconditionPropagationAxiom.Get(func() []Term {
 		return rt.Map1(x.PostPreconditionPropagationAxiomWithInfo(), func(t rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]) Term { return t.F1 })
-	})
+	}))
 }
