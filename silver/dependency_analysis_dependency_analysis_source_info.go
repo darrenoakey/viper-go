@@ -216,6 +216,11 @@ func NewStringDependencyAnalysisSourceInfo(description string, position Position
 	return x
 }
 
+// NewStringDependencyAnalysisSourceInfoDefault applies the original Scala case-class position default.
+func NewStringDependencyAnalysisSourceInfoDefault(description string) *StringDependencyAnalysisSourceInfo {
+	return NewStringDependencyAnalysisSourceInfo(description, NoPosition)
+}
+
 func (*StringDependencyAnalysisSourceInfo) Is_Info()              {}
 func (x *StringDependencyAnalysisSourceInfo) Description() string { return x.description }
 func (x *StringDependencyAnalysisSourceInfo) Position() Position  { return x.position }
