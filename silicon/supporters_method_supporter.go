@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
@@ -62,10 +63,10 @@ func (*MethodSupporterBase) Is_MethodVerificationUnit() {}
 func (*MethodSupporterBase) Is_VerificationUnit()       {}
 
 func (b *MethodSupporterBase) Analyze(program *silver.Program) {
-	b.units_ = program.Methods()
+	b.units_ = slices.Clone(program.Methods())
 }
 
-func (b *MethodSupporterBase) Units() []*silver.Method { return b.units_ }
+func (b *MethodSupporterBase) Units() []*silver.Method { return slices.Clone(b.units_) }
 
 // Verify is the inherited name of VerificationUnit.verify; the overridable member is Verify2.
 func (b *MethodSupporterBase) Verify(sInit *State, method *silver.Method) []VerificationResult {
@@ -85,8 +86,8 @@ func (b *MethodSupporterBase) Verify2(sInit *State, method *silver.Method) []Ver
 
 	v.OpenSymbExLogger(method)
 
-	pres := method.Pres()
-	posts := method.Posts()
+	pres := slices.Clone(method.Pres())
+	posts := slices.Clone(method.Posts())
 
 	body := method.BodyOrAssumeFalse().ToCfg(true, true)
 	/* TODO: Might be worth special-casing on methods with empty bodies */
@@ -130,11 +131,12 @@ func (b *MethodSupporterBase) Verify2(sInit *State, method *silver.Method) []Ver
 	}
 	rt.Foreach(ins, bindFresh)
 	rt.Foreach(outs, bindFresh)
-	for _, d := range method.ScopedDecls() {
-		if l, ok := d.(*silver.LocalVarDecl); ok {
-			bindFresh(l.LocalVar())
-		}
-	}
+	localDecls := rt.Collect(method.ScopedDecls(), func(d silver.Declaration) (*silver.LocalVarDecl, bool) {
+		l, ok := d.(*silver.LocalVarDecl)
+		return l, ok
+	})
+	locals := rt.Map1(localDecls, func(l *silver.LocalVarDecl) *silver.LocalVar { return l.LocalVar() })
+	rt.Foreach(locals, bindFresh)
 	g := StoreObj.Apply7(bindings)
 
 	s := sInit.Copy(func(c *StateFields) {
