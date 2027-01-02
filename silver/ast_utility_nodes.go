@@ -328,13 +328,19 @@ func (*NodesT) MemberReferencingNodes(root Node) []Node {
 	var collected []Node
 
 	// root visit { ... }
-	Visitor.Visit(root, Nodes.Subnodes, func(n Node) (struct{}, bool) {
+	Visitor.VisitDefined(root, Nodes.Subnodes, func(n Node) bool {
+		switch n.(type) {
+		case *MethodCall, *FuncApp, *Unfolding, *Unfold, *Fold:
+			return true
+		}
+		return false
+	}, func(n Node) struct{} {
 		switch n.(type) {
 		case *MethodCall, *FuncApp, *Unfolding, *Unfold, *Fold:
 			collected = append(collected, n)
-			return struct{}{}, true
+			return struct{}{}
 		}
-		return struct{}{}, false
+		panic(rt.NewMatchError(n))
 	})
 
 	return collected

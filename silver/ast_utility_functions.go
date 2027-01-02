@@ -77,12 +77,15 @@ func (*FunctionsT) GetFunctionCallgraph(program *Program, subs func(*Function) [
 	}
 
 	process := func(f *Function, e Exp) {
-		Node_Visit(e, func(n Node) (struct{}, bool) {
+		Node_VisitDefined(e, func(n Node) bool {
+			_, ok := n.(*FuncApp)
+			return ok
+		}, func(n Node) struct{} {
 			if fa, ok := n.(*FuncApp); ok {
 				graph.AddEdge(f.Name(), fa.Funcname())
-				return struct{}{}, true
+				return struct{}{}
 			}
-			return struct{}{}, false
+			panic(rt.NewMatchError(n))
 		})
 	}
 

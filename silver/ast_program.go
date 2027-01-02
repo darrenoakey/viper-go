@@ -239,19 +239,25 @@ func (x *Program) checkAbstractPredicatesUsageIn(node Node) []*ConsistencyError 
 		}
 	}
 
-	Node_Visit(node, func(n Node) (struct{}, bool) {
+	Node_VisitDefined(node, func(n Node) bool {
+		switch n.(type) {
+		case *Fold, *Unfold, *Unfolding:
+			return true
+		}
+		return false
+	}, func(n Node) struct{} {
 		switch v := n.(type) {
 		case *Fold:
 			check(rt.As[*PredicateAccess](v.Acc().Loc()), v.Pos())
-			return struct{}{}, true
+			return struct{}{}
 		case *Unfold:
 			check(rt.As[*PredicateAccess](v.Acc().Loc()), v.Pos())
-			return struct{}{}, true
+			return struct{}{}
 		case *Unfolding:
 			check(rt.As[*PredicateAccess](v.Acc().Loc()), v.Pos())
-			return struct{}{}, true
+			return struct{}{}
 		}
-		return struct{}{}, false
+		panic(rt.NewMatchError(n))
 	})
 
 	return errors

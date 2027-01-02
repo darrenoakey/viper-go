@@ -30,6 +30,17 @@ func (v *VisitorT) Visit[N, A any](n N, subs func(N) []N, f rt.PF[N, A]) {
 	}
 }
 
+// VisitDefined preserves the original separate source definedness and
+// application, followed by preorder descent through the existing children.
+func (v *VisitorT) VisitDefined[N, A any](n N, subs func(N) []N, isDefinedAt func(N) bool, apply func(N) A) {
+	if isDefinedAt(n) {
+		apply(n)
+	}
+	for _, sub := range subs(n) {
+		v.VisitDefined(sub, subs, isDefinedAt, apply)
+	}
+}
+
 // VisitWithContext applies the function `f` to this node (if possible), then visits all
 // subnodes. Also carries a context down the tree that can be updated by `f`.
 //

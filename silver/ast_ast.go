@@ -111,6 +111,11 @@ func Node_Visit[A any](self Node, f rt.PF[Node, A]) {
 	Visitor.Visit(self, Nodes.Subnodes, f)
 }
 
+// Node_VisitDefined is the explicit source partial-function visit route.
+func Node_VisitDefined[A any](self Node, isDefinedAt func(Node) bool, apply func(Node) A) {
+	Visitor.VisitDefined(self, Nodes.Subnodes, isDefinedAt, apply)
+}
+
 // Node_VisitWithContext: see Visitor.VisitWithContext.
 func Node_VisitWithContext[C any](self Node, c C, f func(C) rt.PF[Node, C]) {
 	Visitor.VisitWithContext(self, Nodes.Subnodes, c, f)

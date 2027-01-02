@@ -96,10 +96,16 @@ func (o *QuantifiedPermissionsT) QuantifiedFields(root Member, program *Program)
 	collected := rt.NewMutSet[*Field]()
 
 	findQFields := func(n Node) {
-		Node_Visit(n, func(n Node) (struct{}, bool) {
+		Node_VisitDefined(n, func(n Node) bool {
+			if _, ok := quantifiedPermissionsAcc[*FieldAccessPredicate](n); ok {
+				return true
+			}
+			_, ok := quantifiedPermissionsTriggers(n)
+			return ok
+		}, func(n Node) struct{} {
 			if acc, ok := quantifiedPermissionsAcc[*FieldAccessPredicate](n); ok {
 				collected.Add(rt.As[*FieldAccess](acc.Loc()).Field())
-				return struct{}{}, true
+				return struct{}{}
 			}
 			if triggers, ok := quantifiedPermissionsTriggers(n); ok {
 				collected.AddAll(rt.Collect(quantifiedPermissionsExps(triggers), func(e Exp) (*Field, bool) {
@@ -108,9 +114,9 @@ func (o *QuantifiedPermissionsT) QuantifiedFields(root Member, program *Program)
 					}
 					return nil, false
 				}))
-				return struct{}{}, true
+				return struct{}{}
 			}
-			return struct{}{}, false
+			panic(rt.NewMatchError(n))
 		})
 	}
 
@@ -123,10 +129,16 @@ func (o *QuantifiedPermissionsT) QuantifiedPredicates(root Member, program *Prog
 	collected := rt.NewMutSet[*Predicate]()
 
 	findQPredicates := func(n Node) {
-		Node_Visit(n, func(n Node) (struct{}, bool) {
+		Node_VisitDefined(n, func(n Node) bool {
+			if _, ok := quantifiedPermissionsAcc[*PredicateAccessPredicate](n); ok {
+				return true
+			}
+			_, ok := quantifiedPermissionsTriggers(n)
+			return ok
+		}, func(n Node) struct{} {
 			if acc, ok := quantifiedPermissionsAcc[*PredicateAccessPredicate](n); ok {
 				collected.Add(program.FindPredicate(rt.As[*PredicateAccess](acc.Loc()).PredicateName()))
-				return struct{}{}, true
+				return struct{}{}
 			}
 			if triggers, ok := quantifiedPermissionsTriggers(n); ok {
 				collected.AddAll(rt.Collect(quantifiedPermissionsExps(triggers), func(e Exp) (*Predicate, bool) {
@@ -135,9 +147,9 @@ func (o *QuantifiedPermissionsT) QuantifiedPredicates(root Member, program *Prog
 					}
 					return nil, false
 				}))
-				return struct{}{}, true
+				return struct{}{}
 			}
-			return struct{}{}, false
+			panic(rt.NewMatchError(n))
 		})
 	}
 
@@ -160,12 +172,15 @@ func (o *QuantifiedPermissionsT) ResourceTriggers(root Member, program *Program)
 	}
 
 	findResourceTriggers := func(n Node) {
-		Node_Visit(n, func(n Node) (struct{}, bool) {
-			triggers, ok := quantifiedPermissionsTriggers(n)
-			if ok {
+		Node_VisitDefined(n, func(n Node) bool {
+			_, ok := quantifiedPermissionsTriggers(n)
+			return ok
+		}, func(n Node) struct{} {
+			if triggers, ok := quantifiedPermissionsTriggers(n); ok {
 				extractResources(triggers)
+				return struct{}{}
 			}
-			return struct{}{}, ok
+			panic(rt.NewMatchError(n))
 		})
 	}
 
