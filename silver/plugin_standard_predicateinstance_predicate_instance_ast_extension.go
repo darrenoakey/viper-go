@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 )
 
@@ -21,7 +23,7 @@ type PredicateInstance struct {
 }
 
 func NewPredicateInstance(p string, args []Exp, pos Position, info Info, errT ErrorTrafo) *PredicateInstance {
-	x := &PredicateInstance{p: p, args: args}
+	x := &PredicateInstance{p: p, args: slices.Clone(args)}
 	x.pos, x.info, x.errT = pos, info, errT
 	x.InitSelf(x)
 	return x
@@ -32,7 +34,7 @@ func (x *PredicateInstance) Pos() Position    { return x.pos }
 func (x *PredicateInstance) Info() Info       { return x.info }
 func (x *PredicateInstance) ErrT() ErrorTrafo { return x.errT }
 func (x *PredicateInstance) P() string        { return x.p }
-func (x *PredicateInstance) Args() []Exp      { return x.args }
+func (x *PredicateInstance) Args() []Exp      { return slices.Clone(x.args) }
 
 // ExtensionIsPure is override def extensionIsPure: Boolean = true.
 func (*PredicateInstance) ExtensionIsPure() bool { return true }
@@ -58,13 +60,13 @@ func (*PredicateInstance) ExtensionIsForbiddenInTrigger() bool { return true }
 
 // Check is override lazy val check: Seq[ConsistencyError] = args.flatMap(Consistency.checkPure).
 func (x *PredicateInstance) Check() []*ConsistencyError {
-	return x.check.Get(func() []*ConsistencyError {
+	return slices.Clone(x.check.Get(func() []*ConsistencyError {
 		return rt.FlatMap(x.args, func(e Exp) []*ConsistencyError { return Consistency.CheckPure(e) })
-	})
+	}))
 }
 
 func (*PredicateInstance) ProductPrefix() string    { return "PredicateInstance" }
-func (x *PredicateInstance) ProductElements() []any { return []any{x.p, x.args} }
+func (x *PredicateInstance) ProductElements() []any { return []any{x.p, x.Args()} }
 func (x *PredicateInstance) ConstructFrom(args []any) any {
 	return NewPredicateInstance(rt.As[string](args[0]), rt.CastSeq[Exp](args[1]), rt.As[Position](args[2]), rt.As[Info](args[3]), rt.As[ErrorTrafo](args[4]))
 }

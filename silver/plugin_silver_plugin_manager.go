@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -25,16 +27,16 @@ type SilverPluginManager struct {
 }
 
 func NewSilverPluginManager(plugins []SilverPlugin) *SilverPluginManager {
-	return &SilverPluginManager{plugins: plugins, _errors: nil}
+	return &SilverPluginManager{plugins: slices.Clone(plugins), _errors: nil}
 }
 
-func (x *SilverPluginManager) Plugins() []SilverPlugin { return x.plugins }
+func (x *SilverPluginManager) Plugins() []SilverPlugin { return slices.Clone(x.plugins) }
 
 // Errors_ is the protected var _errors.
-func (x *SilverPluginManager) Errors_() []AbstractError { return x._errors }
+func (x *SilverPluginManager) Errors_() []AbstractError { return slices.Clone(x._errors) }
 
 // Errors is the def errors = _errors.
-func (x *SilverPluginManager) Errors() []AbstractError { return x._errors }
+func (x *SilverPluginManager) Errors() []AbstractError { return slices.Clone(x._errors) }
 
 // FoldWithError is SilverPluginManager.foldWithError(start)(f).
 func (x *SilverPluginManager) FoldWithError[T any](start T, f func(T, SilverPlugin) T) rt.Option[T] {
@@ -45,7 +47,7 @@ func (x *SilverPluginManager) FoldWithError[T any](start T, f func(T, SilverPlug
 			if len(plugin.Errors()) == 0 {
 				acc = rt.Some(vprime)
 			} else {
-				x._errors = rt.Concat(x._errors, plugin.Errors())
+				x._errors = slices.Clone(rt.Concat(x._errors, plugin.Errors()))
 				acc = rt.None[T]()
 			}
 		}
