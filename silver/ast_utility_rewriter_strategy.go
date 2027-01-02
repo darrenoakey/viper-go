@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 )
 
@@ -758,7 +760,7 @@ type ContextABase[N Rewritable] struct {
 
 // InitContextA is the class body; InitSelf must have been called.
 func (b *ContextABase[N]) InitContextA(ancestorList []N, transformer StrategyInterface[N]) {
-	b.ancestorList, b.transformer = ancestorList, transformer
+	b.ancestorList, b.transformer = slices.Clone(ancestorList), transformer
 }
 
 type ContextAImpl[N Rewritable] struct{ ContextABase[N] }
@@ -772,7 +774,7 @@ func NewContextA[N Rewritable](ancestorList []N, transformer StrategyInterface[N
 
 func (*ContextABase[N]) Is_Context()                            {}
 func (*ContextABase[N]) Is_ContextA()                           {}
-func (b *ContextABase[N]) AncestorList() []N                    { return b.ancestorList }
+func (b *ContextABase[N]) AncestorList() []N                    { return slices.Clone(b.ancestorList) }
 func (b *ContextABase[N]) Transformer() StrategyInterface[N]    { return b.transformer }
 func (b *ContextABase[N]) GetTransformer() StrategyInterface[N] { return b.transformer }
 
@@ -798,33 +800,33 @@ func (b *ContextABase[N]) Previous() rt.Option[any] {
 	return b.previous.Get(func() rt.Option[any] { return rt.LastOption(b.Predecessors()) })
 }
 func (b *ContextABase[N]) Predecessors() []any {
-	return b.predecessors.Get(func() []any {
+	return slices.Clone(b.predecessors.Get(func() []any {
 		return rt.TakeWhile(b.Family(), func(x any) bool { return !b.isEqualNode(x) })
-	})
+	}))
 }
 func (b *ContextABase[N]) Next() rt.Option[any] {
 	return b.next.Get(func() rt.Option[any] { return rt.HeadOption(b.Successors()) })
 }
 func (b *ContextABase[N]) Successors() []any {
-	return b.successors.Get(func() []any {
+	return slices.Clone(b.successors.Get(func() []any {
 		return rt.Drop(rt.DropWhile(b.Family(), func(x any) bool { return !b.isEqualNode(x) }), 1)
-	})
+	}))
 }
 func (b *ContextABase[N]) Siblings() []any {
-	return b.siblings.Get(func() []any {
+	return slices.Clone(b.siblings.Get(func() []any {
 		return rt.FilterNot(b.Family(), b.isEqualNode)
-	})
+	}))
 }
 func (b *ContextABase[N]) Family() []any {
-	return b.family.Get(func() []any {
+	return slices.Clone(b.family.Get(func() []any {
 		switch parent := any(b.Parent()).(type) {
 		case *Seqn:
 			return rt.Up[any](parent.Ss())
 		case *FuncApp:
 			return rt.Up[any](parent.Args())
 		}
-		return b.Parent().Children()
-	})
+		return slices.Clone(b.Parent().Children())
+	}))
 }
 func (b *ContextABase[N]) Parent() N {
 	return b.parent.Get(func() N {
@@ -953,11 +955,11 @@ func (*NoContext[N]) Get(transformer StrategyInterface[N]) SimpleContext[N] {
 type PartialContextA[N Rewritable] struct{ aList []N }
 
 func NewPartialContextA[N Rewritable](aList []N) *PartialContextA[N] {
-	return &PartialContextA[N]{aList}
+	return &PartialContextA[N]{slices.Clone(aList)}
 }
 
 func (*PartialContextA[N]) Is_PartialContext() {}
-func (x *PartialContextA[N]) AList() []N       { return x.aList }
+func (x *PartialContextA[N]) AList() []N       { return slices.Clone(x.aList) }
 
 // Provide the transformer for the real context
 //
@@ -979,12 +981,12 @@ type PartialContextC[N Rewritable, CUSTOM any] struct {
 }
 
 func NewPartialContextC[N Rewritable, CUSTOM any](custom CUSTOM, aList []N) *PartialContextC[N, CUSTOM] {
-	return &PartialContextC[N, CUSTOM]{custom, aList}
+	return &PartialContextC[N, CUSTOM]{custom, slices.Clone(aList)}
 }
 
 func (*PartialContextC[N, CUSTOM]) Is_PartialContext() {}
 func (x *PartialContextC[N, CUSTOM]) Custom() CUSTOM   { return x.custom }
-func (x *PartialContextC[N, CUSTOM]) AList() []N       { return x.aList }
+func (x *PartialContextC[N, CUSTOM]) AList() []N       { return slices.Clone(x.aList) }
 
 // Provide information to complete ContextC object
 //
