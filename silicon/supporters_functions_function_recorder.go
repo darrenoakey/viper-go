@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -101,6 +102,15 @@ type ActualFunctionRecorder struct {
 	toStringLazy         rt.Lazy[string]
 }
 
+// functionRecorderDataSnapshot retains the immutable predicate argument
+// sequence in the active Right payload; a FunctionData reference stays shared.
+func functionRecorderDataSnapshot(data rt.Either[*FunctionData, rt.Tuple2[*silver.Predicate, []*Var]]) rt.Either[*FunctionData, rt.Tuple2[*silver.Predicate, []*Var]] {
+	return data.Map(func(pair rt.Tuple2[*silver.Predicate, []*Var]) rt.Tuple2[*silver.Predicate, []*Var] {
+		pair.F2 = slices.Clone(pair.F2)
+		return pair
+	})
+}
+
 // NewActualFunctionRecorder: the fields with Scala defaults are passed explicitly by the caller.
 func NewActualFunctionRecorder(
 	data_ rt.Either[*FunctionData, rt.Tuple2[*silver.Predicate, []*Var]],
@@ -117,7 +127,7 @@ func NewActualFunctionRecorder(
 	depth int,
 	context_ []ExpContext) *ActualFunctionRecorder {
 	return &ActualFunctionRecorder{
-		data_:                data_,
+		data_:                functionRecorderDataSnapshot(data_),
 		locToSnaps:           locToSnaps,
 		fappToSnaps:          fappToSnaps,
 		freshFvfsAndDomains:  freshFvfsAndDomains,
@@ -129,7 +139,7 @@ func NewActualFunctionRecorder(
 		freshPathSymbols:     freshPathSymbols,
 		freshMacros:          freshMacros,
 		depth:                depth,
-		context_:             context_,
+		context_:             slices.Clone(context_),
 	}
 }
 
@@ -138,12 +148,12 @@ func (*ActualFunctionRecorder) Is_Mergeable()        {}
 
 func (*ActualFunctionRecorder) ProductPrefix() string { return "ActualFunctionRecorder" }
 func (x *ActualFunctionRecorder) ProductElements() []any {
-	return []any{x.data_, x.locToSnaps, x.fappToSnaps, x.freshFvfsAndDomains, x.freshPermMaps, x.freshFieldInvs,
-		x.freshConstrainedVars, x.freshConstraints, x.freshSnapshots, x.freshPathSymbols, x.freshMacros, x.depth, x.context_}
+	return []any{functionRecorderDataSnapshot(x.data_), x.locToSnaps, x.fappToSnaps, x.freshFvfsAndDomains, x.freshPermMaps, x.freshFieldInvs,
+		x.freshConstrainedVars, x.freshConstraints, x.freshSnapshots, x.freshPathSymbols, x.freshMacros, x.depth, slices.Clone(x.context_)}
 }
 
 func (x *ActualFunctionRecorder) Data_() rt.Either[*FunctionData, rt.Tuple2[*silver.Predicate, []*Var]] {
-	return x.data_
+	return functionRecorderDataSnapshot(x.data_)
 }
 
 func (x *ActualFunctionRecorder) LocToSnaps() rt.Map[rt.Tuple2[silver.LocationAccess, []ExpContext], *InsertionOrderedSet[rt.Tuple2[[]Term, Term]]] {
@@ -176,12 +186,12 @@ func (x *ActualFunctionRecorder) FreshPathSymbols() *InsertionOrderedSet[Functio
 }
 func (x *ActualFunctionRecorder) FreshMacros() *InsertionOrderedSet[*MacroDecl] { return x.freshMacros }
 func (x *ActualFunctionRecorder) Depth() int                                    { return x.depth }
-func (x *ActualFunctionRecorder) Context_() []ExpContext                        { return x.context_ }
+func (x *ActualFunctionRecorder) Context_() []ExpContext                        { return slices.Clone(x.context_) }
 
 // Copy builds a copy, recomputing nothing but passing the given field updates on top of the receiver's values.
 func (x *ActualFunctionRecorder) Copy(set func(c *ActualFunctionRecorderFields)) *ActualFunctionRecorder {
 	c := ActualFunctionRecorderFields{
-		data_:                x.data_,
+		data_:                functionRecorderDataSnapshot(x.data_),
 		locToSnaps:           x.locToSnaps,
 		fappToSnaps:          x.fappToSnaps,
 		freshFvfsAndDomains:  x.freshFvfsAndDomains,
@@ -193,7 +203,7 @@ func (x *ActualFunctionRecorder) Copy(set func(c *ActualFunctionRecorderFields))
 		freshPathSymbols:     x.freshPathSymbols,
 		freshMacros:          x.freshMacros,
 		depth:                x.depth,
-		context_:             x.context_,
+		context_:             slices.Clone(x.context_),
 	}
 	set(&c)
 	return NewActualFunctionRecorder(c.data_, c.locToSnaps, c.fappToSnaps, c.freshFvfsAndDomains, c.freshPermMaps,
@@ -267,7 +277,8 @@ func (x *ActualFunctionRecorder) Arguments() rt.Option[[]rt.Tuple2[*Var, rt.Opti
 func (x *ActualFunctionRecorder) exprToSnap[E silver.Exp](recordings rt.Map[rt.Tuple2[E, []ExpContext], *InsertionOrderedSet[rt.Tuple2[[]Term, Term]]]) rt.Map[rt.Tuple2[E, []ExpContext], Term] {
 	out := rt.EmptyMap[rt.Tuple2[E, []ExpContext], Term]()
 	for _, e := range recordings.Entries() {
-		out = out.Updated(e.F1, x.toTerm(e.F2, rt.None[Term]()))
+		key := rt.T2(e.F1.F1, slices.Clone(e.F1.F2))
+		out = out.Updated(key, x.toTerm(e.F2, rt.None[Term]()))
 	}
 	return out
 }
@@ -347,10 +358,10 @@ func (x *ActualFunctionRecorder) recordExpressionSnapshot[E silver.Exp](
 	recordings rt.Map[rt.Tuple2[E, []ExpContext], *InsertionOrderedSet[rt.Tuple2[[]Term, Term]]],
 ) rt.Option[rt.Map[rt.Tuple2[E, []ExpContext], *InsertionOrderedSet[rt.Tuple2[[]Term, Term]]]] {
 	if x.depth == 0 {
-		key := rt.T2(loc, x.context_)
+		key := rt.T2(loc, slices.Clone(x.context_))
 		guardsToSnaps := recordings.GetOrElse(key, func() *InsertionOrderedSet[rt.Tuple2[[]Term, Term]] {
 			return InsertionOrderedSetObj_Apply[rt.Tuple2[[]Term, Term]]()
-		}).Incl(rt.T2(guards, snap))
+		}).Incl(rt.T2(slices.Clone(guards), snap))
 
 		return rt.Some(recordings.Updated(key, guardsToSnaps))
 	}
@@ -434,7 +445,7 @@ func (x *ActualFunctionRecorder) RecordFreshMacro(decl *MacroDecl) FunctionRecor
 }
 
 func (x *ActualFunctionRecorder) ChangeDepthBy(delta int) FunctionRecorder {
-	return x.Copy(func(c *ActualFunctionRecorderFields) { c.depth = x.depth + delta })
+	return x.Copy(func(c *ActualFunctionRecorderFields) { c.depth = int(int32(x.depth) + int32(delta)) })
 }
 
 func (x *ActualFunctionRecorder) EnterLet(l *silver.Let) FunctionRecorder {
