@@ -20,6 +20,7 @@ import (
 // Trigger: class Trigger private[terms] (val p: Seq[Term]) extends StructuralEqualityUnaryOp[Seq[Term]]
 type Trigger struct {
 	p []Term
+	toString rt.Lazy[string]
 }
 
 func NewTrigger(p any) *Trigger {
@@ -39,11 +40,13 @@ func (x *Trigger) Op() string { return "Trigger:" }
 
 // String: override lazy val toString = s"{${p.mkString(",")}}"
 func (x *Trigger) String() string {
-	parts := make([]string, 0, len(x.p))
-	for _, t := range x.p {
-		parts = append(parts, rt.Str(t))
-	}
-	return "{" + strings.Join(parts, ",") + "}"
+	return x.toString.Get(func() string {
+		parts := make([]string, 0, len(x.p))
+		for _, t := range x.p {
+			parts = append(parts, rt.Str(t))
+		}
+		return "{" + strings.Join(parts, ",") + "}"
+	})
 }
 
 // Equals: StructuralEqualityUnaryOp.equals
@@ -90,12 +93,20 @@ func (*TriggerObjT) Unapply(trigger *Trigger) rt.Option[[]Term] {
 // (see, e.g. [[GenericTriggerGenerator.setCustomIsForbiddenInTrigger]]).
 type TriggerGenerator struct {
 	silver.GenericTriggerGeneratorBase[Term, Sort, Term, *Var, *Quantification]
+	advancedIsForbiddenInTrigger rt.PF[Term, bool]
 }
 
 func NewTriggerGenerator() *TriggerGenerator {
 	x := &TriggerGenerator{}
 	x.InitSelf(x)
 	x.InitGenericTriggerGenerator()
+	x.advancedIsForbiddenInTrigger = func(term Term) (bool, bool) {
+		switch term.(type) {
+		case *Plus, *Minus:
+			return false, true
+		}
+		return false, false
+	}
 	return x
 }
 
@@ -141,7 +152,7 @@ func (g *TriggerGenerator) GenerateFirstTriggerGroup(vs []*Var, toSearch []Term)
 		triggerSet, extraVars := t.F1, t.F2
 		triggers := make([]*Trigger, 0, len(triggerSet))
 		for _, set := range triggerSet {
-			triggers = append(triggers, NewTrigger(set.Exps()))
+			triggers = append(triggers, TriggerObj.Apply(set.Exps()))
 		}
 		return rt.Tuple2[[]*Trigger, []*Var]{F1: triggers, F2: extraVars}
 	})
@@ -226,13 +237,7 @@ func (g *TriggerGenerator) IsForbiddenInTrigger(term Term) bool {
 
 // AdvancedIsForbiddenInTrigger: val advancedIsForbiddenInTrigger: PartialFunction[Term, Boolean] = { case _: Plus | _: Minus => false }
 func (g *TriggerGenerator) AdvancedIsForbiddenInTrigger() rt.PF[Term, bool] {
-	return func(term Term) (bool, bool) {
-		switch term.(type) {
-		case *Plus, *Minus:
-			return false, true
-		}
-		return false, false
-	}
+	return g.advancedIsForbiddenInTrigger
 }
 
 // WithArgs: protected def withArgs(term: Term, args: Seq[Term]): Term
@@ -244,11 +249,8 @@ func (g *TriggerGenerator) WithArgs(term Term, args []Term) Term {
 			simpleName, rt.Str(args), simpleName, len(subterms), len(args))
 	})
 	t := term
-	for i, sub := range subterms {
-		if i >= len(args) {
-			break
-		}
-		arg := args[i]
+	for _, entry := range rt.Zip(subterms, args) {
+		sub, arg := entry.F1, entry.F2
 		if !rt.Equal(sub, arg) {
 			t = t.Replace(sub, arg)
 		}
@@ -266,11 +268,13 @@ type AxiomRewriter struct {
 	silver.GenericAxiomRewriterBase[Sort, Term, *Var, *Quantification, Equals, *And, *Implies, *Plus, *Minus, *Trigger]
 	counter          *Counter
 	triggerGenerator silver.GenericTriggerGenerator[Term, Sort, Term, *Var, *Quantification]
+	solver silver.GenericArithmeticSolver[Sort, Term, *Var, *Plus, *Minus]
 }
 
 func NewAxiomRewriter(counter *Counter, triggerGenerator silver.GenericTriggerGenerator[Term, Sort, Term, *Var, *Quantification]) *AxiomRewriter {
 	x := &AxiomRewriter{counter: counter, triggerGenerator: triggerGenerator}
 	x.InitSelf(x)
+	x.solver = SimpleArithmeticSolver
 	return x
 }
 
@@ -331,7 +335,7 @@ func (r *AxiomRewriter) Quantification_copy(q *Quantification, vars []*Var, body
 }
 
 func (*AxiomRewriter) Trigger_exps(t *Trigger) []Term { return t.P() }
-func (*AxiomRewriter) Trigger(exps []Term) *Trigger   { return NewTrigger(exps) }
+func (*AxiomRewriter) Trigger(exps []Term) *Trigger   { return TriggerObj.Apply(exps) }
 
 /* True iff the given node is not allowed in triggers */
 func (r *AxiomRewriter) IsForbiddenInTrigger(e Term) bool {
@@ -342,8 +346,8 @@ func (r *AxiomRewriter) IsForbiddenInTrigger(e Term) bool {
  * Abstract members - dependencies
  */
 
-func (*AxiomRewriter) Solver() silver.GenericArithmeticSolver[Sort, Term, *Var, *Plus, *Minus] {
-	return SimpleArithmeticSolver
+func (r *AxiomRewriter) Solver() silver.GenericArithmeticSolver[Sort, Term, *Var, *Plus, *Minus] {
+	return r.solver
 }
 
 // Fresh: protected def fresh(name: String, typ: Type): Var = Var(Identifier(s"$name@rw${counter.next()}"), typ, false)
