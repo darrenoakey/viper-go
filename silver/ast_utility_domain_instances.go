@@ -43,16 +43,26 @@ func domainInstancesConcrete(m rt.Map[*TypeVar, Type]) bool {
 }
 
 func (*DomainInstancesT) CollectGroundTypes(n Node, p *Program) rt.Set[Type] {
-	return rt.SetOf(Node_DeepCollect(n, func(n Node) (Type, bool) {
+	return rt.SetOf(Node_DeepCollectDefined(n, func(n Node) bool {
 		switch x := n.(type) {
 		case Type:
-			return x, x.IsConcrete()
+			return x.IsConcrete()
+		case *DomainFuncApp:
+			return domainInstancesConcrete(x.TypVarMap())
+		}
+		return false
+	}, func(n Node) Type {
+		switch x := n.(type) {
+		case Type:
+			if x.IsConcrete() {
+				return x
+			}
 		case *DomainFuncApp:
 			if domainInstancesConcrete(x.TypVarMap()) {
-				return NewDomainType(x.DomainName(), x.TypVarMap(), p.FindDomain(x.DomainName()).TypVars()), true
+				return NewDomainType(x.DomainName(), x.TypVarMap(), p.FindDomain(x.DomainName()).TypVars())
 			}
 		}
-		return nil, false
+		panic(rt.NewMatchError(n))
 	})...)
 }
 
@@ -162,9 +172,14 @@ func (o *DomainInstancesT) FindNecessaryTypeInstances(p *Program, tcThreshold in
 	domainFunctionAxiomMap := rt.GroupBy(
 		rt.FlatMap(p.Domains(), func(d *Domain) []appInAxiom {
 			return rt.FlatMap(d.Axioms(), func(a DomainAxiom) []appInAxiom {
-				return Node_DeepCollect(a.Exp(), func(n Node) (appInAxiom, bool) {
-					dfa, ok := n.(*DomainFuncApp)
-					return rt.T2(dfa, a), ok
+				return Node_DeepCollectDefined(a.Exp(), func(n Node) bool {
+					_, ok := n.(*DomainFuncApp)
+					return ok
+				}, func(n Node) appInAxiom {
+					if dfa, ok := n.(*DomainFuncApp); ok {
+						return rt.T2(dfa, a)
+					}
+					panic(rt.NewMatchError(n))
 				})
 			})
 		}),
@@ -176,28 +191,36 @@ func (o *DomainInstancesT) FindNecessaryTypeInstances(p *Program, tcThreshold in
 	allGroundDFAs := rt.NewBuffer[*DomainFuncApp]()
 	directGroundTypes := rt.NewMutSet[Type]()
 
-	Node_Visit(p, func(n Node) (struct{}, bool) {
+	Node_VisitDefined(p, func(n Node) bool {
+		switch x := n.(type) {
+		case Type:
+			return x.IsConcrete()
+		case *DomainFuncApp:
+			return domainInstancesConcrete(x.TypVarMap())
+		}
+		return false
+	}, func(n Node) struct{} {
 		switch x := n.(type) {
 		case Type:
 			if !x.IsConcrete() {
-				return struct{}{}, false
+				panic(rt.NewMatchError(n))
 			}
 			if seenGroundTypes.Add(x) {
 				directGroundTypes.AddAll(o.DownClosureGround(x).ToSeq())
 			}
-			return struct{}{}, true
+			return struct{}{}
 		case *DomainFuncApp:
 			if !domainInstancesConcrete(x.TypVarMap()) {
-				return struct{}{}, false
+				panic(rt.NewMatchError(n))
 			}
 			if seenGroundDFAs.Add(rt.T3(x.Funcname(), x.DomainName(), x.TypVarMap())) {
 				allGroundDFAs.Append(x)
 				d := p.FindDomain(rt.As[*DomainFunc](x.Func()(p)).DomainName())
 				directGroundTypes.AddAll(o.DownClosureGround(DomainTypeObj.Apply(d, x.TypVarMap())).ToSeq())
 			}
-			return struct{}{}, true
+			return struct{}{}
 		}
-		return struct{}{}, false
+		panic(rt.NewMatchError(n))
 	})
 
 	complete := func(ts rt.Map[*TypeVar, Type], tvs []*TypeVar) rt.Map[*TypeVar, Type] {
@@ -802,5 +825,10 @@ func (o *DomainInstancesT) GetTVs(t Type) rt.Set[*TypeVar] {
 }
 
 func (*DomainInstancesT) GetDomainTypeInstances(d *Domain) rt.Set[Type] {
-	return rt.SetOf(Node_DeepCollect(d, func(n Node) (Type, bool) { t, ok := n.(Type); return t, ok })...)
+	return rt.SetOf(Node_DeepCollectDefined(d, func(n Node) bool { _, ok := n.(Type); return ok }, func(n Node) Type {
+		if t, ok := n.(Type); ok {
+			return t
+		}
+		panic(rt.NewMatchError(n))
+	})...)
 }
