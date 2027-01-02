@@ -336,6 +336,11 @@ func NewLspContainer[C StageContainer[K, V, I], K any, V HasRangePositions, I, U
 	return &LspContainer[C, K, V, I, U]{translator: translator, onUpdate: onUpdate, expandOnBorder: expandOnBorder,
 		parseTypeck_: initial(), verify_: initial()}
 }
+// NewLspContainerDefault applies the original no-op update and false border defaults.
+func NewLspContainerDefault[C StageContainer[K, V, I], K any, V HasRangePositions, I, U any](translator Translates[V, U, K], initial func() C) *LspContainer[C, K, V, I, U] {
+	return NewLspContainer[C, K, V, I, U](translator, func() {}, false, initial)
+}
+
 func (*LspContainer[C, K, V, I, U]) Is_LspContainer()      {}
 func (*LspContainer[C, K, V, I, U]) ProductPrefix() string { return "LspContainer" }
 func (x *LspContainer[C, K, V, I, U]) ProductElements() []any {
