@@ -624,6 +624,10 @@ func (b *SiliconFrontendBase) Init(verifier silver.Verifier) {
 type SiliconFrontendAPI struct {
 	SiliconFrontendBase
 	silver.ViperFrontendAPIMixin
+
+	// ViperFrontendAPI's original override val phases is initialized once,
+	// after the SiliconFrontend base constructor.
+	apiPhases []*silver.Phase
 }
 
 func NewSiliconFrontendAPI(reporter silver.Reporter) *SiliconFrontendAPI {
@@ -631,10 +635,14 @@ func NewSiliconFrontendAPI(reporter silver.Reporter) *SiliconFrontendAPI {
 	x.InitSelf(x)
 	logger := siliconFrontendDefaultLogger().Get()
 	x.InitSiliconFrontend(x, reporter, func() *logging.Logger { return logger })
+	x.apiPhases = silver.ViperFrontendAPI_Phases(x)
 	return x
 }
 
-func (x *SiliconFrontendAPI) Phases() []*silver.Phase  { return silver.ViperFrontendAPI_Phases(x) }
+func (x *SiliconFrontendAPI) Phases() []*silver.Phase {
+	// The native slice is mutable; do not expose the retained source val.
+	return append([]*silver.Phase(nil), x.apiPhases...)
+}
 func (x *SiliconFrontendAPI) Initialize(args []string) { silver.ViperFrontendAPI_Initialize(x, args) }
 func (x *SiliconFrontendAPI) SetStartingState()        { silver.ViperFrontendAPI_SetStartingState(x) }
 func (x *SiliconFrontendAPI) Verify(p *silver.Program) silver.VerificationResult {
