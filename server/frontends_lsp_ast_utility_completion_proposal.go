@@ -8,7 +8,11 @@
 
 package server
 
-import "github.com/darrenoakey/viper-go/rt"
+import (
+	"slices"
+
+	"github.com/darrenoakey/viper-go/rt"
+)
 
 type HasSuggestionScopeRanges interface {
 	Is_HasSuggestionScopeRanges()
@@ -63,7 +67,7 @@ type CompletionProposal struct {
 }
 
 func NewCompletionProposal(label string, kind *rt.EnumValue, detail rt.Option[string], description rt.Option[string], newText rt.Option[string], insertTextFormat *rt.EnumValue, tags []*rt.EnumValue, documentationTitle rt.Option[string], documentation rt.Option[string], suggestionBound *SuggestionBound) *CompletionProposal {
-	x := &CompletionProposal{label: label, kind: kind, detail: detail, description: description, newText: newText, insertTextFormat: insertTextFormat, tags: tags, documentationTitle: documentationTitle, documentation: documentation, suggestionBound: suggestionBound}
+	x := &CompletionProposal{label: label, kind: kind, detail: detail, description: description, newText: newText, insertTextFormat: insertTextFormat, tags: slices.Clone(tags), documentationTitle: documentationTitle, documentation: documentation, suggestionBound: suggestionBound}
 	if suggestionBound == nil {
 		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
 	}
@@ -81,7 +85,7 @@ func (x *CompletionProposal) Detail() rt.Option[string]             { return x.d
 func (x *CompletionProposal) Description() rt.Option[string]        { return x.description }
 func (x *CompletionProposal) NewText() rt.Option[string]            { return x.newText }
 func (x *CompletionProposal) InsertTextFormat() *rt.EnumValue       { return x.insertTextFormat }
-func (x *CompletionProposal) Tags() []*rt.EnumValue                 { return x.tags }
+func (x *CompletionProposal) Tags() []*rt.EnumValue                 { return slices.Clone(x.tags) }
 func (x *CompletionProposal) DocumentationTitle() rt.Option[string] { return x.documentationTitle }
 func (x *CompletionProposal) Documentation() rt.Option[string]      { return x.documentation }
 func (x *CompletionProposal) SuggestionBound() *SuggestionBound     { return x.suggestionBound }
@@ -90,7 +94,7 @@ func (*CompletionProposal) Is_SuggestableInBound()                  {}
 func (*CompletionProposal) Is_SelectableInBound()                   {}
 func (*CompletionProposal) ProductPrefix() string                   { return "CompletionProposal" }
 func (x *CompletionProposal) ProductElements() []any {
-	return []any{x.label, x.kind, x.detail, x.description, x.newText, x.insertTextFormat, x.tags, x.documentationTitle, x.documentation, x.suggestionBound}
+	return []any{x.label, x.kind, x.detail, x.description, x.newText, x.insertTextFormat, slices.Clone(x.tags), x.documentationTitle, x.documentation, x.suggestionBound}
 }
 func (x *CompletionProposal) Bound() SelectionBoundTrait { return x.bound }
 func (x *CompletionProposal) RangePositions() []*RangePosition {
