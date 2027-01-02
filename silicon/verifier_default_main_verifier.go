@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -447,10 +448,12 @@ func (p *AllProversBase) SetOption(name string, value string) string {
 // VerifyMember verifies `member` using the verifier `v` by invoking `doVerify(v, member)`. This is a hook for subclasses
 // that need to set up and tear down per-member state around the verification of each member.
 func (b *DefaultMainVerifierBase) VerifyMember(v Verifier, member silver.Member, doVerify func(Verifier, silver.Member) []VerificationResult) []VerificationResult {
-	return doVerify(v, member)
+	return slices.Clone(doVerify(v, member))
 }
 
 func (b *DefaultMainVerifierBase) Verify(originalProgram *silver.Program, cfgs []*silver.SilverCfg, inputFile rt.Option[string]) []VerificationResult {
+	// The source parameter is an immutable Seq; retain its outer slots before verification.
+	cfgs = slices.Clone(cfgs)
 	self := b.self()
 	config := b.Config()
 	reporter := self.Reporter()
@@ -523,7 +526,7 @@ func (b *DefaultMainVerifierBase) Verify(originalProgram *silver.Program, cfgs [
 	/* TODO: A workaround for Silver issue #94. toList must be before flatMap.
 	 *       Otherwise Set will be used internally and some error messages will be lost.
 	 */
-	functionVerificationResults := rt.FlatMap(self.FunctionsSupporter().Units(), func(function *silver.Function) []VerificationResult {
+	functionVerificationResults := rt.FlatMap(slices.Clone(self.FunctionsSupporter().Units()), func(function *silver.Function) []VerificationResult {
 		startTime := time.Now().UnixMilli()
 		results := rt.TryCatch(func() []VerificationResult {
 			return self.VerifyMember(self, function, func(v1 Verifier, f silver.Member) []VerificationResult {
@@ -543,7 +546,7 @@ func (b *DefaultMainVerifierBase) Verify(originalProgram *silver.Program, cfgs [
 		return b.setErrorScope(results, function)
 	})
 
-	predicateVerificationResults := rt.FlatMap(self.PredicateSupporter().Units(), func(predicate *silver.Predicate) []VerificationResult {
+	predicateVerificationResults := rt.FlatMap(slices.Clone(self.PredicateSupporter().Units()), func(predicate *silver.Predicate) []VerificationResult {
 		startTime := time.Now().UnixMilli()
 		results := rt.TryCatch(func() []VerificationResult {
 			return self.VerifyMember(self, predicate, func(v1 Verifier, p silver.Member) []VerificationResult {
@@ -644,11 +647,11 @@ func (b *DefaultMainVerifierBase) Verify(originalProgram *silver.Program, cfgs [
 		methodVerificationResults)
 
 	if VerifierObj.Config().EnableDebugging().Apply() {
-		debugger := NewSiliconDebugger(verificationResults, b.IdentifierFactory(), reporter, silver.FrontendStateCache.Resolver(), silver.FrontendStateCache.Pprogram(), silver.FrontendStateCache.Translator(), self)
+		debugger := NewSiliconDebugger(slices.Clone(verificationResults), b.IdentifierFactory(), reporter, silver.FrontendStateCache.Resolver(), silver.FrontendStateCache.Pprogram(), silver.FrontendStateCache.Translator(), self)
 		debugger.StartDebugger()
 	}
 
-	self.AfterVerification(verificationResults, program, inputFile)
+	self.AfterVerification(slices.Clone(verificationResults), program, inputFile)
 
 	return verificationResults
 }
