@@ -97,6 +97,11 @@ type ViperLoggerObjT struct{ _ byte }
 
 var ViperLoggerObj = &ViperLoggerObjT{}
 
+// ApplyDefault applies the original ERROR level default.
+func (o *ViperLoggerObjT) ApplyDefault(name string, file string) *ViperLogger {
+	return o.Apply(name, file, "ERROR")
+}
+
 // Apply is ViperLogger.apply(name, file, level).
 func (*ViperLoggerObjT) Apply(name string, file string, level string) *ViperLogger {
 	return NewViperLogger(name, rt.Some(file), level)
@@ -106,6 +111,11 @@ func (*ViperLoggerObjT) Apply(name string, file string, level string) *ViperLogg
 type ViperStdOutLoggerT struct{ _ byte }
 
 var ViperStdOutLogger = &ViperStdOutLoggerT{}
+
+// ApplyDefault applies the original ERROR level default.
+func (o *ViperStdOutLoggerT) ApplyDefault(name string) *ViperLogger {
+	return o.Apply(name, "ERROR")
+}
 
 // Apply is ViperStdOutLogger.apply(name, level).
 func (*ViperStdOutLoggerT) Apply(name string, level string) *ViperLogger {
