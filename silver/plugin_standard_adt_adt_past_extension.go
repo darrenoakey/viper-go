@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -109,7 +110,7 @@ type PAdt struct {
 }
 
 func NewPAdt(annotations []*PAnnotation, adt *PReserved, idndef *PIdnDef, typVars rt.Option[*PGrouped[*PDelimited[*PTypeVarDecl, *PReserved]]], c *PAdtSeq[*PAdtConstructor], derive rt.Option[*PAdtDeriving], pos rt.Tuple2[Position, Position]) *PAdt {
-	x := &PAdt{annotations: append([]*PAnnotation(nil), annotations...), adt: adt, idndef: idndef, typVars: typVars, c: c, derive: derive}
+	x := &PAdt{annotations: slices.Clone(annotations), adt: adt, idndef: idndef, typVars: typVars, c: c, derive: derive}
 	x.InitPNode(x, pos)
 	x.InitPScope()
 	return x
@@ -136,7 +137,7 @@ func (x *PAdt) ConstructFrom(args []any) any {
 	return NewPAdt(rt.CastSeq[*PAnnotation](args[0]), rt.As[*PReserved](args[1]), rt.As[*PIdnDef](args[2]), rt.CastOption[*PGrouped[*PDelimited[*PTypeVarDecl, *PReserved]]](args[3]), rt.As[*PAdtSeq[*PAdtConstructor]](args[4]), rt.CastOption[*PAdtDeriving](args[5]), rt.As[rt.Tuple2[Position, Position]](args[6]))
 }
 func (x *PAdt) Pos() rt.Tuple2[Position, Position] { return x.PNodeBase.Pos() }
-func (x *PAdt) Annotations() []*PAnnotation        { return append([]*PAnnotation(nil), x.annotations...) }
+func (x *PAdt) Annotations() []*PAnnotation        { return slices.Clone(x.annotations) }
 func (x *PAdt) Adt() *PReserved                    { return x.adt }
 func (x *PAdt) Idndef() *PIdnDef                   { return x.idndef }
 func (x *PAdt) TypVars() rt.Option[*PGrouped[*PDelimited[*PTypeVarDecl, *PReserved]]] {
@@ -430,7 +431,7 @@ type PAdtConstructor struct {
 }
 
 func NewPAdtConstructor(annotations []*PAnnotation, idndef *PIdnDef, args *PGrouped[*PDelimited[*PAdtFieldDecl, *PReserved]], pos rt.Tuple2[Position, Position]) *PAdtConstructor {
-	x := &PAdtConstructor{annotations: append([]*PAnnotation(nil), annotations...), idndef: idndef, args: args}
+	x := &PAdtConstructor{annotations: slices.Clone(annotations), idndef: idndef, args: args}
 	x.InitPNode(x, pos)
 	x.InitPScope()
 	return x
@@ -457,7 +458,7 @@ func (x *PAdtConstructor) ConstructFrom(args []any) any {
 	return NewPAdtConstructor(rt.CastSeq[*PAnnotation](args[0]), rt.As[*PIdnDef](args[1]), rt.As[*PGrouped[*PDelimited[*PAdtFieldDecl, *PReserved]]](args[2]), rt.As[rt.Tuple2[Position, Position]](args[3]))
 }
 func (x *PAdtConstructor) Pos() rt.Tuple2[Position, Position] { return x.PNodeBase.Pos() }
-func (x *PAdtConstructor) Annotations() []*PAnnotation        { return append([]*PAnnotation(nil), x.annotations...) }
+func (x *PAdtConstructor) Annotations() []*PAnnotation        { return slices.Clone(x.annotations) }
 func (x *PAdtConstructor) Idndef() *PIdnDef                   { return x.idndef }
 func (x *PAdtConstructor) Args() *PGrouped[*PDelimited[PAnyFormalArgDecl, *PReserved]] {
 	return x.args.Update(x.args.Inner().Update(rt.Up[PAnyFormalArgDecl](x.args.Inner().ToSeq())))

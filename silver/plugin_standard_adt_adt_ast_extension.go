@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -31,15 +32,15 @@ type Adt struct {
 }
 
 func NewAdt(name string, constructors []*AdtConstructor, typVars []*TypeVar, derivingInfo rt.Map[string, rt.Tuple2[rt.Option[Type], rt.Set[string]]], pos Position, info Info, errT ErrorTrafo) *Adt {
-	x := &Adt{name: name, constructors: append([]*AdtConstructor(nil), constructors...), typVars: append([]*TypeVar(nil), typVars...), derivingInfo: derivingInfo}
+	x := &Adt{name: name, constructors: slices.Clone(constructors), typVars: slices.Clone(typVars), derivingInfo: derivingInfo}
 	x.pos, x.info, x.errT = pos, info, errT
 	x.InitSelf(x)
 	return x
 }
 func (*Adt) Is_ExtensionMember()               {}
 func (x *Adt) Name() string                    { return x.name }
-func (x *Adt) Constructors() []*AdtConstructor { return append([]*AdtConstructor(nil), x.constructors...) }
-func (x *Adt) TypVars() []*TypeVar             { return append([]*TypeVar(nil), x.typVars...) }
+func (x *Adt) Constructors() []*AdtConstructor { return slices.Clone(x.constructors) }
+func (x *Adt) TypVars() []*TypeVar             { return slices.Clone(x.typVars) }
 func (x *Adt) DerivingInfo() rt.Map[string, rt.Tuple2[rt.Option[Type], rt.Set[string]]] {
 	return x.derivingInfo
 }
@@ -135,14 +136,14 @@ type AdtConstructor struct {
 }
 
 func NewAdtConstructor(name string, formalArgs []*LocalVarDecl, pos Position, info Info, typ *AdtType, adtName string, errT ErrorTrafo) *AdtConstructor {
-	x := &AdtConstructor{name: name, formalArgs: append([]*LocalVarDecl(nil), formalArgs...), typ: typ, adtName: adtName}
+	x := &AdtConstructor{name: name, formalArgs: slices.Clone(formalArgs), typ: typ, adtName: adtName}
 	x.pos, x.info, x.errT = pos, info, errT
 	x.InitSelf(x)
 	return x
 }
 func (*AdtConstructor) Is_ExtensionMember()           {}
 func (x *AdtConstructor) Name() string                { return x.name }
-func (x *AdtConstructor) FormalArgs() []*LocalVarDecl { return append([]*LocalVarDecl(nil), x.formalArgs...) }
+func (x *AdtConstructor) FormalArgs() []*LocalVarDecl { return slices.Clone(x.formalArgs) }
 func (x *AdtConstructor) Typ() *AdtType               { return x.typ }
 func (x *AdtConstructor) AdtName() string             { return x.adtName }
 func (x *AdtConstructor) Pos() Position               { return x.pos }
@@ -215,7 +216,7 @@ type AdtType struct {
 }
 
 func NewAdtType(adtName string, partialTypVarsMap rt.Map[*TypeVar, Type], typeParameters []*TypeVar) *AdtType {
-	x := &AdtType{adtName: adtName, partialTypVarsMap: partialTypVarsMap, typeParameters: append([]*TypeVar(nil), typeParameters...)}
+	x := &AdtType{adtName: adtName, partialTypVarsMap: partialTypVarsMap, typeParameters: slices.Clone(typeParameters)}
 	x.InitSelf(x)
 	// Map each type parameter `A` to `partialTypVarsMap(A)`, if defined, otherwise to `A` itself.
 	// `typVarsMap` thus contains a mapping for each type parameter.
@@ -230,7 +231,7 @@ func NewAdtType(adtName string, partialTypVarsMap rt.Map[*TypeVar, Type], typePa
 func (*AdtType) Is_ExtensionType()                           {}
 func (x *AdtType) AdtName() string                           { return x.adtName }
 func (x *AdtType) PartialTypVarsMap() rt.Map[*TypeVar, Type] { return x.partialTypVarsMap }
-func (x *AdtType) TypeParameters() []*TypeVar                { return append([]*TypeVar(nil), x.typeParameters...) }
+func (x *AdtType) TypeParameters() []*TypeVar                { return slices.Clone(x.typeParameters) }
 func (x *AdtType) TypVarsMap() rt.Map[*TypeVar, Type]        { return x.typVarsMap }
 
 // Check is override lazy val check: Seq[ConsistencyError].
@@ -320,7 +321,7 @@ type AdtConstructorApp struct {
 }
 
 func NewAdtConstructorApp(name string, args []Exp, typVarMap rt.Map[*TypeVar, Type], pos Position, info Info, typ Type, adtName string, errT ErrorTrafo) *AdtConstructorApp {
-	x := &AdtConstructorApp{name: name, args: append([]Exp(nil), args...), typVarMap: typVarMap, adtName: adtName}
+	x := &AdtConstructorApp{name: name, args: slices.Clone(args), typVarMap: typVarMap, adtName: adtName}
 	x.pos, x.info, x.errT = pos, info, errT
 	x.typ_ = typ
 	x.InitSelf(x)
@@ -328,7 +329,7 @@ func NewAdtConstructorApp(name string, args []Exp, typVarMap rt.Map[*TypeVar, Ty
 }
 func (*AdtConstructorApp) Is_ExtensionExp()                    {}
 func (x *AdtConstructorApp) Name() string                      { return x.name }
-func (x *AdtConstructorApp) Args() []Exp                       { return append([]Exp(nil), x.args...) }
+func (x *AdtConstructorApp) Args() []Exp                       { return slices.Clone(x.args) }
 func (x *AdtConstructorApp) TypVarMap() rt.Map[*TypeVar, Type] { return x.typVarMap }
 func (x *AdtConstructorApp) AdtName() string                   { return x.adtName }
 func (x *AdtConstructorApp) Pos() Position                     { return x.pos }
