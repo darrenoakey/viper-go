@@ -8,7 +8,11 @@
 
 package server
 
-import "github.com/darrenoakey/viper-go/rt"
+import (
+	"slices"
+
+	"github.com/darrenoakey/viper-go/rt"
+)
 
 type HasDocumentSymbol interface {
 	Is_HasDocumentSymbol()
@@ -38,7 +42,7 @@ type DocumentSymbol struct {
 }
 
 func NewDocumentSymbol(name string, detail rt.Option[string], range_ *RangePosition, selectionRange *RangePosition, kind *rt.EnumValue, tags []*rt.EnumValue, imports rt.Option[*rt.Path], children []*DocumentSymbol) *DocumentSymbol {
-	x := &DocumentSymbol{name: name, detail: detail, range_: range_, selectionRange: selectionRange, kind: kind, tags: tags, imports: imports, children: children}
+	x := &DocumentSymbol{name: name, detail: detail, range_: range_, selectionRange: selectionRange, kind: kind, tags: slices.Clone(tags), imports: imports, children: slices.Clone(children)}
 	if range_ == nil {
 		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
 	}
@@ -60,15 +64,15 @@ func (x *DocumentSymbol) Detail() rt.Option[string]       { return x.detail }
 func (x *DocumentSymbol) Range() *RangePosition           { return x.range_ }
 func (x *DocumentSymbol) SelectionRange() *RangePosition  { return x.selectionRange }
 func (x *DocumentSymbol) Kind() *rt.EnumValue             { return x.kind }
-func (x *DocumentSymbol) Tags() []*rt.EnumValue           { return x.tags }
+func (x *DocumentSymbol) Tags() []*rt.EnumValue           { return slices.Clone(x.tags) }
 func (x *DocumentSymbol) Imports() rt.Option[*rt.Path]    { return x.imports }
-func (x *DocumentSymbol) Children() []*DocumentSymbol     { return x.children }
-func (x *DocumentSymbol) SetChildren(v []*DocumentSymbol) { x.children = v }
+func (x *DocumentSymbol) Children() []*DocumentSymbol     { return slices.Clone(x.children) }
+func (x *DocumentSymbol) SetChildren(v []*DocumentSymbol) { x.children = slices.Clone(v) }
 func (*DocumentSymbol) Is_HasRangePositions()             {}
 func (*DocumentSymbol) Is_BelongsToFile()                 {}
 func (*DocumentSymbol) ProductPrefix() string             { return "DocumentSymbol" }
 func (x *DocumentSymbol) ProductElements() []any {
-	return []any{x.name, x.detail, x.range_, x.selectionRange, x.kind, x.tags, x.imports, x.children}
+	return []any{x.name, x.detail, x.range_, x.selectionRange, x.kind, slices.Clone(x.tags), x.imports, slices.Clone(x.children)}
 }
 func (x *DocumentSymbol) RangePositions() []*RangePosition {
 	return rt.Concat([]*RangePosition{x.range_, x.selectionRange}, rt.FlatMap(x.children, func(p *DocumentSymbol) []*RangePosition {
