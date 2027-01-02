@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 	"sync/atomic"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -22,10 +23,10 @@ var GenericTriggerGeneratorObj = &GenericTriggerGeneratorObjT{}
 
 type TriggerSet[E any] struct{ exps []E }
 
-func NewTriggerSet[E any](exps []E) *TriggerSet[E] { return &TriggerSet[E]{exps} }
-func (t *TriggerSet[E]) Exps() []E                 { return t.exps }
+func NewTriggerSet[E any](exps []E) *TriggerSet[E] { return &TriggerSet[E]{slices.Clone(exps)} }
+func (t *TriggerSet[E]) Exps() []E                 { return slices.Clone(t.exps) }
 func (*TriggerSet[E]) ProductPrefix() string       { return "TriggerSet" }
-func (t *TriggerSet[E]) ProductElements() []any    { return []any{t.exps} }
+func (t *TriggerSet[E]) ProductElements() []any    { return []any{slices.Clone(t.exps)} }
 
 // GenericTriggerGenerator: Attention: The trigger generator is *not* thread-safe, among other things because its
 // filters for accepting/rejecting possible triggers can be changed
@@ -146,7 +147,7 @@ func (b *GenericTriggerGeneratorBase[N, Typ, E, V, Q]) GenerateStrictestTriggerS
 			return acc.PlusAll(trigger.Exps())
 		})
 
-		return rt.T2(NewTriggerSet(triggerExps.ToSeq()), vars)
+		return rt.T2(NewTriggerSet(triggerExps.ToSeq()), slices.Clone(vars))
 	})
 }
 
@@ -208,7 +209,7 @@ func (b *GenericTriggerGeneratorBase[N, Typ, E, V, Q]) GenerateTriggerSetGroups(
 		sameVars, rest := rt.Partition(triggerSetsToUse, func(ts candidate) bool { return rt.Equal(head.F2, ts.F2) })
 		triggerSetsToUse = rest
 		groupedTriggerSets = rt.Prepend(
-			rt.T2(rt.Map1(sameVars, func(c candidate) *TriggerSet[E] { return c.F1 }), sameVars[0].F2),
+			rt.T2(rt.Map1(sameVars, func(c candidate) *TriggerSet[E] { return c.F1 }), slices.Clone(sameVars[0].F2)),
 			groupedTriggerSets)
 	}
 
@@ -355,7 +356,7 @@ func (*GenericTriggerGeneratorBase[N, Typ, E, V, Q]) AdditionalRelevantVariables
 func (b *GenericTriggerGeneratorBase[N, Typ, E, V, Q]) BuildTriggersCovering(vars []V, functs []rt.Tuple3[E, []V, []V], currentTrigger []E, extraVars []V) []rt.Tuple2[*TriggerSet[E], []V] {
 	if len(vars) == 0 {
 		/* We have found a suitable trigger set */
-		return []rt.Tuple2[*TriggerSet[E], []V]{rt.T2(NewTriggerSet(currentTrigger), extraVars)}
+		return []rt.Tuple2[*TriggerSet[E], []V]{rt.T2(NewTriggerSet(currentTrigger), slices.Clone(extraVars))}
 	}
 	if len(functs) == 0 {
 		return nil /* This branch didn't result in a solution */
