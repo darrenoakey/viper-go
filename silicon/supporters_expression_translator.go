@@ -123,6 +123,7 @@ func (b *ExpressionTranslatorBase) Translate(toSort func(silver.Type) Sort, exp 
 		}
 
 		body := eQuant.Exp()
+		vars := rt.Map1(eQuant.Variables(), func(v *silver.LocalVarDecl) *silver.LocalVar { return v.LocalVar() })
 
 		/** IMPORTANT: Keep in sync with [[viper.silicon.rules.evaluator.evalTrigger]] */
 		translatedTriggers := rt.Map1(eTriggers, func(triggerSet *silver.Trigger) *Trigger {
@@ -157,7 +158,7 @@ func (b *ExpressionTranslatorBase) Translate(toSort func(silver.Type) Sort, exp 
 		}
 
 		var qvars []*Var
-		for _, v := range eQuant.Variables() {
+		for _, v := range vars {
 			qvars = append(qvars, VarObj.Apply(rt.T3[Identifier, Sort, bool](IdentifierObj.Apply(v.Name()), toSort(v.Typ()), false)))
 		}
 		return QuantificationObj.Apply6(qantOp, qvars, f(body), translatedTriggers, "", false, weight)
@@ -229,13 +230,15 @@ func (b *ExpressionTranslatorBase) Translate(toSort func(silver.Type) Sort, exp 
 		return VarObj.Apply(rt.T3[Identifier, Sort, bool](IdentifierObj.Apply(e.Name()), toSort(e.Typ()), false))
 
 	case *silver.DomainFuncApp:
-		tArgs := rt.Map1(e.Args(), f)
+		funcName, args := e.Funcname(), e.Args()
+		tArgs := rt.Map1(args, f)
 		inSorts := rt.Map1(tArgs, func(t Term) Sort { return t.Sort() })
 		outSort := toSort(e.Typ())
-		id := IdentifierObj.Apply(e.Funcname())
+		idText := funcName
 		if !b.IsBuiltin() {
-			id = IdentifierObj.Apply(e.Funcname() + "[" + rt.MkString([]Sort{outSort}, "", ",", "") + "]")
+			idText = funcName + "[" + rt.MkString([]Sort{outSort}, "", ",", "") + "]"
 		}
+		id := IdentifierObj.Apply(idText)
 		df := FunObj.Apply2(id, inSorts, outSort)
 		return AppObj.Apply2(df, tArgs)
 
@@ -248,11 +251,12 @@ func (b *ExpressionTranslatorBase) Translate(toSort func(silver.Type) Sort, exp 
 		return AppObj.Apply2(sf, tArgs)
 
 	case *silver.FuncApp:
+		name, args := e.Funcname(), e.Args()
 		// We are assuming here that only functions with empty preconditions are used.
-		tArgs := rt.Concat(b.Self().(ExpressionTranslator).PureFunctionSnapArgs(), rt.Map1(e.Args(), f))
+		tArgs := rt.Concat(b.Self().(ExpressionTranslator).PureFunctionSnapArgs(), rt.Map1(args, f))
 		inSorts := rt.Map1(tArgs, func(t Term) Sort { return t.Sort() })
 		outSort := toSort(e.Typ())
-		id := IdentifierObj.Apply(e.Funcname())
+		id := IdentifierObj.Apply(name)
 		df := HeapDepFunObj.Apply2(id, inSorts, outSort)
 		return AppObj.Apply2(df, tArgs)
 
@@ -331,8 +335,9 @@ func (b *ExpressionTranslatorBase) Translate(toSort func(silver.Type) Sort, exp 
 
 	case *silver.ExplicitSeq:
 		es := e.Elems()
+		tail := es[1:]
 		var acc Term = SeqSingletonObj.Apply(f(es[0]))
-		for _, x := range es[1:] {
+		for _, x := range tail {
 			acc = SeqAppendObj.Apply(rt.T2[Term, Term](acc, SeqSingletonObj.Apply(f(x))))
 		}
 		return acc
@@ -347,16 +352,18 @@ func (b *ExpressionTranslatorBase) Translate(toSort func(silver.Type) Sort, exp 
 
 	case *silver.ExplicitSet:
 		es := e.Elems()
+		tail := es[1:]
 		var acc Term = SingletonSetObj.Apply(f(es[0]))
-		for _, x := range es[1:] {
+		for _, x := range tail {
 			acc = SetAddObj.Apply(rt.T2[Term, Term](acc, f(x)))
 		}
 		return acc
 
 	case *silver.ExplicitMultiset:
 		es := e.Elems()
+		tail := es[1:]
 		var acc Term = SingletonMultisetObj.Apply(f(es[0]))
-		for _, x := range es[1:] {
+		for _, x := range tail {
 			acc = MultisetAddObj.Apply(rt.T2[Term, Term](acc, f(x)))
 		}
 		return acc
