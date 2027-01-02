@@ -9,6 +9,8 @@
 package silicon
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
@@ -229,7 +231,7 @@ func (b *AbstractDeciderBase) SetPathConditionsState(p PathConditionStack) { b.p
 
 func (b *AbstractDeciderBase) FunctionDecls() rt.Set[*FunctionDecl] { return b.declaredFreshFunctions }
 
-func (b *AbstractDeciderBase) MacroDecls() []*MacroDecl { return b.declaredFreshMacros }
+func (b *AbstractDeciderBase) MacroDecls() []*MacroDecl { return slices.Clone(b.declaredFreshMacros) }
 
 func (b *AbstractDeciderBase) Prover() Prover { return b.prover_ }
 
@@ -652,7 +654,7 @@ func (b *AbstractDeciderBase) FreshFunctions() rt.Set[*FunctionDecl] {
 	return b.declaredFreshFunctions
 }
 
-func (b *AbstractDeciderBase) FreshMacros() []*MacroDecl { return b.declaredFreshMacros }
+func (b *AbstractDeciderBase) FreshMacros() []*MacroDecl { return slices.Clone(b.declaredFreshMacros) }
 
 func (b *AbstractDeciderBase) DeclareAndRecordAsFreshFunctions(functions rt.Set[*FunctionDecl]) {
 	fs := functions.ToSeq()
@@ -668,7 +670,7 @@ func (b *AbstractDeciderBase) DeclareAndRecordAsFreshFunctions(functions rt.Set[
 }
 
 func (b *AbstractDeciderBase) DeclareAndRecordAsFreshMacros(macros []*MacroDecl) {
-	for _, m := range macros {
+	for _, m := range slices.Clone(macros) {
 		if !b.declaredFreshMacroNames.Contains(m.Id().Name()) {
 			b.prover_.Declare(m)
 			b.declaredFreshMacros = rt.Append(b.declaredFreshMacros, m)

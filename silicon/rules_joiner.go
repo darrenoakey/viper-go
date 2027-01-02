@@ -9,6 +9,8 @@
 package silicon
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
 )
@@ -129,7 +131,9 @@ func joinerJoin[D any, JD any](debugOn bool, s *State, v Verifier, analysisInfos
 			// is infeasible. Instead of calling Q, we therefore terminate this path.
 			return NewSuccess()
 		}
-		sJoined, dataJoined := merge(entries)
+		// The source passes an immutable Seq; the native callback receives an
+		// independent sequence of the same JoinDataEntry references.
+		sJoined, dataJoined := merge(slices.Clone(entries))
 		var sJoined2 *State
 		if debugOn {
 			sJoined2 = v.RecordHeap(sJoined, DummyLabel, StateMerge, v.Decider().Pcs().Duplicate())

@@ -11,6 +11,7 @@ package silicon
 import (
 	"fmt"
 	"os"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
@@ -136,7 +137,7 @@ func (b *BrancherT) Branch(s *State,
 		// "offloading" verifier are captured.
 		if parallelizeElseBranch {
 			functionsOfCurrentDecider = v.Decider().FreshFunctions()
-			macrosOfCurrentDecider = v.Decider().FreshMacros()
+			macrosOfCurrentDecider = slices.Clone(v.Decider().FreshMacros())
 			proverConfigArgsOfCurrentDecider = v.Decider().GetProverOptions()
 			pcsForElseBranch = v.Decider().Pcs().Duplicate()
 			noOfErrors = v.ErrorsReportedSoFar().Get()
@@ -198,7 +199,7 @@ func (b *BrancherT) Branch(s *State,
 					v1.Decider().SetProverOptions(proverConfigArgsOfElseBranchDecider)
 					if s.UnderJoin() {
 						functionsOfElseBranchDecider = v1.Decider().FreshFunctions().Diff(functionsOfElseBranchdDeciderBefore)
-						macrosOfElseBranchDecider = rt.Drop(v1.Decider().FreshMacros(), nMacrosOfElseBranchDeciderBefore)
+						macrosOfElseBranchDecider = slices.Clone(rt.Drop(v1.Decider().FreshMacros(), nMacrosOfElseBranchDeciderBefore))
 					}
 				}
 				return result
