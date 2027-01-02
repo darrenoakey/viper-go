@@ -9,6 +9,7 @@
 package silicon
 
 import (
+	"slices"
 	"sort"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -73,13 +74,14 @@ type ListBackedHeap struct {
 }
 
 func NewListBackedHeap(chunks []Chunk) *ListBackedHeap {
-	return &ListBackedHeap{chunks: chunks}
+	// Vector's slots are immutable, though the Chunk instances are not copied.
+	return &ListBackedHeap{chunks: slices.Clone(chunks)}
 }
 
 func (*ListBackedHeap) Is_Heap() {}
 
 // Values: def values = chunks
-func (x *ListBackedHeap) Values() []Chunk { return x.chunks }
+func (x *ListBackedHeap) Values() []Chunk { return slices.Clone(x.chunks) }
 
 // Plus: def +(ch: Chunk) = new ListBackedHeap(chunks :+ ch)
 func (x *ListBackedHeap) Plus(ch Chunk) Heap {
