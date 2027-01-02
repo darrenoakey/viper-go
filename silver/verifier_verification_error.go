@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -69,19 +70,19 @@ type ApplicationEntry struct {
 }
 
 func NewApplicationEntry(name string, arguments []ValueEntry) *ApplicationEntry {
-	return &ApplicationEntry{name: name, arguments: arguments}
+	return &ApplicationEntry{name: name, arguments: slices.Clone(arguments)}
 }
 
 func (*ApplicationEntry) Is_ModelEntry()            {}
 func (*ApplicationEntry) Is_ValueEntry()            {}
 func (x *ApplicationEntry) Name() string            { return x.name }
-func (x *ApplicationEntry) Arguments() []ValueEntry { return x.arguments }
+func (x *ApplicationEntry) Arguments() []ValueEntry { return slices.Clone(x.arguments) }
 func (x *ApplicationEntry) String() string {
 	return "(" + x.name + " " + rt.MkString(x.arguments, "", " ", "") + ")"
 }
 func (*ApplicationEntry) ProductPrefix() string { return "ApplicationEntry" }
 func (x *ApplicationEntry) ProductElements() []any {
-	return []any{x.name, x.arguments}
+	return []any{x.name, slices.Clone(x.arguments)}
 }
 
 // MapEntry is the case class MapEntry(options, default).
@@ -359,11 +360,11 @@ func (b *VerificationErrorBase) FullId() string {
 
 // FailureContexts is the var failureContexts of VerificationError.
 // TODO: make immutable
-func (b *VerificationErrorBase) FailureContexts() []FailureContext { return b.failureContexts }
+func (b *VerificationErrorBase) FailureContexts() []FailureContext { return slices.Clone(b.failureContexts) }
 
 // SetFailureContexts sets the var failureContexts.
 func (b *VerificationErrorBase) SetFailureContexts(fcs []FailureContext) {
-	b.failureContexts = fcs
+	b.failureContexts = slices.Clone(fcs)
 }
 
 // FailureContext is the trait FailureContext.
@@ -1811,7 +1812,7 @@ type UnexpectedNode struct {
 }
 
 func NewUnexpectedNode(offendingNode ErrorNode, explanation string, stackTrace []any) *UnexpectedNode {
-	x := &UnexpectedNode{offendingNode: offendingNode, explanation: explanation, stackTrace: stackTrace}
+	x := &UnexpectedNode{offendingNode: offendingNode, explanation: explanation, stackTrace: slices.Clone(stackTrace)}
 	x.InitSelf(x)
 	return x
 }
@@ -1820,7 +1821,7 @@ func (*UnexpectedNode) Is_ErrorMessage()           {}
 func (*UnexpectedNode) Id() string                 { return "unexpected.node" }
 func (x *UnexpectedNode) OffendingNode() ErrorNode { return x.offendingNode }
 func (x *UnexpectedNode) Explanation() string      { return x.explanation }
-func (x *UnexpectedNode) StackTrace() []any        { return x.stackTrace }
+func (x *UnexpectedNode) StackTrace() []any        { return slices.Clone(x.stackTrace) }
 func (x *UnexpectedNode) ReadableMessage() string {
 	return rt.Str(x.offendingNode) + " occurred unexpectedly. " + x.explanation
 }
@@ -1829,7 +1830,7 @@ func (x *UnexpectedNode) WithNode(offendingNode ErrorNode) ErrorMessage {
 }
 func (*UnexpectedNode) ProductPrefix() string { return "UnexpectedNode" }
 func (x *UnexpectedNode) ProductElements() []any {
-	return []any{x.offendingNode, x.explanation, x.stackTrace}
+	return []any{x.offendingNode, x.explanation, slices.Clone(x.stackTrace)}
 }
 
 // AssertionFalse is the case class reasons.AssertionFalse(offendingNode: Exp).
