@@ -56,6 +56,11 @@ func NewRefuteFailed(offendingNode *Refute, reason ErrorReason, cached bool) *Re
 	return x
 }
 
+// NewRefuteFailedDefault applies the original cached=false argument default.
+func NewRefuteFailedDefault(offendingNode *Refute, reason ErrorReason) *RefuteFailed {
+	return NewRefuteFailed(offendingNode, reason, false)
+}
+
 func (x *RefuteFailed) OffendingNode() ErrorNode { return x.offendingNode }
 func (x *RefuteFailed) Reason() ErrorReason      { return x.reason }
 func (x *RefuteFailed) Cached() bool             { return x.cached }
@@ -64,6 +69,10 @@ func (x *RefuteFailed) Text() string             { return x.text }
 func (x *RefuteFailed) Pos() Position            { return x.offendingNode.Exp().Pos() }
 func (x *RefuteFailed) WithNode(offendingNode ErrorNode) ErrorMessage {
 	return NewRefuteFailed(x.offendingNode, x.reason, x.cached)
+}
+// WithNodeDefault applies the original this.offendingNode argument default.
+func (x *RefuteFailed) WithNodeDefault() ErrorMessage {
+	return x.WithNode(x.offendingNode)
 }
 func (x *RefuteFailed) WithReason(r ErrorReason) AbstractVerificationError {
 	return NewRefuteFailed(x.offendingNode, r, x.cached)
