@@ -2505,7 +2505,7 @@ func (x *Forall) CheckNoNestedQuantsForQuantPermissions() []*ConsistencyError {
 	return x.checkNoNestedQuantsForQuantPermissions.Get(func() []*ConsistencyError {
 		if m, ok := QuantifiedPermissionAssertion.Unapply(x).Unpack(); ok {
 			e := m.F2
-			if Node_ExistsDefined(e, func(n Node) (struct{}, bool) { _, ok := n.(*Forall); return struct{}{}, ok }) && !e.IsPure() {
+			if Node_ExistsDefinedAt(e, func(n Node) bool { _, ok := n.(*Forall); return ok }) && !e.IsPure() {
 				return []*ConsistencyError{NewConsistencyError("Nested quantifiers are not allowed for quantified permissions.", e.Pos())}
 			}
 		}
@@ -2679,7 +2679,7 @@ func (x *ForPerm) Check() []*ConsistencyError {
 
 // IsValid: override def isValid: Boolean = !body.contains[PermExp]
 func (x *ForPerm) IsValid() bool {
-	return !Node_ExistsDefined(x.body, func(n Node) (struct{}, bool) { _, ok := n.(PermExp); return struct{}{}, ok })
+	return !Node_ExistsDefinedAt(x.body, func(n Node) bool { _, ok := n.(PermExp); return ok })
 }
 
 func (x *ForPerm) WithVariables(variables []*LocalVarDecl) QuantifiedExp {

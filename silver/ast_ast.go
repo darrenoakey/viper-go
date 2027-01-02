@@ -139,6 +139,11 @@ func Node_ExistsDefined[A any](self Node, f rt.PF[Node, A]) bool {
 	return Visitor.ExistsDefined(self, Nodes.Subnodes, f)
 }
 
+// Node_ExistsDefinedAt preserves the guard-only source call for an explicit isDefinedAt predicate.
+func Node_ExistsDefinedAt(self Node, isDefinedAt func(Node) bool) bool {
+	return Visitor.ExistsDefinedAt(self, Nodes.Subnodes, isDefinedAt)
+}
+
 // HasSubnode: see Visitor.HasSubnode.
 func (b *NodeBase) HasSubnode(toFind Node) bool {
 	return Visitor.HasSubnode(b.node(), toFind, Nodes.Subnodes)
@@ -206,11 +211,11 @@ func Node_ShallowCollect[R any](self Node, f rt.PF[Node, R]) []R {
 }
 
 func (b *NodeBase) Contains(n Node) bool {
-	return Node_ExistsDefined(b.node(), func(m Node) (struct{}, bool) { return struct{}{}, rt.Equal(n, m) })
+	return Node_ExistsDefinedAt(b.node(), func(m Node) bool { return rt.Equal(n, m) })
 }
 
 func Node_Contains2[N Node](self Node) bool {
-	return Node_ExistsDefined(self, func(m Node) (struct{}, bool) { _, ok := m.(N); return struct{}{}, ok })
+	return Node_ExistsDefinedAt(self, func(m Node) bool { _, ok := m.(N); return ok })
 }
 
 // IsValid: to be overridden in subclasses of Node.

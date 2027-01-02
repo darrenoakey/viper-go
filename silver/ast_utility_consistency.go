@@ -100,7 +100,7 @@ func (*ConsistencyT) NoDuplicates[T any](a []T) bool { return len(rt.Distinct(a)
 
 // consistencyNone is !n.existsDefined { case x if p(x) => }.
 func consistencyNone(n Node, p func(Node) bool) bool {
-	return !Node_ExistsDefined(n, func(x Node) (struct{}, bool) { return struct{}{}, p(x) })
+	return !Node_ExistsDefinedAt(n, p)
 }
 
 // Returns true if the given node contains no old expression.

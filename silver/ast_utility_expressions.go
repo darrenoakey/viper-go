@@ -60,10 +60,10 @@ func (o *ExpressionsT) IsTopLevelHeapDependent(e Exp, p *Program) bool {
 }
 
 func (o *ExpressionsT) IsHeapDependent(e Exp, p *Program) bool {
-	return Node_ExistsDefined(e, func(n Node) (struct{}, bool) {
+	return Node_ExistsDefinedAt(e, func(n Node) bool {
 		// note: type of existsDefined doesn't guarantee we will only see Exp-typed nodes, but these are the transitive subnodes of e
 		ee, ok := n.(Exp)
-		return struct{}{}, ok && o.IsTopLevelHeapDependent(ee, p)
+		return ok && o.IsTopLevelHeapDependent(ee, p)
 	})
 }
 

@@ -40,9 +40,9 @@ func (*PermissionsT) PositivityConstraints(exp Exp) []Exp {
 }
 
 func (*PermissionsT) IsConditional(exp Exp) bool {
-	return Node_ExistsDefined[struct{}](exp, func(n Node) (struct{}, bool) {
+	return Node_ExistsDefinedAt(exp, func(n Node) bool {
 		_, ok := n.(*CondExp)
-		return struct{}{}, ok
+		return ok
 	})
 }
 

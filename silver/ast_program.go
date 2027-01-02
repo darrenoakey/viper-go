@@ -1092,9 +1092,9 @@ func (x *Function) Result() *Result { return NewResult(x.typ, NoPosition, NoInfo
 func (x *Function) IsRecursive() bool {
 	return x.isRecursive.Get(func() bool {
 		if body, ok := x.body.Unpack(); ok {
-			return Node_ExistsDefined(body, func(n Node) (struct{}, bool) {
+			return Node_ExistsDefinedAt(body, func(n Node) bool {
 				fa, ok := n.(*FuncApp)
-				return struct{}{}, ok && fa.Funcname() == x.name
+				return ok && fa.Funcname() == x.name
 			})
 		}
 		return false
