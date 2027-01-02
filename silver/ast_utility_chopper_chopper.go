@@ -1552,14 +1552,16 @@ func Edges_Dependencies(member Member) []rt.Tuple2[Vertex, Vertex] {
 				{
 					// All uses outside of quantified expressions and uses in triggers
 					// depend on the axiom.
-					outsideQuantifiers := rt.Flatten(Visitor.DeepCollect[Node, []Vertex]([]Node{ax.Exp()}, func(n Node) []Node {
+					root := ax.Exp()
+					directDefined, directApply := Edges_DirectUsagesDefined()
+					outsideQuantifiers := rt.Flatten(Visitor.DeepCollectDefined[Node, []Vertex]([]Node{root}, func(n Node) []Node {
 						switch x := n.(type) {
 						case QuantifiedExp:
 							return nil
 						default:
 							return Nodes.Subnodes(x)
 						}
-					}, Edges_DirectUsages()))
+					}, directDefined, directApply))
 
 					fromQuantifier := func(triggers []*Trigger, qexp QuantifiedExp) []Vertex {
 						triggerUsages := rt.Map1(triggers, func(t *Trigger) []Vertex { return Edges_Usages(t) })
@@ -1572,15 +1574,20 @@ func Edges_Dependencies(member Member) []rt.Tuple2[Vertex, Vertex] {
 						}
 					}
 
-					fromQuantifiers := rt.Flatten(Node_DeepCollect[[]Vertex](ax.Exp(), func(n Node) ([]Vertex, bool) {
+					fromQuantifiers := rt.Flatten(Node_DeepCollectDefined(ax.Exp(), func(n Node) bool {
+						switch n.(type) {
+						case *Forall, *Exists:
+							return true
+						}
+						return false
+					}, func(n Node) []Vertex {
 						switch x := n.(type) {
 						case *Forall:
-							return fromQuantifier(x.Triggers(), x), true
+							return fromQuantifier(x.Triggers(), x)
 						case *Exists:
-							return fromQuantifier(x.Triggers(), x), true
-						default:
-							return nil, false
+							return fromQuantifier(x.Triggers(), x)
 						}
+						panic(rt.NewMatchError(n))
 					}))
 
 					dependenciesToAxiom = rt.Map1(removeAxiomDomain(rt.Concat(outsideQuantifiers, fromQuantifiers)), func(v Vertex) rt.Tuple2[Vertex, Vertex] {
@@ -1618,7 +1625,28 @@ func Edges_DependenciesToChildren(node Node, nodeVertex Vertex) []rt.Tuple2[Vert
 // The vertices are never sorted, and duplicates are fine.
 // Note that they are sorted indirectly when the edges are sorted.
 func Edges_Usages(n Node) []Vertex {
-	return rt.Flatten(Node_DeepCollect[[]Vertex](n, Edges_DirectUsages()))
+	defined, apply := Edges_DirectUsagesDefined()
+	return rt.Flatten(Node_DeepCollectDefined(n, defined, apply))
+}
+
+// Edges_DirectUsagesDefined retains the original type-only outer pattern
+// isDefinedAt separately from application. The annotation check in the
+// FuncApp case and recursive type usages belong to the application only.
+func Edges_DirectUsagesDefined() (func(Node) bool, func(Node) []Vertex) {
+	applyCase := Edges_DirectUsages()
+	return func(n Node) bool {
+		switch n.(type) {
+		case *MethodCall, *FuncApp, *DomainFuncApp, *BackendFuncApp, *PredicateAccess,
+			*Unfold, *Fold, *Unfolding, *FieldAccess, Type:
+			return true
+		}
+		return false
+	}, func(n Node) []Vertex {
+		if result, ok := applyCase(n); ok {
+			return result
+		}
+		panic(rt.NewMatchError(n))
+	}
 }
 
 // Edges_DirectUsages returns all entities referenced in the argument node.
