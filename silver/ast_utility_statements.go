@@ -30,8 +30,9 @@ func (*StatementsT) Children(s Stmt) []Stmt {
 	case *While:
 		return append([]Stmt{s}, Statements.Children(x.Body())...)
 	case *If:
-		out := append([]Stmt{s}, Statements.Children(x.Thn())...)
-		return append(out, Statements.Children(x.Els())...)
+		thn, els := x.Thn(), x.Els()
+		out := append([]Stmt{s}, Statements.Children(thn)...)
+		return append(out, Statements.Children(els)...)
 	case *Seqn:
 		var out []Stmt
 		for _, c := range x.Ss() {
