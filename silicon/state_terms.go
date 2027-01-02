@@ -46,13 +46,24 @@ type Sort interface {
 // sortBase holds the identifier shared by all sorts (Scala: val id / toString).
 type sortBase struct {
 	id Identifier
+	toString rt.Lazy[string]
 }
 
 func (*sortBase) Is_Node()         {}
 func (*sortBase) Is_Symbol()       {}
 func (*sortBase) Is_Sort()         {}
 func (s *sortBase) Id() Identifier { return s.id }
-func (s *sortBase) String() string { return rt.Str(s.id) }
+func (s *sortBase) String() string {
+	return s.toString.Get(func() string { return sortIdentifierString(s.id) })
+}
+
+// The original sort String is a lazy direct invocation of Identifier.toString.
+func sortIdentifierString(id Identifier) string {
+	if id == nil || (reflect.ValueOf(id).Kind() == reflect.Pointer && reflect.ValueOf(id).IsNil()) {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return id.(fmt.Stringer).String()
+}
 
 // SortsT: object sorts
 type SortsT struct{ _ byte }
@@ -62,7 +73,7 @@ var Sorts = &SortsT{}
 // SnapT: case object Snap extends Sort
 type SnapT struct{ sortBase }
 
-var Snap = &SnapT{sortBase{IdentifierObj.Apply("Snap")}}
+var Snap = &SnapT{sortBase{id: IdentifierObj.Apply("Snap")}}
 
 func (*SnapT) ProductPrefix() string  { return "Snap" }
 func (*SnapT) ProductElements() []any { return nil }
@@ -70,7 +81,7 @@ func (*SnapT) ProductElements() []any { return nil }
 // IntT: case object Int extends Sort
 type IntT struct{ sortBase }
 
-var Int = &IntT{sortBase{IdentifierObj.Apply("Int")}}
+var Int = &IntT{sortBase{id: IdentifierObj.Apply("Int")}}
 
 func (*IntT) ProductPrefix() string  { return "Int" }
 func (*IntT) ProductElements() []any { return nil }
@@ -78,7 +89,7 @@ func (*IntT) ProductElements() []any { return nil }
 // BoolT: case object Bool extends Sort
 type BoolT struct{ sortBase }
 
-var Bool = &BoolT{sortBase{IdentifierObj.Apply("Bool")}}
+var Bool = &BoolT{sortBase{id: IdentifierObj.Apply("Bool")}}
 
 func (*BoolT) ProductPrefix() string  { return "Bool" }
 func (*BoolT) ProductElements() []any { return nil }
@@ -86,7 +97,7 @@ func (*BoolT) ProductElements() []any { return nil }
 // RefT: case object Ref extends Sort
 type RefT struct{ sortBase }
 
-var Ref = &RefT{sortBase{IdentifierObj.Apply("Ref")}}
+var Ref = &RefT{sortBase{id: IdentifierObj.Apply("Ref")}}
 
 func (*RefT) ProductPrefix() string  { return "Ref" }
 func (*RefT) ProductElements() []any { return nil }
@@ -94,7 +105,7 @@ func (*RefT) ProductElements() []any { return nil }
 // PermT: case object Perm extends Sort
 type PermT struct{ sortBase }
 
-var Perm = &PermT{sortBase{IdentifierObj.Apply("Perm")}}
+var Perm = &PermT{sortBase{id: IdentifierObj.Apply("Perm")}}
 
 func (*PermT) ProductPrefix() string  { return "Perm" }
 func (*PermT) ProductElements() []any { return nil }
@@ -102,7 +113,7 @@ func (*PermT) ProductElements() []any { return nil }
 // UnitT: case object Unit extends Sort
 type UnitT struct{ sortBase }
 
-var Unit = &UnitT{sortBase{IdentifierObj.Apply("()")}}
+var Unit = &UnitT{sortBase{id: IdentifierObj.Apply("()")}}
 
 func (*UnitT) ProductPrefix() string  { return "Unit" }
 func (*UnitT) ProductElements() []any { return nil }
@@ -324,7 +335,7 @@ func (x *PredicateSnapFunction) ProductElements() []any { return []any{x.codomai
 // MagicWandSnapFunctionT: case object MagicWandSnapFunction extends Sort
 type MagicWandSnapFunctionT struct{ sortBase }
 
-var MagicWandSnapFunction = &MagicWandSnapFunctionT{sortBase{IdentifierObj.Apply("MWSF")}}
+var MagicWandSnapFunction = &MagicWandSnapFunctionT{sortBase{id: IdentifierObj.Apply("MWSF")}}
 
 func (*MagicWandSnapFunctionT) ProductPrefix() string  { return "MagicWandSnapFunction" }
 func (*MagicWandSnapFunctionT) ProductElements() []any { return nil }
@@ -333,7 +344,7 @@ func (*MagicWandSnapFunctionT) ProductElements() []any { return nil }
 type FieldPermFunction struct{ sortBase }
 
 func NewFieldPermFunction() *FieldPermFunction {
-	return &FieldPermFunction{sortBase{IdentifierObj.Apply("FPM")}}
+	return &FieldPermFunction{sortBase{id: IdentifierObj.Apply("FPM")}}
 }
 
 func (*FieldPermFunction) ProductPrefix() string  { return "FieldPermFunction" }
@@ -343,7 +354,7 @@ func (*FieldPermFunction) ProductElements() []any { return nil }
 type PredicatePermFunction struct{ sortBase }
 
 func NewPredicatePermFunction() *PredicatePermFunction {
-	return &PredicatePermFunction{sortBase{IdentifierObj.Apply("PPM")}}
+	return &PredicatePermFunction{sortBase{id: IdentifierObj.Apply("PPM")}}
 }
 
 func (*PredicatePermFunction) ProductPrefix() string  { return "PredicatePermFunction" }
@@ -352,7 +363,12 @@ func (*PredicatePermFunction) ProductElements() []any { return nil }
 // WandHeapSortT: case object WandHeapSort extends Sort
 type WandHeapSortT struct{ sortBase }
 
-var WandHeapSort = &WandHeapSortT{sortBase{IdentifierObj.Apply("Hp[MWSF]")}}
+var WandHeapSort = &WandHeapSortT{}
+
+func (*WandHeapSortT) Id() Identifier { return IdentifierObj.Apply("Hp[MWSF]") }
+func (x *WandHeapSortT) String() string {
+	return x.toString.Get(func() string { return sortIdentifierString(x.Id()) })
+}
 
 func (*WandHeapSortT) ProductPrefix() string  { return "WandHeapSort" }
 func (*WandHeapSortT) ProductElements() []any { return nil }
@@ -360,7 +376,12 @@ func (*WandHeapSortT) ProductElements() []any { return nil }
 // PredHeapSortT: case object PredHeapSort extends Sort
 type PredHeapSortT struct{ sortBase }
 
-var PredHeapSort = &PredHeapSortT{sortBase{IdentifierObj.Apply("Hp[Pred]")}}
+var PredHeapSort = &PredHeapSortT{}
+
+func (*PredHeapSortT) Id() Identifier { return IdentifierObj.Apply("Hp[Pred]") }
+func (x *PredHeapSortT) String() string {
+	return x.toString.Get(func() string { return sortIdentifierString(x.Id()) })
+}
 
 func (*PredHeapSortT) ProductPrefix() string  { return "PredHeapSort" }
 func (*PredHeapSortT) ProductElements() []any { return nil }
@@ -368,7 +389,12 @@ func (*PredHeapSortT) ProductElements() []any { return nil }
 // PredMaskSortT: case object PredMaskSort extends Sort
 type PredMaskSortT struct{ sortBase }
 
-var PredMaskSort = &PredMaskSortT{sortBase{IdentifierObj.Apply("Hp[PredMask]")}}
+var PredMaskSort = &PredMaskSortT{}
+
+func (*PredMaskSortT) Id() Identifier { return IdentifierObj.Apply("Hp[PredMask]") }
+func (x *PredMaskSortT) String() string {
+	return x.toString.Get(func() string { return sortIdentifierString(x.Id()) })
+}
 
 func (*PredMaskSortT) ProductPrefix() string  { return "PredMaskSort" }
 func (*PredMaskSortT) ProductElements() []any { return nil }
@@ -1657,22 +1683,22 @@ func (*IntLiteral) Sort() Sort         { return Int }
 
 // Plus: def +(m: Int) = IntLiteral(n + m)
 func (x *IntLiteral) Plus(m int) *IntLiteral {
-	return IntLiteralObj.Apply(new(big.Int).Add(x.n, big.NewInt(int64(m))))
+	return IntLiteralObj.Apply(new(big.Int).Add(x.n, big.NewInt(int64(int32(m)))))
 }
 
 // Minus: def -(m: Int) = IntLiteral(n - m)
 func (x *IntLiteral) Minus(m int) *IntLiteral {
-	return IntLiteralObj.Apply(new(big.Int).Sub(x.n, big.NewInt(int64(m))))
+	return IntLiteralObj.Apply(new(big.Int).Sub(x.n, big.NewInt(int64(int32(m)))))
 }
 
 // Times: def *(m: Int) = IntLiteral(n * m)
 func (x *IntLiteral) Times(m int) *IntLiteral {
-	return IntLiteralObj.Apply(new(big.Int).Mul(x.n, big.NewInt(int64(m))))
+	return IntLiteralObj.Apply(new(big.Int).Mul(x.n, big.NewInt(int64(int32(m)))))
 }
 
 // Div: def /(m: Int) = Div(this, IntLiteral(m))
 func (x *IntLiteral) Div(m int) Term {
-	return DivObj.Apply(rt.Tuple2[Term, Term]{F1: x, F2: IntLiteralObj.Apply(big.NewInt(int64(m)))})
+	return DivObj.Apply(rt.Tuple2[Term, Term]{F1: x, F2: IntLiteralObj.Apply(big.NewInt(int64(int32(m))))})
 }
 
 // String: override lazy val toString = n.toString()
@@ -1872,7 +1898,7 @@ var Forall = &ForallT{}
 func (*ForallT) Is_Quantifier() {}
 
 // qidCounter: private val qidCounter = new AtomicInteger()
-var forallQidCounter atomic.Int64
+var forallQidCounter atomic.Int32
 
 // DefaultName: def defaultName = s"quant-u-${qidCounter.getAndIncrement()}"
 func (*ForallT) DefaultName() string {
@@ -2140,7 +2166,7 @@ type QuantificationObjT struct {
 var QuantificationObj = &QuantificationObjT{newCondFlyweightFactoryBase[quantificationMembers, *Quantification]()}
 
 // qidCounter: private val qidCounter = new AtomicInteger()
-var quantificationQidCounter atomic.Int64
+var quantificationQidCounter atomic.Int32
 
 // triggerGenerator: private val triggerGenerator = new TriggerGenerator()
 var quantificationTriggerGenerator = NewTriggerGenerator()
@@ -8833,7 +8859,7 @@ var ImplicitsObj = &ImplicitsObjT{}
 
 // IntToTerm: implicit def intToTerm(i: Int): IntLiteral
 func (*ImplicitsObjT) IntToTerm(i int) *IntLiteral {
-	return IntLiteralObj.Apply(big.NewInt(int64(i)))
+	return IntLiteralObj.Apply(big.NewInt(int64(int32(i))))
 }
 
 // BoolToTerm: implicit def boolToTerm(b: Boolean): BooleanLiteral
