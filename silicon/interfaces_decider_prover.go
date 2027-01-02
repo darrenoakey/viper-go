@@ -9,6 +9,8 @@
 package silicon
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
 )
@@ -70,9 +72,9 @@ func (b *ProverLikeBase) ProverLikeInit() {
 
 func (b *ProverLikeBase) DebugMode() bool { return b.debugMode }
 
-func (b *ProverLikeBase) PreambleAssumptions() []*DebugAxiom { return b.preambleAssumptions }
+func (b *ProverLikeBase) PreambleAssumptions() []*DebugAxiom { return slices.Clone(b.preambleAssumptions) }
 
-func (b *ProverLikeBase) SetPreambleAssumptions(v []*DebugAxiom) { b.preambleAssumptions = v }
+func (b *ProverLikeBase) SetPreambleAssumptions(v []*DebugAxiom) { b.preambleAssumptions = slices.Clone(v) }
 
 func (b *ProverLikeBase) Emit2(contents []string) {
 	self := b.Self().(ProverLike)
