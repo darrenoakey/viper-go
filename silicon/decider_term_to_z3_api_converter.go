@@ -153,7 +153,8 @@ func (x *TermToZ3APIConverter) ConvertSort(s Sort) z3.Sort {
 	case *RefT:
 		res = x.ctx.MkUninterpretedSort("$Ref")
 	case *Map:
-		res = x.ctx.MkUninterpretedSort("Map<" + x.ConvertSortName(v.KeySort()) + "~_" + x.ConvertSortName(v.ValueSort()) + ">")
+		keySort, valueSort := v.KeySort(), v.ValueSort()
+		res = x.ctx.MkUninterpretedSort("Map<" + x.ConvertSortName(keySort) + "~_" + x.ConvertSortName(valueSort) + ">")
 	case *Seq:
 		res = x.ctx.MkUninterpretedSort("Seq<" + x.ConvertSortName(v.ElementsSort()) + ">")
 	case *Set:
@@ -201,7 +202,8 @@ func (x *TermToZ3APIConverter) ConvertSortSymbol(s Sort) rt.Option[z3.Symbol] {
 	case *RefT:
 		return rt.Some(x.ctx.MkSymbol("$Ref"))
 	case *Map:
-		return rt.Some(x.ctx.MkSymbol("Map<" + x.ConvertSortName(v.KeySort()) + "~_" + x.ConvertSortName(v.ValueSort()) + ">"))
+		keySort, valueSort := v.KeySort(), v.ValueSort()
+		return rt.Some(x.ctx.MkSymbol("Map<" + x.ConvertSortName(keySort) + "~_" + x.ConvertSortName(valueSort) + ">"))
 	case *Seq:
 		return rt.Some(x.ctx.MkSymbol("Seq<" + x.ConvertSortName(v.ElementsSort()) + ">"))
 	case *Set:
@@ -237,12 +239,13 @@ func (x *TermToZ3APIConverter) ConvertSortName(sort Sort) string {
 
 func (x *TermToZ3APIConverter) Convert4(fd *FunctionDecl) *z3.FuncDecl {
 	id := x.ConvertId(fd.Func().Id(), true)
-	argSorts := []z3.Sort{}
+	filtered := []Sort{}
 	for _, s := range fd.Func().ArgSorts() {
-		if _, isUnit := s.(*UnitT); !isUnit {
-			argSorts = append(argSorts, x.ConvertSort(s))
+		if !rt.Equal(s, Unit) {
+			filtered = append(filtered, s)
 		}
 	}
+	argSorts := rt.Map1(filtered, func(s Sort) z3.Sort { return x.ConvertSort(s) })
 	return x.ctx.MkFuncDecl(id, argSorts, x.ConvertSort(fd.Func().ResultSort()))
 }
 
@@ -326,7 +329,8 @@ func (x *TermToZ3APIConverter) ConvertTerm(term Term) z3.Expr {
 		case *SMTFun:
 			res = x.CreateSMTApp(x.ConvertId(app.Applicable().Id(), false), app.Args())
 		default:
-			if varsBody, ok := x.macros.Lookup(app.Applicable().Id().Name()); ok {
+			if x.macros.Contains(app.Applicable().Id().Name()) {
+				varsBody := x.macros.Apply(app.Applicable().Id().Name())
 				vars := varsBody.F1
 				body := varsBody.F2
 				if len(vars) != len(app.Args()) {
@@ -341,12 +345,8 @@ func (x *TermToZ3APIConverter) ConvertTerm(term Term) z3.Expr {
 
 	/* Handle quantifiers that have at most one trigger set */
 	case *Quantification:
-		quant := t.Q()
-		vars := t.Vars()
-		body := t.Body()
-		triggers := t.Triggers()
-		name := t.Name()
-		weight := t.Weight()
+		members := QuantificationObj.Unapply(t).Get()
+		quant, vars, body, triggers, name, weight := members.q, members.vars, members.body, members.triggers, members.name, members.weight
 		if len(vars) == 0 {
 			res = x.ConvertTerm(body)
 		} else {
@@ -398,7 +398,8 @@ func (x *TermToZ3APIConverter) ConvertTerm(term Term) z3.Expr {
 	case *BuiltinEquals:
 		res = x.ctx.MkEq(x.ConvertTerm(t.P0()), x.ConvertTerm(t.P1()))
 	case *CustomEquals:
-		switch t.P0().Sort().(type) {
+		operandSort := t.P0().Sort()
+		switch operandSort.(type) {
 		case *Seq:
 			res = x.CreateApp("Seq_equal", []Term{t.P0(), t.P1()}, t.Sort())
 		case *Set:
@@ -408,7 +409,7 @@ func (x *TermToZ3APIConverter) ConvertTerm(term Term) z3.Expr {
 		case *Map:
 			res = x.CreateApp("Map_equal", []Term{t.P0(), t.P1()}, t.Sort())
 		default:
-			panic(rt.NewRuntimeException("Don't know how to translate equality between symbols " + rt.Str(t.P0().Sort()) + "-typed terms"))
+			panic(rt.NewRuntimeException("Don't know how to translate equality between symbols " + rt.Str(operandSort) + "-typed terms"))
 		}
 
 	/* Arithmetic */
@@ -613,7 +614,8 @@ func (x *TermToZ3APIConverter) ConvertTerm(term Term) z3.Expr {
 		})
 		res = x.ctx.MkDistinct(args...)
 	case *Let:
-		res = x.Convert(t.Body().Replace3(rt.MapOf(rt.Map1(t.Bindings().Entries(), func(b rt.Tuple2[*Var, Term]) rt.Tuple2[Term, Term] {
+		bindings, body := t.Bindings(), t.Body()
+		res = x.Convert(body.Replace3(rt.MapOf(rt.Map1(bindings.Entries(), func(b rt.Tuple2[*Var, Term]) rt.Tuple2[Term, Term] {
 			return rt.T2[Term, Term](b.F1, b.F2)
 		})...)))
 	case *MWSFLookup:
@@ -655,7 +657,8 @@ func (x *TermToZ3APIConverter) CreateSMTApp(functionName string, args []Term) z3
 	cacheKey := rt.Tuple2[string, []Sort]{F1: functionName, F2: argSorts}
 	var decl *z3.FuncDecl
 	var additionalArgs []z3.Expr
-	if cached, ok := x.smtFuncDeclCache.Lookup(cacheKey); ok {
+	if x.smtFuncDeclCache.Contains(cacheKey) {
+		cached := x.smtFuncDeclCache.Apply(cacheKey)
 		decl = cached.F1
 		additionalArgs = cached.F2
 	} else {
@@ -714,13 +717,15 @@ func (x *TermToZ3APIConverter) Render(id Identifier, sanitizeIdentifier bool) st
 	case *SimpleIdentifier:
 		repr = v.Name()
 	case *SuffixedIdentifier:
-		repr = x.Render(v.Prefix(), false) + v.Separator() + v.Suffix()
+		prefix, separator, suffix := v.Prefix(), v.Separator(), v.Suffix()
+		repr = x.Render(prefix, false) + separator + suffix
 	case *SortBasedIdentifier:
+		template, sorts := v.Template(), v.Sorts()
 		formatted := []any{}
-		for _, s := range v.Sorts() {
+		for _, s := range sorts {
 			formatted = append(formatted, rt.Str(x.Convert2(s)))
 		}
-		repr = fmt.Sprintf(v.Template(), formatted...)
+		repr = fmt.Sprintf(template, formatted...)
 	default:
 		panic(rt.NewMatchError(id))
 	}
