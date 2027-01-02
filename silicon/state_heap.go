@@ -11,6 +11,7 @@ package silicon
 import (
 	"slices"
 	"sort"
+	"unicode/utf16"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -28,11 +29,15 @@ type Heap interface {
 
 // Heap_EqualChunks: default implementation of Heap.equalChunks.
 func Heap_EqualChunks(self Heap, other Heap) bool {
-	chunkOrd := func(c Chunk) string { return rt.Str(c) }
+	// Scala Ordering.String delegates to Java String.compareTo. The represented
+	// valid UTF-8 strings must be compared as UTF-16 code units, not Go bytes.
+	// Malformed native encodings and the concrete sorting algorithm are outside
+	// this representation's qualified scope.
+	chunkOrd := func(c Chunk) []uint16 { return utf16.Encode([]rune(rt.Str(c))) }
 	this := append([]Chunk{}, self.Values()...)
 	that := append([]Chunk{}, other.Values()...)
-	sort.SliceStable(this, func(i, j int) bool { return chunkOrd(this[i]) < chunkOrd(this[j]) })
-	sort.SliceStable(that, func(i, j int) bool { return chunkOrd(that[i]) < chunkOrd(that[j]) })
+	sort.SliceStable(this, func(i, j int) bool { return slices.Compare(chunkOrd(this[i]), chunkOrd(this[j])) < 0 })
+	sort.SliceStable(that, func(i, j int) bool { return slices.Compare(chunkOrd(that[i]), chunkOrd(that[j])) < 0 })
 	if len(this) != len(that) {
 		return false
 	}
