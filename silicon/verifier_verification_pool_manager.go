@@ -73,8 +73,8 @@ func (b *VerificationPoolManagerBase) InitVerificationPoolManager(mainVerifier M
 
 func (*VerificationPoolManagerBase) Is_VerificationPoolManager() {}
 
-func (b *VerificationPoolManagerBase) WorkerVerifiers() []WorkerVerifier     { return b.workerVerifiers }
-func (b *VerificationPoolManagerBase) SetWorkerVerifiers(v []WorkerVerifier) { b.workerVerifiers = v }
+func (b *VerificationPoolManagerBase) WorkerVerifiers() []WorkerVerifier     { return slices.Clone(b.workerVerifiers) }
+func (b *VerificationPoolManagerBase) SetWorkerVerifiers(v []WorkerVerifier) { b.workerVerifiers = slices.Clone(v) }
 func (b *VerificationPoolManagerBase) ThreadPool() *forkJoinPool             { return b.threadPool }
 func (b *VerificationPoolManagerBase) SetThreadPool(v *forkJoinPool)         { b.threadPool = v }
 func (b *VerificationPoolManagerBase) WorkerVerifierPool() pool.ObjectPool[WorkerVerifier] {
@@ -345,7 +345,7 @@ func (x *WorkerAwareForkJoinTask) Compute() []VerificationResult {
 	// get the worker verifier of the current thread
 	workerThread := currentForkJoinWorkerThread().(*WorkerBorrowingForkJoinWorkerThread)
 	workerVerifier := workerThread.worker
-	return x.task(workerVerifier)
+	return slices.Clone(x.task(workerVerifier))
 }
 
 // DefaultVerificationPoolManager is class DefaultVerificationPoolManager(mainVerifier: MainVerifier)
@@ -686,7 +686,7 @@ func (t *forkJoinTask) report() []VerificationResult {
 		wrapped.Cause = t.exception
 		panic(wrapped)
 	}
-	return t.result
+	return slices.Clone(t.result)
 }
 
 // Cancel prevents a task that is not done from delivering a result. As in Java, a running task is not interrupted.
