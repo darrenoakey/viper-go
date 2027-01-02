@@ -22,11 +22,11 @@ var Sanitizer = &SanitizerT{}
 
 // fresh is the private def fresh(name: String, scope: Set[String]): String.
 func (*SanitizerT) fresh(name string, scope rt.Set[string]) string {
-	number := -1
+	number := int32(-1)
 	freshName := name
 	for scope.Contains(freshName) {
 		number += 1
-		freshName = name + "$" + strconv.Itoa(number)
+		freshName = name + "$" + strconv.Itoa(int(number))
 	}
 	return freshName
 }
