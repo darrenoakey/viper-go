@@ -863,6 +863,7 @@ type MacroDecl struct {
 }
 
 func NewMacroDecl(id Identifier, args []*Var, body Term) *MacroDecl {
+	args = slices.Clone(args)
 	x := &MacroDecl{id: id, args: args, body: body}
 	x.initCF(x, rt.Tuple3[Identifier, []*Var, Term]{F1: id, F2: args, F3: body})
 	return x
@@ -870,7 +871,14 @@ func NewMacroDecl(id Identifier, args []*Var, body Term) *MacroDecl {
 
 func (*MacroDecl) Is_Decl()         {}
 func (x *MacroDecl) Id() Identifier { return x.id }
-func (x *MacroDecl) Args() []*Var   { return x.args }
+func (x *MacroDecl) Args() []*Var   { return slices.Clone(x.args) }
+
+// EqualityDefiningMembers exposes the immutable argument sequence through the native tuple.
+func (x *MacroDecl) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[Identifier, []*Var, Term])
+	args.F2 = slices.Clone(args.F2)
+	return args
+}
 func (x *MacroDecl) Body() Term     { return x.body }
 
 // MacroDeclObjT: object MacroDecl extends CondFlyweightFactory[(Identifier, Seq[Var], Term), MacroDecl, MacroDecl]
@@ -881,7 +889,7 @@ type MacroDeclObjT struct {
 var MacroDeclObj = &MacroDeclObjT{newCondFlyweightFactoryBase[rt.Tuple3[Identifier, []*Var, Term], *MacroDecl]()}
 
 func (o *MacroDeclObjT) Apply(v1 rt.Tuple3[Identifier, []*Var, Term]) *MacroDecl {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // ActualCreate: override def actualCreate(args: (Identifier, Seq[Var], Term)): MacroDecl
@@ -891,6 +899,7 @@ func (*MacroDeclObjT) ActualCreate(args rt.Tuple3[Identifier, []*Var, Term]) *Ma
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *MacroDeclObjT) CreateIfNonExistent(args rt.Tuple3[Identifier, []*Var, Term]) *MacroDecl {
+	args.F2 = slices.Clone(args.F2)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
@@ -1403,6 +1412,7 @@ type App struct {
 }
 
 func NewApp(applicable Applicable, args []Term) *App {
+	args = slices.Clone(args)
 	x := &App{applicable: applicable, args: args}
 	// utils.assertExpectedSorts(applicable, args)
 	Utils.AssertExpectedSorts(applicable, args)
@@ -1413,7 +1423,14 @@ func NewApp(applicable Applicable, args []Term) *App {
 }
 
 func (x *App) Applicable() Applicable { return x.applicable }
-func (x *App) Args() []Term           { return x.args }
+func (x *App) Args() []Term           { return slices.Clone(x.args) }
+
+// EqualityDefiningMembers exposes the immutable argument sequence through the native tuple.
+func (x *App) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple2[Applicable, []Term])
+	args.F2 = slices.Clone(args.F2)
+	return args
+}
 func (x *App) Sort() Sort             { return x.sort }
 func (*App) Is_Application()          {}
 
@@ -1444,7 +1461,7 @@ var AppObj = &AppObjT{newCondFlyweightFactoryBase[rt.Tuple2[Applicable, []Term],
 
 // Apply: def apply(applicable, args) = createIfNonExistent((applicable, args))
 func (o *AppObjT) Apply(v1 rt.Tuple2[Applicable, []Term]) *App {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // Apply2: def apply(applicable: Applicable, args: Seq[Term]) = createIfNonExistent((applicable, args))
@@ -1464,6 +1481,7 @@ func (*AppObjT) ActualCreate(args rt.Tuple2[Applicable, []Term]) *App {
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *AppObjT) CreateIfNonExistent(args rt.Tuple2[Applicable, []Term]) *App {
+	args.F2 = slices.Clone(args.F2)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
