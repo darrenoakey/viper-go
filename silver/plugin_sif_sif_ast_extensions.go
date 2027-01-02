@@ -193,11 +193,14 @@ func (x *SIFReturnStmt) ExtensionSubnodes() []Node {
 func (*SIFReturnStmt) DeclarationsInParentScope() []Declaration { return nil }
 func (x *SIFReturnStmt) PrettyPrint() Cont {
 	pp := FastPrettyPrinter
-	value := pp.Nil()
+	header := pp.Text("return")
+	var value Cont
 	if exp, ok := x.exp.Unpack(); ok {
 		value = pp.Show(exp)
+	} else {
+		value = pp.Nil()
 	}
-	return ContPlus(pp.Text("return"), value)
+	return ContPlus(header, value)
 }
 func (*SIFReturnStmt) ProductPrefix() string    { return "SIFReturnStmt" }
 func (x *SIFReturnStmt) ProductElements() []any { return []any{x.exp, x.resVar} }
@@ -272,11 +275,14 @@ func (x *SIFRaiseStmt) ExtensionSubnodes() []Node {
 func (*SIFRaiseStmt) DeclarationsInParentScope() []Declaration { return nil }
 func (x *SIFRaiseStmt) PrettyPrint() Cont {
 	pp := FastPrettyPrinter
-	value := pp.Nil()
+	header := pp.Text("raise")
+	var value Cont
 	if assignment, ok := x.assignment.Unpack(); ok {
 		value = pp.Show(assignment)
+	} else {
+		value = pp.Nil()
 	}
-	return ContPlus(pp.Text("raise"), value)
+	return ContPlus(header, value)
 }
 func (*SIFRaiseStmt) ProductPrefix() string    { return "SIFRaiseStmt" }
 func (x *SIFRaiseStmt) ProductElements() []any { return []any{x.assignment} }
