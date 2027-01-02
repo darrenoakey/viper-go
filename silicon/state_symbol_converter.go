@@ -65,15 +65,17 @@ func (c *DefaultSymbolConverterBase) ToSort(typ silver.Type) Sort {
 	case *silver.MultisetType:
 		return NewMultiset(c.self().ToSort(t.ElementType()))
 	case *silver.MapType:
-		return NewMap(c.self().ToSort(t.KeyType()), c.self().ToSort(t.ValueType()))
+		keyType, valueType := t.KeyType(), t.ValueType()
+		return NewMap(c.self().ToSort(keyType), c.self().ToSort(valueType))
 	case *silver.DomainType:
 		rt.Assert(t.IsConcrete(), func() string {
 			return "Expected only concrete domain types, but found " + rt.Str(t)
 		})
-		return NewUserSort(IdentifierObj.Apply(rt.Str(t)))
+		return NewUserSort(IdentifierObj.Apply(t.String()))
 	case *silver.BackendType:
-		if v, ok := t.Interpretations().Lookup("SMTLIB"); ok {
-			return NewSMTSort(IdentifierObj.Apply(v))
+		interpretations := t.Interpretations()
+		if interpretations.Contains("SMTLIB") {
+			return NewSMTSort(IdentifierObj.Apply(interpretations.Apply("SMTLIB")))
 		}
 		panic(rt.NewRuntimeException("Found backend type without SMTLIB name."))
 	}
@@ -103,9 +105,13 @@ func (c *DefaultSymbolConverterBase) ToSortSpecificId(name string, sorts []Sort)
 
 // ToFunction: def toFunction(function: ast.DomainFunc, program: ast.Program): terms.Applicable
 func (c *DefaultSymbolConverterBase) ToFunction(function *silver.DomainFunc, program *silver.Program) Applicable {
-	inSorts := []Sort{}
+	inTypes := []silver.Type{}
 	for _, a := range function.FormalArgs() {
-		inSorts = append(inSorts, c.self().ToSort(a.Typ()))
+		inTypes = append(inTypes, a.Typ())
+	}
+	inSorts := []Sort{}
+	for _, typ := range inTypes {
+		inSorts = append(inSorts, c.self().ToSort(typ))
 	}
 	outSort := c.self().ToSort(function.Typ())
 
@@ -146,16 +152,24 @@ func (c *DefaultSymbolConverterBase) ToFunction3(function *silver.Function, prog
 				heapSorts = append(heapSorts, PredHeapSort)
 			}
 		}
-		inSorts := append([]Sort{}, heapSorts...)
+		inTypes := []silver.Type{}
 		for _, a := range function.FormalArgs() {
-			inSorts = append(inSorts, c.self().ToSort(a.Typ()))
+			inTypes = append(inTypes, a.Typ())
+		}
+		inSorts := append([]Sort{}, heapSorts...)
+		for _, typ := range inTypes {
+			inSorts = append(inSorts, c.self().ToSort(typ))
 		}
 		outSort := c.self().ToSort(function.Typ())
 		return HeapDepFunObj.Apply2(IdentifierObj.Apply(function.Name()), inSorts, outSort)
 	}
-	inSorts := []Sort{Snap}
+	inTypes := []silver.Type{}
 	for _, a := range function.FormalArgs() {
-		inSorts = append(inSorts, c.self().ToSort(a.Typ()))
+		inTypes = append(inTypes, a.Typ())
+	}
+	inSorts := []Sort{Snap}
+	for _, typ := range inTypes {
+		inSorts = append(inSorts, c.self().ToSort(typ))
 	}
 	outSort := c.self().ToSort(function.Typ())
 	return HeapDepFunObj.Apply2(IdentifierObj.Apply(function.Name()), inSorts, outSort)
