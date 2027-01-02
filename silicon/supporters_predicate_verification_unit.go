@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
@@ -48,9 +49,13 @@ func NewPredicateData(predicate *silver.Predicate, symbolConvert SymbolConverter
 func (x *PredicateData) Predicate() *silver.Predicate                       { return x.predicate }
 func (x *PredicateData) PredContents() rt.Option[PredicateContentsTree]     { return x.predContents }
 func (x *PredicateData) SetPredContents(v rt.Option[PredicateContentsTree]) { x.predContents = v }
-func (x *PredicateData) Params() rt.Option[[]*Var]                          { return x.params }
-func (x *PredicateData) SetParams(v rt.Option[[]*Var])                      { x.params = v }
-func (x *PredicateData) ArgumentSorts() []Sort                              { return x.argumentSorts }
+func (x *PredicateData) Params() rt.Option[[]*Var] {
+	return x.params.Map(func(v []*Var) []*Var { return slices.Clone(v) })
+}
+func (x *PredicateData) SetParams(v rt.Option[[]*Var]) {
+	x.params = v.Map(func(v []*Var) []*Var { return slices.Clone(v) })
+}
+func (x *PredicateData) ArgumentSorts() []Sort { return slices.Clone(x.argumentSorts) }
 func (x *PredicateData) TriggerFunction() *Fun                              { return x.triggerFunction }
 
 type PredicateContentsTree interface {
@@ -172,15 +177,14 @@ func (x *PredicateSupporterObjT) Units() []*silver.Predicate {
 /* Preamble contribution */
 
 func (x *PredicateSupporterObjT) Analyze(program *silver.Program) {
-	pd := rt.EmptyMap[string, *PredicateData]()
-	for _, pred := range program.Predicates() {
-		pd = pd.Updated(pred.Name(), NewPredicateData(pred, x.verifier.SymbolConverter(), x.verifier.HeapSupporter().PredicateTriggerSort()))
-	}
-	x.predicateData = pd
+	entries := rt.Map1(program.Predicates(), func(pred *silver.Predicate) rt.Tuple2[string, *PredicateData] {
+		return rt.T2(pred.Name(), NewPredicateData(pred, x.verifier.SymbolConverter(), x.verifier.HeapSupporter().PredicateTriggerSort()))
+	})
+	x.predicateData = rt.MapOf(entries...)
 }
 
 /* Predicate supporter generates no sorts */
-func (x *PredicateSupporterObjT) SortsAfterAnalysis() []Sort                { return x.sortsAfterAnalysis }
+func (x *PredicateSupporterObjT) SortsAfterAnalysis() []Sort                { return slices.Clone(x.sortsAfterAnalysis) }
 func (x *PredicateSupporterObjT) DeclareSortsAfterAnalysis(sink ProverLike) {}
 
 func (x *PredicateSupporterObjT) SymbolsAfterAnalysis() []*Fun {
@@ -199,7 +203,7 @@ func (x *PredicateSupporterObjT) DeclareSymbolsAfterAnalysis(sink ProverLike) {
 }
 
 /* Predicate supporter generates no axioms */
-func (x *PredicateSupporterObjT) AxiomsAfterAnalysis() []Term { return x.axiomsAfterAnalysis }
+func (x *PredicateSupporterObjT) AxiomsAfterAnalysis() []Term { return slices.Clone(x.axiomsAfterAnalysis) }
 func (x *PredicateSupporterObjT) EmitAxiomsAfterAnalysis(sink ProverLike) {
 }
 
@@ -332,12 +336,12 @@ func (x *PredicateSupporterObjT) MakePredTree(branches []rt.Tuple4[[]Term, []rt.
 }
 
 /* Predicate supporter generates no sorts */
-func (x *PredicateSupporterObjT) SortsAfterVerification() []Sort { return x.sortsAfterVerification }
+func (x *PredicateSupporterObjT) SortsAfterVerification() []Sort { return slices.Clone(x.sortsAfterVerification) }
 func (x *PredicateSupporterObjT) DeclareSortsAfterVerification(sink ProverLike) {
 }
 
 func (x *PredicateSupporterObjT) SymbolsAfterVerification() []Decl {
-	return x.symbolsAfterVerification
+	return slices.Clone(x.symbolsAfterVerification)
 }
 
 func (x *PredicateSupporterObjT) DeclareSymbolsAfterVerification(sink ProverLike) {
@@ -355,14 +359,16 @@ func (x *PredicateSupporterObjT) generateFunctionSymbolsAfterVerification() []rt
 	//       is recorded as a fresh macro before a snapshot map that is used in the macro definition (body)
 	//       is recorded, which will yield a Z3 syntax error (undeclared symbol). To work around this,
 	//       macros are declared last. This work-around shouldn't be necessary, though.
-	var macroDecls, otherDecls []Decl
+	var decls []Decl
 	for _, d := range x.predicateData.Values() {
-		for _, s := range d.GetFreshSymbolsAcrossAllPhases().Iterator() {
-			if _, ok := s.(*MacroDecl); ok {
-				macroDecls = append(macroDecls, s)
-			} else {
-				otherDecls = append(otherDecls, s)
-			}
+		decls = append(decls, d.GetFreshSymbolsAcrossAllPhases().Iterator()...)
+	}
+	var macroDecls, otherDecls []Decl
+	for _, s := range decls {
+		if _, ok := s.(*MacroDecl); ok {
+			macroDecls = append(macroDecls, s)
+		} else {
+			otherDecls = append(otherDecls, s)
 		}
 	}
 
@@ -377,7 +383,7 @@ func (x *PredicateSupporterObjT) generateFunctionSymbolsAfterVerification() []rt
 }
 
 /* Predicate supporter generates no axioms */
-func (x *PredicateSupporterObjT) AxiomsAfterVerification() []Term { return x.axiomsAfterVerification }
+func (x *PredicateSupporterObjT) AxiomsAfterVerification() []Term { return slices.Clone(x.axiomsAfterVerification) }
 func (x *PredicateSupporterObjT) EmitAxiomsAfterVerification(sink ProverLike) {
 }
 
