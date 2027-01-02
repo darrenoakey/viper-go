@@ -22,6 +22,11 @@ func NewRdPerm(pos Position, info Info, errT ErrorTrafo) *RdPerm {
 	return x
 }
 
+// NewRdPermDefault applies the original position, info and error-translation defaults.
+func NewRdPermDefault() *RdPerm {
+	return NewRdPerm(NoPosition, NoInfo, NoTrafos)
+}
+
 func (*RdPerm) Is_ExtensionExp()          {}
 func (*RdPerm) ExtensionIsPure() bool     { return true }
 func (*RdPerm) ExtensionSubnodes() []Node { return nil }

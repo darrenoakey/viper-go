@@ -29,6 +29,11 @@ func NewPredicateInstance(p string, args []Exp, pos Position, info Info, errT Er
 	return x
 }
 
+// NewPredicateInstanceDefault applies the original position, info and error-translation defaults.
+func NewPredicateInstanceDefault(p string, args []Exp) *PredicateInstance {
+	return NewPredicateInstance(p, args, NoPosition, NoInfo, NoTrafos)
+}
+
 func (*PredicateInstance) Is_ExtensionExp()   {}
 func (x *PredicateInstance) Pos() Position    { return x.pos }
 func (x *PredicateInstance) Info() Info       { return x.info }
