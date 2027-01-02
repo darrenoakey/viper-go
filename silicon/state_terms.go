@@ -2124,6 +2124,8 @@ func NewQuantification(q Quantifier, vars []*Var, body Term, triggers []*Trigger
 
 // newQuantificationFrom: runs the class body (no derived vals here) and sets the flyweight members.
 func newQuantificationFrom(f QuantificationFields) *Quantification {
+	f.vars = slices.Clone(f.vars)
+	f.triggers = slices.Clone(f.triggers)
 	x := &Quantification{QuantificationFields: f}
 	x.initCF(x, quantificationMembers{q: f.q, vars: f.vars, body: f.body, triggers: f.triggers, name: f.name, isGlobal: f.isGlobal, weight: f.weight})
 	x.InitSelf(x)
@@ -2134,6 +2136,8 @@ func newQuantificationFrom(f QuantificationFields) *Quantification {
 // i.e. the companion's apply, which rewrites the triggers and uses the pool.
 func (q *Quantification) Copy(set func(c *QuantificationFields)) *Quantification {
 	c := q.QuantificationFields
+	c.vars = slices.Clone(c.vars)
+	c.triggers = slices.Clone(c.triggers)
 	set(&c)
 	return QuantificationObj.Apply6(c.q, c.vars, c.body, c.triggers, c.name, c.isGlobal, c.weight)
 }
@@ -2157,9 +2161,17 @@ func (m quantificationMembers) ProductElements() []any {
 func (*Quantification) Is_Term()                 {}
 func (*Quantification) Is_BooleanTerm()          {}
 func (x *Quantification) Q() Quantifier          { return x.q }
-func (x *Quantification) Vars() []*Var           { return x.vars }
+func (x *Quantification) Vars() []*Var           { return slices.Clone(x.vars) }
 func (x *Quantification) Body() Term             { return x.body }
-func (x *Quantification) Triggers() []*Trigger   { return x.triggers }
+func (x *Quantification) Triggers() []*Trigger   { return slices.Clone(x.triggers) }
+
+// EqualityDefiningMembers exposes the immutable quantifier sequence slots through the native tuple.
+func (x *Quantification) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(quantificationMembers)
+	args.vars = slices.Clone(args.vars)
+	args.triggers = slices.Clone(args.triggers)
+	return args
+}
 func (x *Quantification) Name() string           { return x.name }
 func (x *Quantification) IsGlobal() bool         { return x.isGlobal }
 func (x *Quantification) Weight() rt.Option[int] { return x.weight }
@@ -2266,7 +2278,7 @@ func (*QuantificationObjT) Unapply(v *Quantification) rt.Option[quantificationMe
 
 // Apply: CondFlyweightTermFactory.apply(v1: T) = createIfNonExistent(v1)
 func (o *QuantificationObjT) Apply(v1 quantificationMembers) *Quantification {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // Apply2: def apply(q, vars, tBody, triggers) = apply(q, vars, tBody, triggers, s"quant-${qidCounter}")
@@ -2291,6 +2303,8 @@ func (o *QuantificationObjT) Apply5(q Quantifier, vars []*Var, tBody Term, trigg
 
 // Apply6: def apply(q, vars, tBody, triggers, name: String, isGlobal: Boolean, weight: Option[Int])
 func (o *QuantificationObjT) Apply6(q Quantifier, vars []*Var, tBody Term, triggers []*Trigger, name string, isGlobal bool, weight rt.Option[int]) *Quantification {
+	vars = slices.Clone(vars)
+	triggers = slices.Clone(triggers)
 	var rewrittenTriggers []*Trigger
 	if VerifierObj.Config().UseOldAxiomatization().Apply() {
 		rewrittenTriggers = triggers
@@ -2327,7 +2341,7 @@ func (o *QuantificationObjT) Apply6(q Quantifier, vars []*Var, tBody Term, trigg
 
 	// TODO in the source: If we optimise away a quantifier, we cannot, for example, access
 	// autoTrigger on the returned object.
-	return cfCreate(o.pool, quantificationMembers{q: q, vars: vars, body: tBody, triggers: rewrittenTriggers, name: name, isGlobal: isGlobal, weight: weight}, o.ActualCreate)
+	return o.CreateIfNonExistent(quantificationMembers{q: q, vars: vars, body: tBody, triggers: rewrittenTriggers, name: name, isGlobal: isGlobal, weight: weight})
 }
 
 // ActualCreate: override def actualCreate(args): Quantification
@@ -2337,6 +2351,8 @@ func (*QuantificationObjT) ActualCreate(args quantificationMembers) *Quantificat
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *QuantificationObjT) CreateIfNonExistent(args quantificationMembers) *Quantification {
+	args.vars = slices.Clone(args.vars)
+	args.triggers = slices.Clone(args.triggers)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 

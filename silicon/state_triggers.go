@@ -11,6 +11,7 @@ package silicon
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -26,14 +27,14 @@ type Trigger struct {
 func NewTrigger(p any) *Trigger {
 	switch x := p.(type) {
 	case []Term:
-		return &Trigger{p: x}
+		return &Trigger{p: slices.Clone(x)}
 	case Term:
 		return &Trigger{p: []Term{x}}
 	}
 	panic(rt.NewMatchError(p))
 }
 
-func (x *Trigger) P() []Term { return x.p }
+func (x *Trigger) P() []Term { return slices.Clone(x.p) }
 
 // Op: UnaryOp.op = getClass.getSimpleName.stripSuffix("$") + ":"
 func (x *Trigger) Op() string { return "Trigger:" }
@@ -83,7 +84,7 @@ func (*TriggerObjT) Apply2(t Term) *Trigger {
 
 // Unapply: def unapply(trigger: Trigger) = Some(trigger.p)
 func (*TriggerObjT) Unapply(trigger *Trigger) rt.Option[[]Term] {
-	return rt.Some(trigger.p)
+	return rt.Some(trigger.P())
 }
 
 // TriggerGenerator: class TriggerGenerator extends GenericTriggerGenerator[Term, Sort, Term, Var, Quantification]
