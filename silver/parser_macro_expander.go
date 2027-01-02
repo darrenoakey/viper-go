@@ -218,9 +218,14 @@ func (me *MacroExpanderT) ExpandDefines(p *PProgram) *PProgram {
 					return MacroExpander_DoExpandDefines(globalMacros, n, p)
 				case *PMethod:
 					// Collect local macro definitions
-					localMacros := PNode_DeepCollect[*PDefine](n, func(x PNode) (*PDefine, bool) {
-						d, ok := x.(*PDefine)
-						return d, ok
+					localMacros := PNode_DeepCollectDefined(n, func(x PNode) bool {
+						_, ok := x.(*PDefine)
+						return ok
+					}, func(x PNode) *PDefine {
+						if d, ok := x.(*PDefine); ok {
+							return d
+						}
+						panic(rt.NewMatchError(x))
 					})
 
 					for _, d := range localMacros {

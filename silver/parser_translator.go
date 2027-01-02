@@ -155,16 +155,22 @@ func (x *Translator) Translate() rt.Option[*Program] {
 
 	finalProgram := ImpureAssumeRewriter.RewriteAssumes(NewProgram(domains, fields, functions, predicates, methods, extensionMembers, TranslatorObj.LiftWhere(x.program), NoInfo, NoTrafos))
 
-	Node_DeepCollect(finalProgram, func(n Node) (struct{}, bool) {
+	Node_DeepCollectDefined(finalProgram, func(n Node) bool {
+		switch n.(type) {
+		case *ForPerm, *Trigger:
+			return true
+		}
+		return false
+	}, func(n Node) struct{} {
 		switch v := n.(type) {
 		case *ForPerm:
 			Consistency.CheckForPermArguments(v, finalProgram)
-			return struct{}{}, true
+			return struct{}{}
 		case *Trigger:
 			Consistency.CheckTriggers(v, finalProgram)
-			return struct{}{}, true
+			return struct{}{}
 		}
-		return struct{}{}, false
+		panic(rt.NewMatchError(n))
 	})
 
 	if len(Consistency.messages) == 0 {

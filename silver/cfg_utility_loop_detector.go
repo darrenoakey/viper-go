@@ -144,9 +144,14 @@ func (x *LoopDetectorT) Detect2(body *Seqn, generateUniqueIds bool, computeWritt
 			return "", false
 		}), true
 	}))...)
-	labelsWithIgnoredInvariants := Node_DeepCollect(body, func(n Node) (*Label, bool) {
+	labelsWithIgnoredInvariants := Node_DeepCollectDefined(body, func(n Node) bool {
 		label, ok := n.(*Label)
-		return label, ok && ignoredInvariantLabelNames.Contains(label.Name())
+		return ok && ignoredInvariantLabelNames.Contains(label.Name())
+	}, func(n Node) *Label {
+		if label, ok := n.(*Label); ok && ignoredInvariantLabelNames.Contains(label.Name()) {
+			return label
+		}
+		panic(rt.NewMatchError(n))
 	})
 
 	writtenVars := x.writtenVariables(cfg, dominators)

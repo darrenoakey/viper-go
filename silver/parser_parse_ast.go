@@ -154,6 +154,11 @@ func PNode_DeepCollect[A any](self PNode, f rt.PF[PNode, A]) []A {
 	return Visitor.DeepCollect([]PNode{self}, PNodeObj.CallSubnodes, f)
 }
 
+// PNode_DeepCollectDefined is the explicit source partial-function route.
+func PNode_DeepCollectDefined[A any](self PNode, isDefinedAt func(PNode) bool, apply func(PNode) A) []A {
+	return Visitor.DeepCollectDefined([]PNode{self}, PNodeObj.CallSubnodes, isDefinedAt, apply)
+}
+
 // PNode_ShallowCollect is PNode.shallowCollect.
 func PNode_ShallowCollect[R any](self PNode, f rt.PF[PNode, R]) []R {
 	return Visitor.ShallowCollect([]PNode{self}, PNodeObj.CallSubnodes, f)

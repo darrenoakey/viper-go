@@ -271,24 +271,30 @@ func (o *ExpressionsT) FreeVariablesExcluding2(e Exp, toIgnore rt.Set[AbstractLo
 // Collects all variables that are actually contained in the given node, filtering out let-variables
 // as well as variables used in expressions bound to let-variables which are not used in the let body.
 func (o *ExpressionsT) GetContainedVariablesExcludingLet(e Node) rt.Set[*LocalVar] {
-	return rt.SetOf(rt.Flatten(Visitor.DeepCollect([]Node{e}, func(n Node) []Node {
+	return rt.SetOf(rt.Flatten(Visitor.DeepCollectDefined([]Node{e}, func(n Node) []Node {
 		if _, ok := n.(*Let); ok {
 			return nil
 		}
 		return Nodes.Subnodes(n)
-	}, func(n Node) ([]*LocalVar, bool) {
+	}, func(n Node) bool {
+		switch n.(type) {
+		case *LocalVar, *Let:
+			return true
+		}
+		return false
+	}, func(n Node) []*LocalVar {
 		switch x := n.(type) {
 		case *LocalVar:
-			return []*LocalVar{x}, true
+			return []*LocalVar{x}
 		case *Let:
 			v := x.Variable().LocalVar()
 			bodyVars := o.GetContainedVariablesExcludingLet(x.Body())
 			if bodyVars.Contains(v) {
-				return bodyVars.Minus(v).Union(o.GetContainedVariablesExcludingLet(x.Exp())).ToSeq(), true
+				return bodyVars.Minus(v).Union(o.GetContainedVariablesExcludingLet(x.Exp())).ToSeq()
 			}
-			return bodyVars.Minus(v).ToSeq(), true
+			return bodyVars.Minus(v).ToSeq()
 		}
-		return nil, false
+		panic(rt.NewMatchError(n))
 	}))...)
 }
 
