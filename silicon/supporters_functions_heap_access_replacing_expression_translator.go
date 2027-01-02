@@ -124,14 +124,13 @@ func (x *HeapAccessReplacingExpressionTranslator) TranslatePrecondition(program 
 func (x *HeapAccessReplacingExpressionTranslator) Translate(toSort func(silver.Type) Sort, e silver.Exp) Term {
 	f := func(e silver.Exp) Term { return x.self().Translate(toSort, e) }
 
-	if x.ignoreAccessPredicates {
-		if _, ok := e.(silver.AccessPredicate); ok {
+	switch q := e.(type) {
+	case silver.AccessPredicate, *silver.MagicWand:
+		if x.ignoreAccessPredicates {
 			return TrueObj
 		}
-		if _, ok := e.(*silver.MagicWand); ok {
-			return TrueObj
-		}
-		if q, ok := e.(*silver.Forall); ok && !q.IsPure() {
+	case *silver.Forall:
+		if !q.IsPure() && x.ignoreAccessPredicates {
 			return TrueObj
 		}
 	}
@@ -141,11 +140,11 @@ func (x *HeapAccessReplacingExpressionTranslator) Translate(toSort func(silver.T
 		return x.data.FormalResult()
 
 	case *silver.Let:
-		lvd := exp.Variable()
+		lvd, bound, body := exp.Variable(), exp.Exp(), exp.Body()
 		bvar := f(lvd.LocalVar())
-		tE := f(exp.Exp())
+		tE := f(bound)
 		x.context = rt.Append[ExpContext](x.context, NewLetContext(exp))
-		tBody := f(exp.Body())
+		tBody := f(body)
 		x.context = rt.Init(x.context)
 		return LetObj.Apply2(rt.As[*Var](bvar), tE, tBody)
 
@@ -186,17 +185,20 @@ func (x *HeapAccessReplacingExpressionTranslator) Translate(toSort func(silver.T
 			}
 			return v, true
 		}
-		res := tQuant.Transform(pre, func(t Term) bool { _, ok := pre(t); return !ok }, rt.EmptyPF[Term, Term]())
+		// The original default recursion predicate asks only whether the Var
+		// case is defined; constructing its replacement is the application.
+		res := tQuant.Transform(pre, func(t Term) bool { _, ok := t.(*Var); return !ok }, rt.EmptyPF[Term, Term]())
 		x.context = rt.Init(x.context)
 		x.checkInnerContexts = oldCheckInnerContext
 		return res
 
 	case silver.LocationAccess:
+		locToSnap, context, sort := x.data.LocToSnap(), x.context, toSort(exp.Typ())
 		ptype := rt.None[silver.PType]()
 		if VerifierObj.Config().EnableDebugging().Apply() {
 			ptype = rt.Some(Ast.ExtractPTypeFromExp(exp))
 		}
-		return x.GetOrFail(x.data.LocToSnap(), exp, x.context, toSort(exp.Typ()), ptype)
+		return x.GetOrFail(locToSnap, exp, context, sort, ptype)
 
 	case *silver.Unfolding:
 		return f(exp.Body())
@@ -228,11 +230,12 @@ func (x *HeapAccessReplacingExpressionTranslator) Translate(toSort func(silver.T
 			}
 		}
 		args := rt.Map1(exp.Args(), x.translateExp)
+		fappToSnap, context, sort := x.data.FappToSnap(), x.context, Snap
 		ptype := rt.None[silver.PType]()
 		if VerifierObj.Config().EnableDebugging().Apply() {
 			ptype = rt.Some[silver.PType](silver.NewPUnknown())
 		}
-		snap := x.GetOrFail(x.data.FappToSnap(), exp, x.context, Snap, ptype)
+		snap := x.GetOrFail(fappToSnap, exp, context, sort, ptype)
 		return x.functionEncoding.TranslateFunctionApp(fun, snap, args, silverFunc, x.program)
 	}
 	return x.ExpressionTranslatorBase.Translate(x.symbolConverter.ToSort, e)
