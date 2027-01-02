@@ -9,6 +9,8 @@
 package silicon
 
 import (
+	"slices"
+
 	"strconv"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -48,7 +50,7 @@ type NodeMetadata struct {
 // NewNodeMetadata is the constructor of NodeMetadata.
 func NewNodeMetadata(sourceInfo silver.DependencyAnalysisSourceInfo, originType silver.OriginType, mergeInfo silver.DependencyAnalysisMergeInfo,
 	joinInfos []*silver.SimpleDependencyAnalysisJoin, memberStr string) *NodeMetadata {
-	return &NodeMetadata{sourceInfo: sourceInfo, originType: originType, mergeInfo: mergeInfo, joinInfos: joinInfos, memberStr: memberStr}
+	return &NodeMetadata{sourceInfo: sourceInfo, originType: originType, mergeInfo: mergeInfo, joinInfos: slices.Clone(joinInfos), memberStr: memberStr}
 }
 
 // SourceInfo is the param val `sourceInfo`.
@@ -61,14 +63,14 @@ func (x *NodeMetadata) OriginType() silver.OriginType { return x.originType }
 func (x *NodeMetadata) MergeInfo() silver.DependencyAnalysisMergeInfo { return x.mergeInfo }
 
 // JoinInfos is the param val `joinInfos`.
-func (x *NodeMetadata) JoinInfos() []*silver.SimpleDependencyAnalysisJoin { return x.joinInfos }
+func (x *NodeMetadata) JoinInfos() []*silver.SimpleDependencyAnalysisJoin { return slices.Clone(x.joinInfos) }
 
 // MemberStr is the param val `memberStr`.
 func (x *NodeMetadata) MemberStr() string { return x.memberStr }
 
 func (x *NodeMetadata) ProductPrefix() string { return "NodeMetadata" }
 func (x *NodeMetadata) ProductElements() []any {
-	return []any{x.sourceInfo, x.originType, x.mergeInfo, x.joinInfos, x.memberStr}
+	return []any{x.sourceInfo, x.originType, x.mergeInfo, slices.Clone(x.joinInfos), x.memberStr}
 }
 
 // NodeMetadataObjT holds the members of the Scala companion object NodeMetadata.

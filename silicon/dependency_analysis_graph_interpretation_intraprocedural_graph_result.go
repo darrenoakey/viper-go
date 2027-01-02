@@ -9,6 +9,8 @@
 package silicon
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
 )
@@ -26,7 +28,7 @@ type IntraproceduralGraphResult struct {
 
 // NewIntraproceduralGraphResult is the constructor of IntraproceduralGraphResult.
 func NewIntraproceduralGraphResult(graph ReadOnlyDependencyGraph[*IntraProcedural], errors []*Failure, member silver.Member) *IntraproceduralGraphResult {
-	return &IntraproceduralGraphResult{graph: graph, errors: errors, member: member}
+	return &IntraproceduralGraphResult{graph: graph, errors: slices.Clone(errors), member: member}
 }
 
 // Graph is the val `graph`.
@@ -35,7 +37,7 @@ func (x *IntraproceduralGraphResult) Graph() ReadOnlyDependencyGraph[*IntraProce
 }
 
 // Errors is the val `errors`.
-func (x *IntraproceduralGraphResult) Errors() []*Failure { return x.errors }
+func (x *IntraproceduralGraphResult) Errors() []*Failure { return slices.Clone(x.errors) }
 
 // Member is the val `member`.
 func (x *IntraproceduralGraphResult) Member() silver.Member { return x.member }
