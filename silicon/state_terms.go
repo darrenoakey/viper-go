@@ -1430,8 +1430,9 @@ type AppHint struct {
 }
 
 func NewAppHint(applicable Applicable) *AppHint {
-	x := &AppHint{applicable: applicable, sort: applicable.ResultSort()}
+	x := &AppHint{applicable: applicable}
 	x.InitSelf(x)
+	x.sort = applicable.ResultSort()
 	return x
 }
 
