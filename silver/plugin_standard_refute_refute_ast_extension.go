@@ -34,6 +34,11 @@ func NewRefute(exp Exp, pos Position, info Info, errT ErrorTrafo) *Refute {
 	return x
 }
 
+// NewRefuteDefault applies the original position, info and error-translation defaults.
+func NewRefuteDefault(exp Exp) *Refute {
+	return NewRefute(exp, NoPosition, NoInfo, NoTrafos)
+}
+
 func (*Refute) Is_ExtensionStmt() {}
 func (x *Refute) Exp() Exp        { return x.exp }
 func (x *Refute) PrettyPrint() Cont {

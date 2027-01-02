@@ -21,6 +21,11 @@ func NewUnreachable(pos Position, info Info, errT ErrorTrafo) *Unreachable {
 	return x
 }
 
+// NewUnreachableDefault applies the original position, info and error-translation defaults.
+func NewUnreachableDefault() *Unreachable {
+	return NewUnreachable(NoPosition, NoInfo, NoTrafos)
+}
+
 func (*Unreachable) Is_ExtensionStmt() {}
 func (x *Unreachable) PrettyPrint() Cont {
 	return x.prettyPrint.Get(func() Cont { return FastPrettyPrinter.Text("unreachable") })
