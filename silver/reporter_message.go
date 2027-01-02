@@ -799,28 +799,60 @@ func (*AnnotationWarning) ProductPrefix() string          { return "AnnotationWa
 func (m *AnnotationWarning) ProductElements() []any       { return []any{m.text} }
 
 // InternalWarningMessage is the case class InternalWarningMessage(text).
-type InternalWarningMessage struct{ text string }
+type InternalWarningMessage struct {
+	text string
+
+	// SimpleMessage's inherited lazy string is initialized per instance.
+	// It is not part of the case-class product.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
+}
 
 func NewInternalWarningMessage(text string) *InternalWarningMessage {
-	return &InternalWarningMessage{text}
+	return &InternalWarningMessage{text: text}
 }
 func (*InternalWarningMessage) Is_Message()              {}
 func (*InternalWarningMessage) Is_SimpleMessage()        {}
 func (*InternalWarningMessage) Name() string             { return "internal_warning_message" }
 func (m *InternalWarningMessage) Text() string           { return m.text }
-func (m *InternalWarningMessage) String() string         { return simpleMessageString(m.Name(), m.text) }
+func (m *InternalWarningMessage) String() string {
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = simpleMessageString(m.Name(), m.text)
+		m.stringReady = true
+	}
+	return m.stringValue
+}
 func (*InternalWarningMessage) ProductPrefix() string    { return "InternalWarningMessage" }
 func (m *InternalWarningMessage) ProductElements() []any { return []any{m.text} }
 
 // CopyrightReport is the case class CopyrightReport(text).
-type CopyrightReport struct{ text string }
+type CopyrightReport struct {
+	text string
 
-func NewCopyrightReport(text string) *CopyrightReport { return &CopyrightReport{text} }
+	// SimpleMessage's inherited lazy string is initialized per instance.
+	// It is not part of the case-class product.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
+}
+
+func NewCopyrightReport(text string) *CopyrightReport { return &CopyrightReport{text: text} }
 func (*CopyrightReport) Is_Message()                  {}
 func (*CopyrightReport) Is_SimpleMessage()            {}
 func (*CopyrightReport) Name() string                 { return "copyright_report" }
 func (m *CopyrightReport) Text() string               { return m.text }
-func (m *CopyrightReport) String() string             { return simpleMessageString(m.Name(), m.text) }
+func (m *CopyrightReport) String() string {
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = simpleMessageString(m.Name(), m.text)
+		m.stringReady = true
+	}
+	return m.stringValue
+}
 func (*CopyrightReport) ProductPrefix() string        { return "CopyrightReport" }
 func (m *CopyrightReport) ProductElements() []any     { return []any{m.text} }
 
