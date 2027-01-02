@@ -37,7 +37,6 @@ func (r *SMTLib2PreambleReader) ReadPreamble(resource string) []string {
 	}
 
 	data, err := io.ReadAll(in)
-	in.Close()
 	if err != nil {
 		panic(rt.NewIOException(err.Error()))
 	}
@@ -46,6 +45,10 @@ func (r *SMTLib2PreambleReader) ReadPreamble(resource string) []string {
 		t := rt.JavaTrim(s)
 		return !(t == "" || strings.HasPrefix(t, ";"))
 	})
+
+	if err := in.Close(); err != nil {
+		panic(rt.NewIOException(err.Error()))
+	}
 
 	assertions := []string{}
 
@@ -98,10 +101,17 @@ func (r *SMTLib2PreambleReader) EmitParametricPreamble(resource string, substitu
 //go:embed resources
 var smtLib2PreambleReaderResources embed.FS
 
-// smtLib2PreambleReaderOpen is getClass.getResourceAsStream(resource) for an absolute resource name:
-// it yields nil if the resource does not exist.
+// smtLib2PreambleReaderOpen represents Class.getResourceAsStream for the
+// original SMTLib2PreambleReader package and the embedded resource set only.
+// External class loaders, modules and resource lookup outside this set are not represented.
 func smtLib2PreambleReaderOpen(resource string) fs.File {
-	f, err := smtLib2PreambleReaderResources.Open("resources/" + strings.TrimPrefix(resource, "/"))
+	name := resource
+	if strings.HasPrefix(name, "/") {
+		name = name[1:]
+	} else {
+		name = "viper/silicon/decider/" + name
+	}
+	f, err := smtLib2PreambleReaderResources.Open("resources/" + name)
 	if err != nil {
 		return nil
 	}
