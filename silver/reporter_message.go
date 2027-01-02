@@ -629,21 +629,33 @@ func (m *BackendSubProcessReport) ProductElements() []any {
 // ExternalDependenciesReport is the case class ExternalDependenciesReport(deps: Seq[Dependency]).
 type ExternalDependenciesReport struct {
 	deps []Dependency
+
+	// Original lazy val toString: successful initialization is per report.
+	// Preserve the existing supplied dependency descriptors and product.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewExternalDependenciesReport(deps []Dependency) *ExternalDependenciesReport {
-	return &ExternalDependenciesReport{deps}
+	return &ExternalDependenciesReport{deps: deps}
 }
 
 func (*ExternalDependenciesReport) Is_Message()          {}
 func (*ExternalDependenciesReport) Name() string         { return "external_dependencies_report" }
 func (m *ExternalDependenciesReport) Deps() []Dependency { return m.deps }
 func (m *ExternalDependenciesReport) String() string {
-	parts := make([]string, 0, len(m.deps))
-	for _, d := range m.deps {
-		parts = append(parts, rt.Str(d))
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		parts := make([]string, 0, len(m.deps))
+		for _, d := range m.deps {
+			parts = append(parts, rt.Str(d))
+		}
+		m.stringValue = "external_dependencies_report(deps=[" + strings.Join(parts, ",") + "])"
+		m.stringReady = true
 	}
-	return "external_dependencies_report(deps=[" + strings.Join(parts, ",") + "])"
+	return m.stringValue
 }
 func (*ExternalDependenciesReport) ProductPrefix() string    { return "ExternalDependenciesReport" }
 func (m *ExternalDependenciesReport) ProductElements() []any { return []any{m.deps} }
@@ -857,16 +869,31 @@ func (*CopyrightReport) ProductPrefix() string        { return "CopyrightReport"
 func (m *CopyrightReport) ProductElements() []any     { return []any{m.text} }
 
 // MissingDependencyReport is the case class MissingDependencyReport(text).
-type MissingDependencyReport struct{ text string }
+type MissingDependencyReport struct {
+	text string
+
+	// Original inherited SimpleMessage lazy val, outside the product.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
+}
 
 func NewMissingDependencyReport(text string) *MissingDependencyReport {
-	return &MissingDependencyReport{text}
+	return &MissingDependencyReport{text: text}
 }
 func (*MissingDependencyReport) Is_Message()              {}
 func (*MissingDependencyReport) Is_SimpleMessage()        {}
 func (*MissingDependencyReport) Name() string             { return "missing_dependency_report" }
 func (m *MissingDependencyReport) Text() string           { return m.text }
-func (m *MissingDependencyReport) String() string         { return simpleMessageString(m.Name(), m.text) }
+func (m *MissingDependencyReport) String() string {
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = simpleMessageString(m.Name(), m.text)
+		m.stringReady = true
+	}
+	return m.stringValue
+}
 func (*MissingDependencyReport) ProductPrefix() string    { return "MissingDependencyReport" }
 func (m *MissingDependencyReport) ProductElements() []any { return []any{m.text} }
 
