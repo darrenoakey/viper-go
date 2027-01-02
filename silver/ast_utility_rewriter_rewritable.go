@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -63,7 +64,7 @@ type RewritableBase struct {
 func (*RewritableBase) Is_Rewritable() {}
 
 func (b *RewritableBase) Children() []any {
-	return b.children.Get(func() []any { return b.Self().(rt.Product).ProductElements() })
+	return slices.Clone(b.children.Get(func() []any { return slices.Clone(b.Self().(rt.Product).ProductElements()) }))
 }
 
 func (b *RewritableBase) WithChildren(children []any, pos rt.Option[rt.Tuple2[Position, Position]], forceRewrite bool) Rewritable {
@@ -183,11 +184,12 @@ type ParseTreeDuplicationError struct {
 }
 
 func NewParseTreeDuplicationError(original PNode, newChildren []any) *ParseTreeDuplicationError {
+	newChildren = slices.Clone(newChildren)
 	return &ParseTreeDuplicationError{
 		rt.NewRuntimeException(fmt.Sprintf("Cannot duplicate %s with new children %s", rt.Str(original), rt.Str(newChildren))),
 		original, newChildren}
 }
 func (e *ParseTreeDuplicationError) Original() PNode        { return e.original }
-func (e *ParseTreeDuplicationError) NewChildren() []any     { return e.newChildren }
+func (e *ParseTreeDuplicationError) NewChildren() []any     { return slices.Clone(e.newChildren) }
 func (*ParseTreeDuplicationError) ProductPrefix() string    { return "ParseTreeDuplicationError" }
-func (e *ParseTreeDuplicationError) ProductElements() []any { return []any{e.original, e.newChildren} }
+func (e *ParseTreeDuplicationError) ProductElements() []any { return []any{e.original, slices.Clone(e.newChildren)} }
