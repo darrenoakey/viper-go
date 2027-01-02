@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -200,11 +201,11 @@ func (l *PathConditionStackLayer) NonGlobalAssumptionDebugExps() *InsertionOrder
 
 // DebugExpStack is the public var debugExpStack.
 func (l *PathConditionStackLayer) DebugExpStack() []*InsertionOrderedSet[AnyDebugNode] {
-	return l.debugExpStack
+	return slices.Clone(l.debugExpStack)
 }
 
 func (l *PathConditionStackLayer) SetDebugExpStack(v []*InsertionOrderedSet[AnyDebugNode]) {
-	l.debugExpStack = v
+	l.debugExpStack = slices.Clone(v)
 }
 
 // InheritedDebugExps is the public var inheritedDebugExps.
@@ -466,9 +467,11 @@ func (l *PathConditionStackLayer) Clone() *PathConditionStackLayer {
 	c.declarations = l.declarations
 	c.analysisLabels = l.analysisLabels
 	c.branchConditionNodeId = l.branchConditionNodeId
-	c.globalAssumptionsWithNodeIds = l.globalAssumptionsWithNodeIds
-	c.nonGlobalAssumptionsWithNodeIds = l.nonGlobalAssumptionsWithNodeIds
-	c.debugExpStack = l.debugExpStack
+	// Scala's immutable vectors/stacks can share slots between these mutable
+	// layer owners; Go slice slots cannot be shared at this boundary.
+	c.globalAssumptionsWithNodeIds = slices.Clone(l.globalAssumptionsWithNodeIds)
+	c.nonGlobalAssumptionsWithNodeIds = slices.Clone(l.nonGlobalAssumptionsWithNodeIds)
+	c.debugExpStack = slices.Clone(l.debugExpStack)
 	c.inheritedDebugExps = l.inheritedDebugExps
 	return c
 }
@@ -889,6 +892,9 @@ type DefaultRecordedPathConditions struct {
 }
 
 func NewDefaultRecordedPathConditions(from []*PathConditionStackLayer) *DefaultRecordedPathConditions {
+	// The source retains the immutable stack but deliberately not copies of
+	// its mutable layers, which lazy members may still observe.
+	from = slices.Clone(from)
 	return &DefaultRecordedPathConditions{
 		from:                   from,
 		branchConditions:       LayeredPathConditionStackLike_BranchConditions(from),
@@ -909,10 +915,10 @@ func (*DefaultRecordedPathConditions) Is_LayeredPathConditionStackLike() {}
 
 func (d *DefaultRecordedPathConditions) Is_RecordedPathConditions() {}
 
-func (d *DefaultRecordedPathConditions) BranchConditions() []Term { return d.branchConditions }
+func (d *DefaultRecordedPathConditions) BranchConditions() []Term { return slices.Clone(d.branchConditions) }
 
 func (d *DefaultRecordedPathConditions) BranchConditionExps() []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]] {
-	return d.branchConditionExps
+	return slices.Clone(d.branchConditionExps)
 }
 
 func (d *DefaultRecordedPathConditions) Assumptions() *InsertionOrderedSet[Term] {
@@ -949,16 +955,16 @@ func (d *DefaultRecordedPathConditions) IsPathMarkedInfeasible() bool {
 
 // AssumptionsWithNodeIds is the lazy val assumptionsWithNodeIds.
 func (d *DefaultRecordedPathConditions) AssumptionsWithNodeIds() []rt.Tuple2[Term, rt.Option[int]] {
-	return d.assumptionsWithNodeIds.Get(func() []rt.Tuple2[Term, rt.Option[int]] {
+	return slices.Clone(d.assumptionsWithNodeIds.Get(func() []rt.Tuple2[Term, rt.Option[int]] {
 		return LayeredPathConditionStackLike_AssumptionsWithNodeIds(d.from)
-	})
+	}))
 }
 
 // BranchConditionsWithNodeIds is the lazy val branchConditionsWithNodeIds.
 func (d *DefaultRecordedPathConditions) BranchConditionsWithNodeIds() []rt.Tuple2[Term, rt.Option[int]] {
-	return d.branchConditionsWithNodeIds.Get(func() []rt.Tuple2[Term, rt.Option[int]] {
+	return slices.Clone(d.branchConditionsWithNodeIds.Get(func() []rt.Tuple2[Term, rt.Option[int]] {
 		return LayeredPathConditionStackLike_BranchConditionsWithNodeIds(d.from)
-	})
+	}))
 }
 
 func (d *DefaultRecordedPathConditions) DefinitionsOnly() RecordedPathConditions {
@@ -973,13 +979,13 @@ func (d *DefaultRecordedPathConditions) Contains(assumption Term) bool {
 	return LayeredPathConditionStackLike_Contains(d.from, assumption)
 }
 
-func (d *DefaultRecordedPathConditions) Conditionalized() []Term { return d.conditionalized }
+func (d *DefaultRecordedPathConditions) Conditionalized() []Term { return slices.Clone(d.conditionalized) }
 
 // ConditionalizedExp is the lazy val conditionalizedExp.
 func (d *DefaultRecordedPathConditions) ConditionalizedExp() []AnyDebugNode {
-	return d.conditionalizedExp.Get(func() []AnyDebugNode {
+	return slices.Clone(d.conditionalizedExp.Get(func() []AnyDebugNode {
 		return LayeredPathConditionStackLike_ConditionalizedExp(d.from)
-	})
+	}))
 }
 
 func (d *DefaultRecordedPathConditions) Quantified(quantifier Quantifier,
@@ -1031,9 +1037,9 @@ func (*LayeredPathConditionStack) Is_PathConditionStack() {}
 
 func (l *LayeredPathConditionStack) Is_Cloneable() {}
 
-func (l *LayeredPathConditionStack) Layers() []*PathConditionStackLayer { return l.layers }
+func (l *LayeredPathConditionStack) Layers() []*PathConditionStackLayer { return slices.Clone(l.layers) }
 
-func (l *LayeredPathConditionStack) SetLayers(v []*PathConditionStackLayer) { l.layers = v }
+func (l *LayeredPathConditionStack) SetLayers(v []*PathConditionStackLayer) { l.layers = slices.Clone(v) }
 
 func (l *LayeredPathConditionStack) SetCurrentBranchCondition(condition Term, conditionExp rt.Tuple2[silver.Exp, rt.Option[silver.Exp]]) {
 	/* TODO: Split condition into top-level conjuncts as well? */
@@ -1133,7 +1139,7 @@ func (l *LayeredPathConditionStack) pushLayer() Mark {
 
 	debugExpStackTmp := []*InsertionOrderedSet[AnyDebugNode]{}
 	if len(l.layers) > 0 && VerifierObj.Config().EnableDebugging().Apply() {
-		debugExpStackTmp = l.layers[0].debugExpStack
+		debugExpStackTmp = slices.Clone(l.layers[0].debugExpStack)
 	}
 
 	l.layers = rt.Prepend(NewPathConditionStackLayer(), l.layers)
@@ -1309,7 +1315,7 @@ func (l *LayeredPathConditionStack) Duplicate() PathConditionStack {
 	/* Sharing immutable data is safe */
 	clonedStack.allAssumptions = l.allAssumptions
 	clonedStack.markToLength = l.markToLength
-	clonedStack.scopeMarks = l.scopeMarks
+	clonedStack.scopeMarks = slices.Clone(l.scopeMarks)
 
 	/* Mutable data is cloned */
 	clonedStack.markCounter = l.markCounter.Clone()
