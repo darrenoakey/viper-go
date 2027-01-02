@@ -2051,7 +2051,7 @@ func (f *ForallT) Apply12(qvars []*Var, tBody Term, triggers []*Trigger, name st
 
 // Unapply: def unapply(q: Quantification): Some[(Seq[Var], Term, Seq[Trigger], String, Boolean)]
 func (*ForallT) Unapply(q *Quantification) rt.Option[rt.Tuple5[[]*Var, Term, []*Trigger, string, bool]] {
-	return rt.Some(rt.Tuple5[[]*Var, Term, []*Trigger, string, bool]{F1: q.vars, F2: q.body, F3: q.triggers, F4: q.name, F5: q.isGlobal})
+	return rt.Some(rt.Tuple5[[]*Var, Term, []*Trigger, string, bool]{F1: slices.Clone(q.vars), F2: q.body, F3: slices.Clone(q.triggers), F4: q.name, F5: q.isGlobal})
 }
 
 // String: override lazy val toString = "QA"
@@ -2731,6 +2731,7 @@ type Or struct {
 }
 
 func NewOr(ts []Term) *Or {
+	ts = slices.Clone(ts)
 	rt.Assert(len(ts) > 0, func() string { return "Expected at least one term, but found none" })
 	x := &Or{ts: ts}
 	x.initCF(x, ts)
@@ -2741,7 +2742,11 @@ func NewOr(ts []Term) *Or {
 func (*Or) Is_Term()        {}
 func (*Or) Is_BooleanTerm() {}
 func (*Or) Sort() Sort      { return Bool }
-func (x *Or) Ts() []Term    { return x.ts }
+func (x *Or) Ts() []Term    { return slices.Clone(x.ts) }
+
+func (x *Or) EqualityDefiningMembers() any {
+	return slices.Clone(x.CondFlyweight.EqualityDefiningMembers().([]Term))
+}
 
 // String: override lazy val toString = ts.mkString(" || ")
 func (x *Or) String() string {
@@ -2807,7 +2812,7 @@ func (*OrObjT) ActualCreate(args []Term) *Or { return NewOr(args) }
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *OrObjT) CreateIfNonExistent(args []Term) *Or {
-	return cfCreate(o.pool, args, o.ActualCreate)
+	return cfCreate(o.pool, slices.Clone(args), o.ActualCreate)
 }
 
 // filterNotTerm: ts.filterNot(_ == x) (helper of state_terms.go).
@@ -2845,6 +2850,7 @@ type And struct {
 // arbitrary terms into a single root for trigger search (e.g. `And(invertibles)` in
 // QuantifiedChunkSupport.getFreshInverseFunctions). Such terms should never be sent to the prover.
 func NewAnd(ts []Term) *And {
+	ts = slices.Clone(ts)
 	rt.Assert(len(ts) > 0, func() string { return "Expected at least one term, but found none" })
 	x := &And{ts: ts}
 	x.initCF(x, ts)
@@ -2855,7 +2861,11 @@ func NewAnd(ts []Term) *And {
 func (*And) Is_Term()        {}
 func (*And) Is_BooleanTerm() {}
 func (*And) Sort() Sort      { return Bool }
-func (x *And) Ts() []Term    { return x.ts }
+func (x *And) Ts() []Term    { return slices.Clone(x.ts) }
+
+func (x *And) EqualityDefiningMembers() any {
+	return slices.Clone(x.CondFlyweight.EqualityDefiningMembers().([]Term))
+}
 
 // String: override lazy val toString = ts.mkString(" && ")
 func (x *And) String() string {
@@ -2905,7 +2915,7 @@ func (*AndObjT) ActualCreate(args []Term) *And { return NewAnd(args) }
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *AndObjT) CreateIfNonExistent(args []Term) *And {
-	return cfCreate(o.pool, args, o.ActualCreate)
+	return cfCreate(o.pool, slices.Clone(args), o.ActualCreate)
 }
 
 // Implies: class Implies(val p0: Term, val p1: Term) extends BooleanTerm with ConditionalFlyweightBinaryOp[Implies]
@@ -6954,6 +6964,7 @@ type PredicateLookup struct {
 }
 
 func NewPredicateLookup(predname string, psf Term, args []Term) *PredicateLookup {
+	args = slices.Clone(args)
 	Utils.AssertSort3(psf, func() string { return "predicate snap function" }, "PredicateSnapFunction", func(s Sort) bool { _, ok := s.(*PredicateSnapFunction); return ok })
 	x := &PredicateLookup{predname: predname, psf: psf, args: args, sort: psf.Sort().(*PredicateSnapFunction).CodomainSort()}
 	x.initCF(x, rt.Tuple3[string, Term, []Term]{F1: predname, F2: psf, F3: args})
@@ -6964,7 +6975,13 @@ func NewPredicateLookup(predname string, psf Term, args []Term) *PredicateLookup
 func (*PredicateLookup) Is_Term()           {}
 func (x *PredicateLookup) Predname() string { return x.predname }
 func (x *PredicateLookup) Psf() Term        { return x.psf }
-func (x *PredicateLookup) Args() []Term     { return x.args }
+func (x *PredicateLookup) Args() []Term     { return slices.Clone(x.args) }
+
+func (x *PredicateLookup) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[string, Term, []Term])
+	args.F3 = slices.Clone(args.F3)
+	return args
+}
 func (x *PredicateLookup) Sort() Sort       { return x.sort }
 
 // PredicateLookupObjT: object PredicateLookup extends PreciseCondFlyweightFactory[(String, Term, Seq[Term]), PredicateLookup]
@@ -6976,7 +6993,7 @@ var PredicateLookupObj = &PredicateLookupObjT{newCondFlyweightFactoryBase[rt.Tup
 
 // Apply: CondFlyweightFactory.apply(v1: T) = createIfNonExistent(v1)
 func (o *PredicateLookupObjT) Apply(v1 rt.Tuple3[string, Term, []Term]) *PredicateLookup {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // ActualCreate: override def actualCreate(args: (String, Term, Seq[Term])): PredicateLookup
@@ -6986,6 +7003,7 @@ func (*PredicateLookupObjT) ActualCreate(args rt.Tuple3[string, Term, []Term]) *
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *PredicateLookupObjT) CreateIfNonExistent(args rt.Tuple3[string, Term, []Term]) *PredicateLookup {
+	args.F3 = slices.Clone(args.F3)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
@@ -6999,6 +7017,7 @@ type PredicatePermLookup struct {
 }
 
 func NewPredicatePermLookup(predname string, pm Term, args []Term) *PredicatePermLookup {
+	args = slices.Clone(args)
 	Utils.AssertSort3(pm, func() string { return "predicate perm function" }, "PredicatePermFunction", func(s Sort) bool { _, ok := s.(*PredicatePermFunction); return ok })
 	x := &PredicatePermLookup{predname: predname, pm: pm, args: args}
 	x.initCF(x, rt.Tuple3[string, Term, []Term]{F1: predname, F2: pm, F3: args})
@@ -7009,7 +7028,13 @@ func NewPredicatePermLookup(predname string, pm Term, args []Term) *PredicatePer
 func (*PredicatePermLookup) Is_Term()           {}
 func (x *PredicatePermLookup) Predname() string { return x.predname }
 func (x *PredicatePermLookup) Pm() Term         { return x.pm }
-func (x *PredicatePermLookup) Args() []Term     { return x.args }
+func (x *PredicatePermLookup) Args() []Term     { return slices.Clone(x.args) }
+
+func (x *PredicatePermLookup) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[string, Term, []Term])
+	args.F3 = slices.Clone(args.F3)
+	return args
+}
 func (*PredicatePermLookup) Sort() Sort         { return Perm }
 
 // PredicatePermLookupObjT: object PredicatePermLookup extends PreciseCondFlyweightFactory[(String, Term, Seq[Term]), PredicatePermLookup]
@@ -7021,7 +7046,7 @@ var PredicatePermLookupObj = &PredicatePermLookupObjT{newCondFlyweightFactoryBas
 
 // Apply: CondFlyweightFactory.apply(v1: T) = createIfNonExistent(v1)
 func (o *PredicatePermLookupObjT) Apply(v1 rt.Tuple3[string, Term, []Term]) *PredicatePermLookup {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // ActualCreate: override def actualCreate(args: (String, Term, Seq[Term])): PredicatePermLookup
@@ -7031,6 +7056,7 @@ func (*PredicatePermLookupObjT) ActualCreate(args rt.Tuple3[string, Term, []Term
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *PredicatePermLookupObjT) CreateIfNonExistent(args rt.Tuple3[string, Term, []Term]) *PredicatePermLookup {
+	args.F3 = slices.Clone(args.F3)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
@@ -7138,6 +7164,7 @@ type PredicateTrigger struct {
 }
 
 func NewPredicateTrigger(predname string, psf Term, args []Term) *PredicateTrigger {
+	args = slices.Clone(args)
 	Utils.AssertSort3(psf, func() string { return "predicate snap function" }, "PredicateSnapFunction", func(s Sort) bool { _, ok := s.(*PredicateSnapFunction); return ok })
 	x := &PredicateTrigger{predname: predname, psf: psf, args: args}
 	x.initCF(x, rt.Tuple3[string, Term, []Term]{F1: predname, F2: psf, F3: args})
@@ -7148,7 +7175,13 @@ func NewPredicateTrigger(predname string, psf Term, args []Term) *PredicateTrigg
 func (*PredicateTrigger) Is_Term()           {}
 func (x *PredicateTrigger) Predname() string { return x.predname }
 func (x *PredicateTrigger) Psf() Term        { return x.psf }
-func (x *PredicateTrigger) Args() []Term     { return x.args }
+func (x *PredicateTrigger) Args() []Term     { return slices.Clone(x.args) }
+
+func (x *PredicateTrigger) EqualityDefiningMembers() any {
+	args := x.CondFlyweight.EqualityDefiningMembers().(rt.Tuple3[string, Term, []Term])
+	args.F3 = slices.Clone(args.F3)
+	return args
+}
 func (*PredicateTrigger) Sort() Sort         { return Bool }
 
 // PredicateTriggerObjT: object PredicateTrigger extends PreciseCondFlyweightFactory[(String, Term, Seq[Term]), PredicateTrigger]
@@ -7160,7 +7193,7 @@ var PredicateTriggerObj = &PredicateTriggerObjT{newCondFlyweightFactoryBase[rt.T
 
 // Apply: CondFlyweightFactory.apply(v1: T) = createIfNonExistent(v1)
 func (o *PredicateTriggerObjT) Apply(v1 rt.Tuple3[string, Term, []Term]) *PredicateTrigger {
-	return cfCreate(o.pool, v1, o.ActualCreate)
+	return o.CreateIfNonExistent(v1)
 }
 
 // ActualCreate: override def actualCreate(args: (String, Term, Seq[Term])): PredicateTrigger
@@ -7170,6 +7203,7 @@ func (*PredicateTriggerObjT) ActualCreate(args rt.Tuple3[string, Term, []Term]) 
 
 // CreateIfNonExistent: GeneralCondFlyweightFactory.createIfNonExistent(args: T): V
 func (o *PredicateTriggerObjT) CreateIfNonExistent(args rt.Tuple3[string, Term, []Term]) *PredicateTrigger {
+	args.F3 = slices.Clone(args.F3)
 	return cfCreate(o.pool, args, o.ActualCreate)
 }
 
