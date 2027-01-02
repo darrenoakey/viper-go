@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -150,6 +151,17 @@ func Cfg_Map[C Cfg[S2, E2], S2, E2, S, E any](self Cfg[S, E], factory C, stmtMap
 	return rt.As[C](factory.Copy(blocks, edges, entry, exit))
 }
 
+// cfgDotMemberString preserves the direct Scala _.toString call's null
+// reference failure for represented interface/pointer values. A nil slice is
+// still the existing native empty sequence representation, not a null reference.
+func cfgDotMemberString[T any](value T) string {
+	v := reflect.ValueOf(value)
+	if !v.IsValid() || v.Kind() == reflect.Pointer && v.IsNil() {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return rt.Str(value)
+}
+
 func (b *CfgBase[S, E]) ToDot() string {
 	self := b.this()
 	// escapes special characters
@@ -158,20 +170,26 @@ func (b *CfgBase[S, E]) ToDot() string {
 		str = strings.ReplaceAll(str, ">", "\\>")
 		return strings.ReplaceAll(str, "|", "\\|")
 	}
-	stmtStr := func(s S) string { return escape(rt.Str(s)) }
-	expStr := func(e E) string { return escape(rt.Str(e)) }
+	// Original Scala maps toString over the complete sequence before escape.
+	stmtStrings := func(stmts []S) []string {
+		return rt.Map1(rt.Map1(stmts, cfgDotMemberString[S]), escape)
+	}
+	expStrings := func(exps []E) []string {
+		return rt.Map1(rt.Map1(exps, cfgDotMemberString[E]), escape)
+	}
+	expStr := func(e E) string { return escape(cfgDotMemberString(e)) }
 
 	label := func(block Block[S, E]) string {
 		switch x := block.(type) {
 		case *StatementBlock[S, E]:
-			return rt.Str(block) + "|" + rt.MkString(rt.Map1(x.Stmts(), stmtStr), "", "|", "")
+			return rt.Str(block) + "|" + rt.MkString(stmtStrings(x.Stmts()), "", "|", "")
 		case *PreconditionBlock[S, E]:
-			return rt.Str(block) + "|" + rt.MkString(rt.Map1(x.Pres(), expStr), "", "|", "")
+			return rt.Str(block) + "|" + rt.MkString(expStrings(x.Pres()), "", "|", "")
 		case *PostconditionBlock[S, E]:
-			return rt.Str(block) + "|" + rt.MkString(rt.Map1(x.Posts(), expStr), "", "|", "")
+			return rt.Str(block) + "|" + rt.MkString(expStrings(x.Posts()), "", "|", "")
 		case *LoopHeadBlock[S, E]:
 			return rt.Str(block) + "|" + rt.MkString(rt.Map1(x.Invs(), func(inv E) string { return "invariant " + expStr(inv) }), "", "|", "") +
-				"|" + rt.MkString(rt.Map1(x.Stmts(), stmtStr), "", "|", "")
+				"|" + rt.MkString(stmtStrings(x.Stmts()), "", "|", "")
 		}
 		panic(rt.NewMatchError(block))
 	}
