@@ -1426,16 +1426,17 @@ func (o *AppObjT) CreateIfNonExistent(args rt.Tuple2[Applicable, []Term]) *App {
 type AppHint struct {
 	TermBase
 	applicable Applicable
+	sort Sort
 }
 
 func NewAppHint(applicable Applicable) *AppHint {
-	x := &AppHint{applicable: applicable}
+	x := &AppHint{applicable: applicable, sort: applicable.ResultSort()}
 	x.InitSelf(x)
 	return x
 }
 
 func (x *AppHint) Applicable() Applicable { return x.applicable }
-func (x *AppHint) Sort() Sort             { return x.applicable.ResultSort() }
+func (x *AppHint) Sort() Sort             { return x.sort }
 func (*AppHint) Is_Term()                 {}
 func (*AppHint) Is_Node()                 {}
 func (*AppHint) ProductPrefix() string    { return "AppHint" }

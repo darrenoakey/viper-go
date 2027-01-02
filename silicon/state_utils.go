@@ -211,11 +211,12 @@ func (u *UtilsPkgObjT) Subterms(t Term) []Term {
 		}
 		return out
 	case *Let:
+		entries := x.Bindings().Entries()
 		out := []Term{}
-		for _, e := range x.Bindings().Entries() {
+		for _, e := range entries {
 			out = append(out, e.F1)
 		}
-		for _, e := range x.Bindings().Entries() {
+		for _, e := range entries {
 			out = append(out, e.F2)
 		}
 		out = append(out, x.Body())
@@ -306,15 +307,17 @@ func (u *UtilsPkgObjT) Transform[T Term](term T, pre rt.PF[Term, Term], recursiv
 		case *AppHint:
 			return term
 		case *Quantification:
-			vars := make([]*Var, 0, len(x.Vars()))
-			for _, v := range x.Vars() {
+			quantifier, variables, body, originalTriggers, name, isGlobal, weight := x.Q(), x.Vars(), x.Body(), x.Triggers(), x.Name(), x.IsGlobal(), x.Weight()
+			vars := make([]*Var, 0, len(variables))
+			for _, v := range variables {
 				vars = append(vars, goFn(v).(*Var))
 			}
-			triggers := make([]*Trigger, 0, len(x.Triggers()))
-			for _, trg := range x.Triggers() {
+			newBody := goFn(body)
+			triggers := make([]*Trigger, 0, len(originalTriggers))
+			for _, trg := range originalTriggers {
 				triggers = append(triggers, goTriggers(trg))
 			}
-			return QuantificationObj.Apply6(x.Q(), vars, goFn(x.Body()), triggers, x.Name(), x.IsGlobal(), x.Weight())
+			return QuantificationObj.Apply6(quantifier, vars, newBody, triggers, name, isGlobal, weight)
 		case *Plus:
 			return PlusObj.Apply(rt.Tuple2[Term, Term]{F1: goFn(x.P0()), F2: goFn(x.P1())})
 		case *Minus:
@@ -346,8 +349,9 @@ func (u *UtilsPkgObjT) Transform[T Term](term T, pre rt.PF[Term, Term], recursiv
 		case *Ite:
 			return IteObj.Apply(rt.Tuple3[Term, Term, Term]{F1: goFn(x.T0()), F2: goFn(x.T1()), F3: goFn(x.T2())})
 		case *BuiltinEquals:
-			t0New := goFn(x.P0())
-			t1New := goFn(x.P1())
+			t0, t1 := x.P0(), x.P1()
+			t0New := goFn(t0)
+			t1New := goFn(t1)
 			/* Rewriting equalities is potentially ambiguous: if the sort of the arguments of a
 			 * built-in equality changes from a primitive to a non-primitive sort, e.g. from Int
 			 * to Set[E], then users might or might not expect that the built-in equality is
@@ -356,21 +360,22 @@ func (u *UtilsPkgObjT) Transform[T Term](term T, pre rt.PF[Term, Term], recursiv
 			 * For now, such potentially ambiguous transformations are rejected by the following
 			 * assertions.
 			 */
-			rt.Assert(rt.Equal(t0New.Sort(), x.P0().Sort()), func() string {
-				return fmt.Sprintf("Unexpected sort change: from %s to %s", rt.Str(x.P0().Sort()), rt.Str(t0New.Sort()))
+			rt.Assert(rt.Equal(t0New.Sort(), t0.Sort()), func() string {
+				return fmt.Sprintf("Unexpected sort change: from %s to %s", rt.Str(t0.Sort()), rt.Str(t0New.Sort()))
 			})
 			return BuiltinEqualsObj.Apply(rt.Tuple2[Term, Term]{F1: t0New, F2: t1New})
 		case *CustomEquals:
-			t0New := goFn(x.P0())
-			t1New := goFn(x.P1())
+			t0, t1 := x.P0(), x.P1()
+			t0New := goFn(t0)
+			t1New := goFn(t1)
 			/* See comments for built-in equality.
 			 *
 			 * Difference here: instead of creating a new CustomEquality instance directly, the
 			 * factory method Equals.apply could be used to create, depending on the new sort of the
 			 * arguments, either a built-in or a custom equality.
 			 */
-			rt.Assert(rt.Equal(t0New.Sort(), x.P0().Sort()), func() string {
-				return fmt.Sprintf("Unexpected sort change: from %s to %s", rt.Str(x.P0().Sort()), rt.Str(t0New.Sort()))
+			rt.Assert(rt.Equal(t0New.Sort(), t0.Sort()), func() string {
+				return fmt.Sprintf("Unexpected sort change: from %s to %s", rt.Str(t0.Sort()), rt.Str(t0New.Sort()))
 			})
 			return CustomEqualsObj.Apply(rt.Tuple2[Term, Term]{F1: t0New, F2: t1New})
 		case *Less:
@@ -408,11 +413,12 @@ func (u *UtilsPkgObjT) Transform[T Term](term T, pre rt.PF[Term, Term], recursiv
 		case *PermMin:
 			return PermMinObj.Apply(rt.Tuple2[Term, Term]{F1: goFn(x.P0()), F2: goFn(x.P1())})
 		case *App:
-			args := make([]Term, 0, len(x.Args()))
-			for _, a := range x.Args() {
+			applicable, originalArgs := x.Applicable(), x.Args()
+			args := make([]Term, 0, len(originalArgs))
+			for _, a := range originalArgs {
 				args = append(args, goFn(a))
 			}
-			return AppObj.Apply2(x.Applicable(), args)
+			return AppObj.Apply2(applicable, args)
 		case *SeqRanged:
 			return SeqRangedObj.Apply(rt.Tuple2[Term, Term]{F1: goFn(x.P0()), F2: goFn(x.P1())})
 		case *SeqSingleton:
@@ -493,11 +499,12 @@ func (u *UtilsPkgObjT) Transform[T Term](term T, pre rt.PF[Term, Term], recursiv
 			return SortWrapperObj.Apply(rt.Tuple2[Term, Sort]{F1: goFn(x.T()), F2: x.To()})
 		// case Distinct(ts) => Distinct(ts map go)  -- commented out in the source
 		case *Let:
+			bindings, body := x.Bindings(), x.Body()
 			m := rt.EmptyMap[*Var, Term]()
-			for _, e := range x.Bindings().Entries() {
+			for _, e := range bindings.Entries() {
 				m = m.Updated(goFn(e.F1).(*Var), goFn(e.F2))
 			}
-			return LetObj.Apply(rt.Tuple2[rt.Map[*Var, Term], Term]{F1: m, F2: goFn(x.Body())})
+			return LetObj.Apply(rt.Tuple2[rt.Map[*Var, Term], Term]{F1: m, F2: goFn(body)})
 		case *Domain:
 			return DomainObj.Apply(rt.Tuple2[string, Term]{F1: x.Field(), F2: goFn(x.Fvf())})
 		case *HasDomain:
@@ -513,23 +520,29 @@ func (u *UtilsPkgObjT) Transform[T Term](term T, pre rt.PF[Term, Term], recursiv
 		case *HasPredicateDomain:
 			return HasPredicateDomainObj.Apply(rt.Tuple3[string, Term, bool]{F1: x.Predname(), F2: goFn(x.Psf()), F3: x.IsGlobal()})
 		case *PredicateLookup:
-			args := make([]Term, 0, len(x.Args()))
-			for _, a := range x.Args() {
+			predname, receiver, originalArgs := x.Predname(), x.Psf(), x.Args()
+			newReceiver := goFn(receiver)
+			args := make([]Term, 0, len(originalArgs))
+			for _, a := range originalArgs {
 				args = append(args, goFn(a))
 			}
-			return PredicateLookupObj.Apply(rt.Tuple3[string, Term, []Term]{F1: x.Predname(), F2: goFn(x.Psf()), F3: args})
+			return PredicateLookupObj.Apply(rt.Tuple3[string, Term, []Term]{F1: predname, F2: newReceiver, F3: args})
 		case *PredicatePermLookup:
-			args := make([]Term, 0, len(x.Args()))
-			for _, a := range x.Args() {
+			predname, receiver, originalArgs := x.Predname(), x.Pm(), x.Args()
+			newReceiver := goFn(receiver)
+			args := make([]Term, 0, len(originalArgs))
+			for _, a := range originalArgs {
 				args = append(args, goFn(a))
 			}
-			return PredicatePermLookupObj.Apply(rt.Tuple3[string, Term, []Term]{F1: x.Predname(), F2: goFn(x.Pm()), F3: args})
+			return PredicatePermLookupObj.Apply(rt.Tuple3[string, Term, []Term]{F1: predname, F2: newReceiver, F3: args})
 		case *PredicateTrigger:
-			args := make([]Term, 0, len(x.Args()))
-			for _, a := range x.Args() {
+			predname, receiver, originalArgs := x.Predname(), x.Psf(), x.Args()
+			newReceiver := goFn(receiver)
+			args := make([]Term, 0, len(originalArgs))
+			for _, a := range originalArgs {
 				args = append(args, goFn(a))
 			}
-			return PredicateTriggerObj.Apply(rt.Tuple3[string, Term, []Term]{F1: x.Predname(), F2: goFn(x.Psf()), F3: args})
+			return PredicateTriggerObj.Apply(rt.Tuple3[string, Term, []Term]{F1: predname, F2: newReceiver, F3: args})
 		case *HeapLookup:
 			return HeapLookupObj.Apply(rt.Tuple2[Term, Term]{F1: goFn(x.Heap()), F2: goFn(x.At())})
 		case *HeapUpdate:
