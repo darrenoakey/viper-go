@@ -10,7 +10,6 @@ package silver
 
 import (
 	"fmt"
-	"sort"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -202,10 +201,33 @@ func (l *LineCol) GetPos(index int) (int, int) {
 	if len(line_offset) == 0 {
 		return 1, 1
 	}
-	// The first offset greater than index; its predecessor is the exact match
-	// or the line that contains index.
-	line := sort.SearchInts(line_offset, index+1) - 1
-	return line + 1, index - line_offset[line] + 1
+	// Match java.util.Arrays.binarySearch(int[], int), including its
+	// midpoint choice for duplicate offsets and negative insertion result.
+	// OpenJDK jdk-11+28, Arrays.java; canonical Java Int inputs only.
+	lo, hi := 0, len(line_offset)-1
+	key := int32(index)
+	result := int32(-1)
+	for lo <= hi {
+		m := lo + (hi-lo)/2
+		value := int32(line_offset[m])
+		if value == key {
+			result = int32(m)
+			break
+		}
+		if value < key {
+			lo = m + 1
+		} else {
+			hi = m - 1
+		}
+	}
+	if result < 0 {
+		result = -int32(lo) - 1
+	}
+	line := result
+	if result < 0 {
+		line = -result - 2
+	}
+	return int(line + 1), int(key - int32(line_offset[line]) + 1)
 }
 
 type SourcePositionObjT struct{ _ byte }
