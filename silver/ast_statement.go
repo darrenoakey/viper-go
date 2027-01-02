@@ -106,6 +106,11 @@ func NewNewStmt(lhs *LocalVar, fields []*Field, pos Position, info Info, errT Er
 	x.InitSelf(x)
 	return x
 }
+
+// NewNewStmtDefault applies the original source metadata defaults.
+func NewNewStmtDefault(lhs *LocalVar, fields []*Field) *NewStmt {
+	return NewNewStmt(lhs, fields, NoPosition, NoInfo, NoTrafos)
+}
 func (x *NewStmt) Lhs() *LocalVar   { return x.lhs }
 func (x *NewStmt) Fields() []*Field { return slices.Clone(x.fields) }
 func (x *NewStmt) Check() []*ConsistencyError {
@@ -166,6 +171,11 @@ func NewLocalVarAssign(lhs *LocalVar, rhs Exp, pos Position, info Info, errT Err
 	x.InitSelf(x)
 	return x
 }
+
+// NewLocalVarAssignDefault applies the original source metadata defaults.
+func NewLocalVarAssignDefault(lhs *LocalVar, rhs Exp) *LocalVarAssign {
+	return NewLocalVarAssign(lhs, rhs, NoPosition, NoInfo, NoTrafos)
+}
 func (x *LocalVarAssign) Is_AbstractAssign() {}
 func (x *LocalVarAssign) Lhs() Lhs           { return x.lhs }
 func (x *LocalVarAssign) Rhs() Exp           { return x.rhs }
@@ -200,6 +210,11 @@ func NewFieldAssign(lhs *FieldAccess, rhs Exp, pos Position, info Info, errT Err
 	x := &FieldAssign{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, lhs: lhs, rhs: rhs}
 	x.InitSelf(x)
 	return x
+}
+
+// NewFieldAssignDefault applies the original source metadata defaults.
+func NewFieldAssignDefault(lhs *FieldAccess, rhs Exp) *FieldAssign {
+	return NewFieldAssign(lhs, rhs, NoPosition, NoInfo, NoTrafos)
 }
 func (x *FieldAssign) Is_AbstractAssign() {}
 func (x *FieldAssign) Lhs() Lhs           { return x.lhs }
@@ -281,6 +296,11 @@ func NewExhale(exp Exp, pos Position, info Info, errT ErrorTrafo) *Exhale {
 	x.InitSelf(x)
 	return x
 }
+
+// NewExhaleDefault applies the original source metadata defaults.
+func NewExhaleDefault(exp Exp) *Exhale {
+	return NewExhale(exp, NoPosition, NoInfo, NoTrafos)
+}
 func (x *Exhale) Exp() Exp { return x.exp }
 func (x *Exhale) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
@@ -309,6 +329,11 @@ func NewInhale(exp Exp, pos Position, info Info, errT ErrorTrafo) *Inhale {
 	x := &Inhale{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, exp: exp}
 	x.InitSelf(x)
 	return x
+}
+
+// NewInhaleDefault applies the original source metadata defaults.
+func NewInhaleDefault(exp Exp) *Inhale {
+	return NewInhale(exp, NoPosition, NoInfo, NoTrafos)
 }
 func (x *Inhale) Exp() Exp { return x.exp }
 func (x *Inhale) Check() []*ConsistencyError {
@@ -339,6 +364,11 @@ func NewAssert(exp Exp, pos Position, info Info, errT ErrorTrafo) *Assert {
 	x.InitSelf(x)
 	return x
 }
+
+// NewAssertDefault applies the original source metadata defaults.
+func NewAssertDefault(exp Exp) *Assert {
+	return NewAssert(exp, NoPosition, NoInfo, NoTrafos)
+}
 func (x *Assert) Exp() Exp { return x.exp }
 func (x *Assert) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
@@ -368,6 +398,11 @@ func NewAssume(exp Exp, pos Position, info Info, errT ErrorTrafo) *Assume {
 	x.InitSelf(x)
 	return x
 }
+
+// NewAssumeDefault applies the original source metadata defaults.
+func NewAssumeDefault(exp Exp) *Assume {
+	return NewAssume(exp, NoPosition, NoInfo, NoTrafos)
+}
 func (x *Assume) Exp() Exp { return x.exp }
 func (x *Assume) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
@@ -394,6 +429,11 @@ func NewFold(acc *PredicateAccessPredicate, pos Position, info Info, errT ErrorT
 	x.InitSelf(x)
 	return x
 }
+
+// NewFoldDefault applies the original source metadata defaults.
+func NewFoldDefault(acc *PredicateAccessPredicate) *Fold {
+	return NewFold(acc, NoPosition, NoInfo, NoTrafos)
+}
 func (x *Fold) Acc() *PredicateAccessPredicate { return x.acc }
 func (x *Fold) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
@@ -417,6 +457,11 @@ func NewUnfold(acc *PredicateAccessPredicate, pos Position, info Info, errT Erro
 	x := &Unfold{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, acc: acc}
 	x.InitSelf(x)
 	return x
+}
+
+// NewUnfoldDefault applies the original source metadata defaults.
+func NewUnfoldDefault(acc *PredicateAccessPredicate) *Unfold {
+	return NewUnfold(acc, NoPosition, NoInfo, NoTrafos)
 }
 func (x *Unfold) Acc() *PredicateAccessPredicate { return x.acc }
 func (x *Unfold) Check() []*ConsistencyError {
@@ -442,6 +487,11 @@ func NewPackage(wand *MagicWand, proofScript *Seqn, pos Position, info Info, err
 	x := &Package{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, wand: wand, proofScript: proofScript}
 	x.InitSelf(x)
 	return x
+}
+
+// NewPackageDefault applies the original source metadata defaults.
+func NewPackageDefault(wand *MagicWand, proofScript *Seqn) *Package {
+	return NewPackage(wand, proofScript, NoPosition, NoInfo, NoTrafos)
 }
 func (x *Package) Wand() *MagicWand   { return x.wand }
 func (x *Package) ProofScript() *Seqn { return x.proofScript }
@@ -473,6 +523,11 @@ func NewApply(exp *MagicWand, pos Position, info Info, errT ErrorTrafo) *Apply {
 	x.InitSelf(x)
 	return x
 }
+
+// NewApplyDefault applies the original source metadata defaults.
+func NewApplyDefault(exp *MagicWand) *Apply {
+	return NewApply(exp, NoPosition, NoInfo, NoTrafos)
+}
 func (x *Apply) Exp() *MagicWand { return x.exp }
 func (x *Apply) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
@@ -503,6 +558,11 @@ func NewSeqn(ss []Stmt, scopedSeqnDeclarations []Declaration, pos Position, info
 	x := &Seqn{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, ss: slices.Clone(ss), scopedSeqnDeclarations: slices.Clone(scopedSeqnDeclarations)}
 	x.InitSelf(x)
 	return x
+}
+
+// NewSeqnDefault applies the original source metadata defaults.
+func NewSeqnDefault(ss []Stmt, scopedSeqnDeclarations []Declaration) *Seqn {
+	return NewSeqn(ss, scopedSeqnDeclarations, NoPosition, NoInfo, NoTrafos)
 }
 func (x *Seqn) Ss() []Stmt                            { return slices.Clone(x.ss) }
 func (x *Seqn) ScopedSeqnDeclarations() []Declaration { return slices.Clone(x.scopedSeqnDeclarations) }
@@ -542,6 +602,11 @@ func NewIf(cond Exp, thn *Seqn, els *Seqn, pos Position, info Info, errT ErrorTr
 	x.InitSelf(x)
 	return x
 }
+
+// NewIfDefault applies the original source metadata defaults.
+func NewIfDefault(cond Exp, thn *Seqn, els *Seqn) *If {
+	return NewIf(cond, thn, els, NoPosition, NoInfo, NoTrafos)
+}
 func (x *If) Cond() Exp  { return x.cond }
 func (x *If) Thn() *Seqn { return x.thn }
 func (x *If) Els() *Seqn { return x.els }
@@ -575,6 +640,11 @@ func NewWhile(cond Exp, invs []Exp, body *Seqn, pos Position, info Info, errT Er
 	x := &While{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, cond: cond, invs: slices.Clone(invs), body: body}
 	x.InitSelf(x)
 	return x
+}
+
+// NewWhileDefault applies the original source metadata defaults.
+func NewWhileDefault(cond Exp, invs []Exp, body *Seqn) *While {
+	return NewWhile(cond, invs, body, NoPosition, NoInfo, NoTrafos)
 }
 func (x *While) Cond() Exp   { return x.cond }
 func (x *While) Invs() []Exp { return slices.Clone(x.invs) }
@@ -612,6 +682,11 @@ func NewLabel(name string, invs []Exp, pos Position, info Info, errT ErrorTrafo)
 	x.InitSelf(x)
 	return x
 }
+
+// NewLabelDefault applies the original source metadata defaults.
+func NewLabelDefault(name string, invs []Exp) *Label {
+	return NewLabel(name, invs, NoPosition, NoInfo, NoTrafos)
+}
 func (*Label) Is_Declaration() {}
 func (x *Label) Name() string  { return x.name }
 func (x *Label) Invs() []Exp   { return slices.Clone(x.invs) }
@@ -646,6 +721,11 @@ func NewGoto(target string, pos Position, info Info, errT ErrorTrafo) *Goto {
 	x.InitSelf(x)
 	return x
 }
+
+// NewGotoDefault applies the original source metadata defaults.
+func NewGotoDefault(target string) *Goto {
+	return NewGoto(target, NoPosition, NoInfo, NoTrafos)
+}
 func (x *Goto) Target() string         { return x.target }
 func (*Goto) ProductPrefix() string    { return "Goto" }
 func (x *Goto) ProductElements() []any { return []any{x.target} }
@@ -667,6 +747,11 @@ func NewLocalVarDeclStmt(decl *LocalVarDecl, pos Position, info Info, errT Error
 	x := &LocalVarDeclStmt{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, decl: decl}
 	x.InitSelf(x)
 	return x
+}
+
+// NewLocalVarDeclStmtDefault applies the original source metadata defaults.
+func NewLocalVarDeclStmtDefault(decl *LocalVarDecl) *LocalVarDeclStmt {
+	return NewLocalVarDeclStmt(decl, NoPosition, NoInfo, NoTrafos)
 }
 func (x *LocalVarDeclStmt) Decl() *LocalVarDecl { return x.decl }
 func (*LocalVarDeclStmt) ProductPrefix() string { return "LocalVarDeclStmt" }
@@ -696,6 +781,11 @@ func NewQuasihavoc(lhs rt.Option[Exp], exp ResourceAccess, pos Position, info In
 	x := &Quasihavoc{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, lhs: lhs, exp: exp}
 	x.InitSelf(x)
 	return x
+}
+
+// NewQuasihavocDefault applies the original source metadata defaults.
+func NewQuasihavocDefault(lhs rt.Option[Exp], exp ResourceAccess) *Quasihavoc {
+	return NewQuasihavoc(lhs, exp, NoPosition, NoInfo, NoTrafos)
 }
 func (x *Quasihavoc) Lhs() rt.Option[Exp] { return x.lhs }
 func (x *Quasihavoc) Exp() ResourceAccess { return x.exp }
@@ -734,6 +824,11 @@ func NewQuasihavocall(vars []*LocalVarDecl, lhs rt.Option[Exp], exp ResourceAcce
 	x.InitSelf(x)
 	x.scopedDecls = rt.Up[Declaration](x.vars)
 	return x
+}
+
+// NewQuasihavocallDefault applies the original source metadata defaults.
+func NewQuasihavocallDefault(vars []*LocalVarDecl, lhs rt.Option[Exp], exp ResourceAccess) *Quasihavocall {
+	return NewQuasihavocall(vars, lhs, exp, NoPosition, NoInfo, NoTrafos)
 }
 func (x *Quasihavocall) Vars() []*LocalVarDecl      { return slices.Clone(x.vars) }
 func (x *Quasihavocall) Lhs() rt.Option[Exp]        { return x.lhs }
