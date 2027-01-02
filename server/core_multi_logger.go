@@ -9,6 +9,8 @@
 package server
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -21,7 +23,7 @@ type MultiLogger struct {
 }
 
 func NewMultiLogger(name string, loggers []*logging.Logger) *MultiLogger {
-	return &MultiLogger{name: name, loggers: loggers}
+	return &MultiLogger{name: name, loggers: slices.Clone(loggers)}
 }
 
 func (m *MultiLogger) Get() *logging.Logger {

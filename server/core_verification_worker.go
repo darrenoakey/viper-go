@@ -10,6 +10,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -86,7 +87,7 @@ type VerificationWorker struct {
 }
 
 func NewVerificationWorker(command []string, programId string, program *silver.Program, logger *logging.Logger, config *ViperConfig, executor VerificationExecutionContext) *VerificationWorker {
-	w := &VerificationWorker{command: command, programId: programId, program: program, logger: logger, config: config, executor: executor}
+	w := &VerificationWorker{command: slices.Clone(command), programId: programId, program: program, logger: logger, config: config, executor: executor}
 	w.InitMessageStreamingTask(w, core.NewFutureTask[struct{}])
 	return w
 }
@@ -364,12 +365,12 @@ type CachingResult struct {
 }
 
 func NewCachingResult(transformedProgram *silver.Program, cachedErrors []silver.VerificationError) *CachingResult {
-	return &CachingResult{transformedProgram: transformedProgram, cachedErrors: cachedErrors}
+	return &CachingResult{transformedProgram: transformedProgram, cachedErrors: slices.Clone(cachedErrors)}
 }
 func (c *CachingResult) TransformedProgram() *silver.Program      { return c.transformedProgram }
-func (c *CachingResult) CachedErrors() []silver.VerificationError { return c.cachedErrors }
+func (c *CachingResult) CachedErrors() []silver.VerificationError { return slices.Clone(c.cachedErrors) }
 func (*CachingResult) ProductPrefix() string                      { return "CachingResult" }
-func (c *CachingResult) ProductElements() []any                   { return []any{c.transformedProgram, c.cachedErrors} }
+func (c *CachingResult) ProductElements() []any                   { return []any{c.transformedProgram, c.CachedErrors()} }
 
 func (b *ViperBackend) caching(input *silver.Program) *CachingResult {
 	if b.frontend_.Config().DisableCaching().Apply() {

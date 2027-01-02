@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
@@ -97,14 +98,14 @@ type AstWorker struct {
 }
 
 func NewAstWorker(file string, args []string, logger *logging.Logger, config *ViperConfig, loader rt.Option[silver.FileLoader], executor VerificationExecutionContext) *AstWorker {
-	w := &AstWorker{file: file, args: args, logger: logger, config: config, loader: loader, executor: executor}
+	w := &AstWorker{file: file, args: slices.Clone(args), logger: logger, config: config, loader: loader, executor: executor}
 	w.InitMessageStreamingTask(w, core.NewFutureTask[rt.Option[*silver.Program]])
 	return w
 }
 
 func (*AstWorker) Is_MessageReportingTask()                 {}
 func (w *AstWorker) File() string                           { return w.file }
-func (w *AstWorker) Args() []string                         { return w.args }
+func (w *AstWorker) Args() []string                         { return slices.Clone(w.args) }
 func (w *AstWorker) Logger() *logging.Logger                { return w.logger }
 func (w *AstWorker) Executor() VerificationExecutionContext { return w.executor }
 func (w *AstWorker) EnqueueMessage2(msg silver.Message) {
