@@ -14,6 +14,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
@@ -153,17 +154,25 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) Analyze(program *silve
 // addTriggerPredicateAccesses is the second/third case of the visit in analyze
 // (collects PredicateAccess nodes nested in the trigger expressions).
 func addTriggerPredicateAccesses(triggers []*silver.Trigger, program *silver.Program, x *DefaultPredicateAndWandSnapFunctionsContributor) {
+	var trigExps []silver.Exp
 	for _, tr := range triggers {
-		for _, e := range tr.Exps() {
-			collected := silver.Node_DeepCollect(e, rt.PF[silver.Node, *silver.PredicateAccess](func(n silver.Node) (*silver.PredicateAccess, bool) {
-				pa, ok := n.(*silver.PredicateAccess)
-				return pa, ok
-			}))
-			for _, pa := range collected {
-				x.collectedPredicates = x.collectedPredicates.Incl(rt.As[*silver.Predicate](pa.Loc(program)))
-			}
-		}
+		trigExps = append(trigExps, tr.Exps()...)
 	}
+	var accesses []*silver.PredicateAccess
+	for _, e := range trigExps {
+		accesses = append(accesses, silver.Node_DeepCollect(e, rt.PF[silver.Node, *silver.PredicateAccess](func(n silver.Node) (*silver.PredicateAccess, bool) {
+			pa, ok := n.(*silver.PredicateAccess)
+			return pa, ok
+		}))...)
+	}
+	resources := rt.Map1(accesses, func(pa *silver.PredicateAccess) *silver.Predicate {
+		return rt.As[*silver.Predicate](pa.Loc(program))
+	})
+	collected := x.collectedPredicates
+	for _, resource := range resources {
+		collected = collected.Incl(resource)
+	}
+	x.collectedPredicates = collected
 }
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) extractPreambleLines(from ...[]pawPreambleBlock) []string {
@@ -180,7 +189,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) emitPreambleLines(sink
 	for _, blocks := range from {
 		for _, b := range blocks {
 			comment := b.F1
-			declarations := b.F2
+			declarations := slices.Clone(b.F2)
 			sink.Comment(func() string { return comment })
 			sink.Emit2(declarations)
 		}
@@ -200,7 +209,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) GenerateFunctionDecls(
 		)
 		declarations := x.preambleReader.ReadParametricPreamble(snapsTemplateFile, substitutions)
 
-		predicatesPreamble = append(predicatesPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", snapsTemplateFile, id, rt.Str(snapSort)), declarations))
+		predicatesPreamble = append(predicatesPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", snapsTemplateFile, id, rt.Str(snapSort)), slices.Clone(declarations)))
 	}
 
 	var wandsPreamble []pawPreambleBlock
@@ -213,7 +222,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) GenerateFunctionDecls(
 		)
 		declarations := x.preambleReader.ReadParametricPreamble(snapsTemplateFile, substitutions)
 
-		wandsPreamble = append(wandsPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", snapsTemplateFile, rt.Str(wandIdentifier.GhostFreeWand()), rt.Str(snapSort)), declarations))
+		wandsPreamble = append(wandsPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", snapsTemplateFile, rt.Str(wandIdentifier.GhostFreeWand()), rt.Str(snapSort)), slices.Clone(declarations)))
 	}
 
 	// Both operands are sets of (comment, lines) pairs, hence duplicates are dropped.
@@ -236,7 +245,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) GenerateAxioms() []paw
 		)
 		declarations := x.preambleReader.ReadParametricPreamble(templateFile, substitutions)
 
-		predicatesPreamble = append(predicatesPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), declarations))
+		predicatesPreamble = append(predicatesPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), slices.Clone(declarations)))
 	}
 
 	var wandsPreamble []pawPreambleBlock
@@ -249,7 +258,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) GenerateAxioms() []paw
 		)
 		declarations := x.preambleReader.ReadParametricPreamble(templateFile, substitutions)
 
-		wandsPreamble = append(wandsPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), declarations))
+		wandsPreamble = append(wandsPreamble, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), slices.Clone(declarations)))
 	}
 
 	// Both operands are sets of (comment, lines) pairs, hence duplicates are dropped.
@@ -267,7 +276,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) DeclareSortsAfterAnaly
 }
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) SymbolsAfterAnalysis() []string {
-	return x.symbolsAfterAnalysis
+	return slices.Clone(x.symbolsAfterAnalysis)
 }
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) DeclareSymbolsAfterAnalysis(sink ProverLike) {
@@ -275,7 +284,7 @@ func (x *DefaultPredicateAndWandSnapFunctionsContributor) DeclareSymbolsAfterAna
 }
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) AxiomsAfterAnalysis() []string {
-	return x.axiomsAfterAnalysis
+	return slices.Clone(x.axiomsAfterAnalysis)
 }
 
 func (x *DefaultPredicateAndWandSnapFunctionsContributor) EmitAxiomsAfterAnalysis(sink ProverLike) {

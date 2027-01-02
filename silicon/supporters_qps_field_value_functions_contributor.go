@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
@@ -110,17 +111,25 @@ func (x *DefaultFieldValueFunctionsContributor) Analyze(program *silver.Program)
 // addTriggerFields is the second/third case of the visit in analyze
 // (collects FieldAccess nodes nested in the trigger expressions).
 func (x *DefaultFieldValueFunctionsContributor) addTriggerFields(triggers []*silver.Trigger) {
+	var trigExps []silver.Exp
 	for _, tr := range triggers {
-		for _, e := range tr.Exps() {
-			collected := silver.Node_DeepCollect(e, rt.PF[silver.Node, *silver.FieldAccess](func(n silver.Node) (*silver.FieldAccess, bool) {
-				fa, ok := n.(*silver.FieldAccess)
-				return fa, ok
-			}))
-			for _, fa := range collected {
-				x.collectedFields = x.collectedFields.Incl(fa.Field())
-			}
-		}
+		trigExps = append(trigExps, tr.Exps()...)
 	}
+	var accesses []*silver.FieldAccess
+	for _, e := range trigExps {
+		accesses = append(accesses, silver.Node_DeepCollect(e, rt.PF[silver.Node, *silver.FieldAccess](func(n silver.Node) (*silver.FieldAccess, bool) {
+			fa, ok := n.(*silver.FieldAccess)
+			return fa, ok
+		}))...)
+	}
+	resources := rt.Map1(accesses, func(fa *silver.FieldAccess) *silver.Field {
+		return fa.Field()
+	})
+	collected := x.collectedFields
+	for _, resource := range resources {
+		collected = collected.Incl(resource)
+	}
+	x.collectedFields = collected
 }
 
 func (x *DefaultFieldValueFunctionsContributor) extractPreambleLines(from ...[]fvfPreambleBlock) []string {
@@ -137,7 +146,7 @@ func (x *DefaultFieldValueFunctionsContributor) emitPreambleLines(sink ProverLik
 	for _, blocks := range from {
 		for _, b := range blocks {
 			comment := b.F1
-			declarations := b.F2
+			declarations := slices.Clone(b.F2)
 			sink.Comment(func() string { return comment })
 			sink.Emit2(declarations)
 		}
@@ -158,7 +167,7 @@ func (x *DefaultFieldValueFunctionsContributor) GenerateFunctionDecls() []fvfPre
 		)
 		declarations := x.preambleReader.ReadParametricPreamble(templateFile, substitutions)
 
-		out = append(out, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), declarations))
+		out = append(out, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), slices.Clone(declarations)))
 	}
 	return out
 }
@@ -180,7 +189,7 @@ func (x *DefaultFieldValueFunctionsContributor) GenerateAxioms() []fvfPreambleBl
 		)
 		declarations := x.preambleReader.ReadParametricPreamble(templateFile, substitutions)
 
-		out = append(out, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), declarations))
+		out = append(out, rt.T2[string, []string](fmt.Sprintf("%s [%s: %s]", templateFile, id, rt.Str(sort_)), slices.Clone(declarations)))
 	}
 	return out
 }
@@ -196,7 +205,7 @@ func (x *DefaultFieldValueFunctionsContributor) DeclareSortsAfterAnalysis(sink P
 }
 
 func (x *DefaultFieldValueFunctionsContributor) SymbolsAfterAnalysis() []string {
-	return x.symbolsAfterAnalysis
+	return slices.Clone(x.symbolsAfterAnalysis)
 }
 
 func (x *DefaultFieldValueFunctionsContributor) DeclareSymbolsAfterAnalysis(sink ProverLike) {
@@ -204,7 +213,7 @@ func (x *DefaultFieldValueFunctionsContributor) DeclareSymbolsAfterAnalysis(sink
 }
 
 func (x *DefaultFieldValueFunctionsContributor) AxiomsAfterAnalysis() []string {
-	return x.axiomsAfterAnalysis
+	return slices.Clone(x.axiomsAfterAnalysis)
 }
 
 func (x *DefaultFieldValueFunctionsContributor) EmitAxiomsAfterAnalysis(sink ProverLike) {
