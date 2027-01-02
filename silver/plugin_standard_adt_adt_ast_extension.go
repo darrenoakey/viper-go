@@ -37,6 +37,11 @@ func NewAdt(name string, constructors []*AdtConstructor, typVars []*TypeVar, der
 	x.InitSelf(x)
 	return x
 }
+// NewAdtMetadataDefault applies the original second parameter-list metadata defaults.
+func NewAdtMetadataDefault(name string, constructors []*AdtConstructor, typVars []*TypeVar, derivingInfo rt.Map[string, rt.Tuple2[rt.Option[Type], rt.Set[string]]]) *Adt {
+	return NewAdt(name, constructors, typVars, derivingInfo, NoPosition, NoInfo, NoTrafos)
+}
+
 func (*Adt) Is_ExtensionMember()               {}
 func (x *Adt) Name() string                    { return x.name }
 func (x *Adt) Constructors() []*AdtConstructor { return slices.Clone(x.constructors) }
@@ -193,6 +198,11 @@ type AdtConstructorObjT struct{ _ byte }
 var AdtConstructorObj = &AdtConstructorObjT{}
 
 // Apply is def apply(adt: Adt, name: String, formalArgs: Seq[LocalVarDecl])(pos, info, errT): AdtConstructor.
+// ApplyDefault applies the original position, info and error-translation defaults.
+func (o *AdtConstructorObjT) ApplyDefault(adt *Adt, name string, formalArgs []*LocalVarDecl) *AdtConstructor {
+	return o.Apply(adt, name, formalArgs, NoPosition, NoInfo, NoTrafos)
+}
+
 func (*AdtConstructorObjT) Apply(adt *Adt, name string, formalArgs []*LocalVarDecl, pos Position, info Info, errT ErrorTrafo) *AdtConstructor {
 	typVarsMap := rt.MapFromSeq(rt.Zip(adt.TypVars(), rt.Map1(adt.TypVars(), func(tv *TypeVar) Type { return tv })))
 	return NewAdtConstructor(name, formalArgs, pos, info, AdtTypeObj.Apply(adt, typVarsMap), adt.Name(), errT)
@@ -404,6 +414,11 @@ type AdtConstructorAppObjT struct{ _ byte }
 var AdtConstructorAppObj = &AdtConstructorAppObjT{}
 
 // Apply is def apply(constructor: AdtConstructor, args: Seq[Exp], typVarMap: Map[TypeVar, Type])(pos, info, errT): AdtConstructorApp.
+// ApplyDefault applies the original position, info and error-translation defaults.
+func (o *AdtConstructorAppObjT) ApplyDefault(constructor *AdtConstructor, args []Exp, typVarMap rt.Map[*TypeVar, Type]) *AdtConstructorApp {
+	return o.Apply(constructor, args, typVarMap, NoPosition, NoInfo, NoTrafos)
+}
+
 func (*AdtConstructorAppObjT) Apply(constructor *AdtConstructor, args []Exp, typVarMap rt.Map[*TypeVar, Type], pos Position, info Info, errT ErrorTrafo) *AdtConstructorApp {
 	return NewAdtConstructorApp(constructor.Name(), args, typVarMap, pos, info, constructor.Typ().Substitute(typVarMap), constructor.AdtName(), errT)
 }
@@ -504,6 +519,11 @@ type AdtDestructorAppObjT struct{ _ byte }
 var AdtDestructorAppObj = &AdtDestructorAppObjT{}
 
 // Apply is def apply(adt: Adt, name: String, rcv: Exp, typVarMap: Map[TypeVar, Type])(pos, info, errT): AdtDestructorApp.
+// ApplyDefault applies the original position, info and error-translation defaults.
+func (o *AdtDestructorAppObjT) ApplyDefault(adt *Adt, name string, rcv Exp, typVarMap rt.Map[*TypeVar, Type]) *AdtDestructorApp {
+	return o.Apply(adt, name, rcv, typVarMap, NoPosition, NoInfo, NoTrafos)
+}
+
 func (*AdtDestructorAppObjT) Apply(adt *Adt, name string, rcv Exp, typVarMap rt.Map[*TypeVar, Type], pos Position, info Info, errT ErrorTrafo) *AdtDestructorApp {
 	var matchingConstructors []*LocalVarDecl
 	for _, c := range adt.Constructors() {
@@ -614,6 +634,11 @@ type AdtDiscriminatorAppObjT struct{ _ byte }
 var AdtDiscriminatorAppObj = &AdtDiscriminatorAppObjT{}
 
 // Apply is def apply(adt: Adt, name: String, rcv: Exp, typVarMap: Map[TypeVar, Type])(pos, info, errT): AdtDiscriminatorApp.
+// ApplyDefault applies the original position, info and error-translation defaults.
+func (o *AdtDiscriminatorAppObjT) ApplyDefault(adt *Adt, name string, rcv Exp, typVarMap rt.Map[*TypeVar, Type]) *AdtDiscriminatorApp {
+	return o.Apply(adt, name, rcv, typVarMap, NoPosition, NoInfo, NoTrafos)
+}
+
 func (*AdtDiscriminatorAppObjT) Apply(adt *Adt, name string, rcv Exp, typVarMap rt.Map[*TypeVar, Type], pos Position, info Info, errT ErrorTrafo) *AdtDiscriminatorApp {
 	return NewAdtDiscriminatorApp(name, rcv, typVarMap, pos, info, adt.Name(), errT)
 }
