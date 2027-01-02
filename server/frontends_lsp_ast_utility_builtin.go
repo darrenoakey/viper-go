@@ -260,27 +260,36 @@ func (*DefaultCompletionProposalsT) KeywordScope(scope SuggestionScope) *Suggest
 	return NewSuggestionBound(rt.None[*RangePosition](), rt.EmptyMap[SuggestionScope, int8]().Updated(scope, 0), rt.None[rt.Map[rune, int8]]())
 }
 
-func (o *DefaultCompletionProposalsT) Member(keyword, detail, completion string, doc BuiltinFeature) *CompletionProposal {
-	description := rt.None[string]()
+// builtinCompletionDescription is Option(doc).map(_.description), evaluated
+// at its original constructor-argument position.
+func builtinCompletionDescription(doc BuiltinFeature) rt.Option[string] {
 	if doc != nil {
-		description = rt.Some(doc.Description())
+		return rt.Some(doc.Description())
 	}
-	return NewCompletionProposal(keyword, CompletionKind.Keyword(), rt.None[string](), rt.None[string](), rt.Some(completion), InsertTextFormat.Snippet(), nil, rt.Some(detail), description, o.KeywordScope(MemberScope))
+	return rt.None[string]()
+}
+
+func (o *DefaultCompletionProposalsT) Member(keyword, detail, completion string, doc BuiltinFeature) *CompletionProposal {
+	return NewCompletionProposal(keyword, CompletionKind.Keyword(), rt.None[string](), rt.None[string](), rt.Some(completion), InsertTextFormat.Snippet(), nil, rt.Some(detail), builtinCompletionDescription(doc), o.KeywordScope(MemberScope))
 }
 func (o *DefaultCompletionProposalsT) DomainMember(keyword, detail, completion string, doc BuiltinFeature) *CompletionProposal {
-	description := rt.None[string]()
-	if doc != nil {
-		description = rt.Some(doc.Description())
-	}
-	return NewCompletionProposal(keyword, CompletionKind.Keyword(), rt.None[string](), rt.None[string](), rt.Some(completion), InsertTextFormat.Snippet(), nil, rt.Some(detail), description, o.KeywordScope(DomainScope))
+	return NewCompletionProposal(keyword, CompletionKind.Keyword(), rt.None[string](), rt.None[string](), rt.Some(completion), InsertTextFormat.Snippet(), nil, rt.Some(detail), builtinCompletionDescription(doc), o.KeywordScope(DomainScope))
 }
 func (o *DefaultCompletionProposalsT) ExprStmt(keyword, detail string, doc BuiltinFeature) *CompletionProposal {
-	description := rt.None[string]()
-	if doc != nil {
-		description = rt.Some(doc.Description())
-	}
-	return NewCompletionProposal(keyword, CompletionKind.Keyword(), rt.None[string](), rt.None[string](), rt.Some(keyword+" ${1:true}"), InsertTextFormat.Snippet(), nil, rt.Some(detail), description, o.KeywordScope(StatementScope))
+	return NewCompletionProposal(keyword, CompletionKind.Keyword(), rt.None[string](), rt.None[string](), rt.Some(keyword+" ${1:true}"), InsertTextFormat.Snippet(), nil, rt.Some(detail), builtinCompletionDescription(doc), o.KeywordScope(StatementScope))
 }
+// MemberDefault, DomainMemberDefault and ExprStmtDefault apply the original
+// null documentation defaults.
+func (o *DefaultCompletionProposalsT) MemberDefault(keyword, detail, completion string) *CompletionProposal {
+	return o.Member(keyword, detail, completion, nil)
+}
+func (o *DefaultCompletionProposalsT) DomainMemberDefault(keyword, detail, completion string) *CompletionProposal {
+	return o.DomainMember(keyword, detail, completion, nil)
+}
+func (o *DefaultCompletionProposalsT) ExprStmtDefault(keyword, detail string) *CompletionProposal {
+	return o.ExprStmt(keyword, detail, nil)
+}
+
 func (o *DefaultCompletionProposalsT) Members() []*CompletionProposal {
 	return []*CompletionProposal{
 		o.Member("method", "Viper Member", "method ${1:foo}(${2:arg:Int}) returns (${3:res:Int})\n  requires ${4:true}\n  ensures ${5:true}\n{\n  ${6:assume true}\n}", Method),
