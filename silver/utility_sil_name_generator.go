@@ -29,6 +29,7 @@ type SilNameGenerator struct {
 // NewSilNameGenerator creates a SilNameGenerator; the trait base is initialised first.
 func NewSilNameGenerator() *SilNameGenerator {
 	x := &SilNameGenerator{}
+	x.InitDefaultNameGeneratorBase(x)
 	x.identFirstLetter = "[a-zA-Z$_]"
 	x.identOtherLetterChars = "a-zA-Z0-9$_'"
 	x.identOtherLetter = "[" + x.identOtherLetterChars + "]"
@@ -36,7 +37,6 @@ func NewSilNameGenerator() *SilNameGenerator {
 	x.separator = "_"
 	x.firstCharacter = regexp.MustCompile(x.identFirstLetter)
 	x.otherCharacter = regexp.MustCompile(x.identOtherLetter)
-	x.InitDefaultNameGeneratorBase(x)
 	return x
 }
 
