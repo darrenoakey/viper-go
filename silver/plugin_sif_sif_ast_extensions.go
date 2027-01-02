@@ -356,19 +356,30 @@ func (x *SIFTryCatchStmt) ExtensionSubnodes() []Node {
 func (*SIFTryCatchStmt) DeclarationsInParentScope() []Declaration { return nil }
 func (x *SIFTryCatchStmt) PrettyPrint() Cont {
 	pp := FastPrettyPrinter
-	catch := pp.Nil()
+	header := ContPlus(pp.Text("try"), pp.ShowBlock(x.body))
+	catchDocs := make([]Cont, 0, len(x.catchBlocks))
 	for _, h := range x.catchBlocks {
-		catch = ContPlus(catch, h.PrettyPrint())
+		catchDocs = append(catchDocs, h.PrettyPrint())
 	}
-	elseDoc := pp.Nil()
+	catch := pp.Nil()
+	for _, doc := range catchDocs {
+		catch = ContPlus(catch, doc)
+	}
+	doc := ContCat(header, catch)
+	var elseDoc Cont
 	if b, ok := x.elseBlock.Unpack(); ok {
 		elseDoc = ContPlus(pp.Text("else"), pp.ShowBlock(b))
+	} else {
+		elseDoc = pp.Nil()
 	}
-	finallyDoc := pp.Nil()
+	doc = ContPlus(doc, elseDoc)
+	var finallyDoc Cont
 	if b, ok := x.finallyBlock.Unpack(); ok {
 		finallyDoc = ContPlus(pp.Text("finally"), pp.ShowBlock(b))
+	} else {
+		finallyDoc = pp.Nil()
 	}
-	return ContPlus(ContPlus(ContCat(ContPlus(pp.Text("try"), pp.ShowBlock(x.body)), catch), elseDoc), finallyDoc)
+	return ContPlus(doc, finallyDoc)
 }
 func (*SIFTryCatchStmt) ProductPrefix() string { return "SIFTryCatchStmt" }
 func (x *SIFTryCatchStmt) ProductElements() []any {
