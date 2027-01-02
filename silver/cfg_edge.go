@@ -81,6 +81,11 @@ func NewUnconditionalEdge[S, E any](source Block[S, E], target Block[S, E], kind
 	return &UnconditionalEdge[S, E]{source: source, target: target, kind: kind}
 }
 
+// NewUnconditionalEdgeDefault applies the original Kind.Unknown argument default.
+func NewUnconditionalEdgeDefault[S, E any](source Block[S, E], target Block[S, E]) *UnconditionalEdge[S, E] {
+	return NewUnconditionalEdge[S, E](source, target, Kind.Unknown())
+}
+
 func (*UnconditionalEdge[S, E]) Is_Edge()              {}
 func (x *UnconditionalEdge[S, E]) Source() Block[S, E] { return x.source }
 func (x *UnconditionalEdge[S, E]) Target() Block[S, E] { return x.target }
@@ -109,6 +114,11 @@ type ConditionalEdge[S, E any] struct {
 
 func NewConditionalEdge[S, E any](condition E, source Block[S, E], target Block[S, E], kind KindValue) *ConditionalEdge[S, E] {
 	return &ConditionalEdge[S, E]{condition: condition, source: source, target: target, kind: kind}
+}
+
+// NewConditionalEdgeDefault applies the original Kind.Unknown argument default.
+func NewConditionalEdgeDefault[S, E any](condition E, source Block[S, E], target Block[S, E]) *ConditionalEdge[S, E] {
+	return NewConditionalEdge[S, E](condition, source, target, Kind.Unknown())
 }
 
 func (*ConditionalEdge[S, E]) Is_Edge()              {}
