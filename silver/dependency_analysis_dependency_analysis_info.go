@@ -182,6 +182,11 @@ func NewSimpleDependencyAnalysisJoin(sourceInfo DependencyAnalysisSourceInfo, jo
 	return x
 }
 
+// NewSimpleDependencyAnalysisJoinDefault applies the original assertOnly=false argument default.
+func NewSimpleDependencyAnalysisJoinDefault(sourceInfo DependencyAnalysisSourceInfo, joinType JoinTypeValue, edgeType EdgeTypeValue) *SimpleDependencyAnalysisJoin {
+	return NewSimpleDependencyAnalysisJoin(sourceInfo, joinType, edgeType, false)
+}
+
 func (*SimpleDependencyAnalysisJoin) Is_Info() {}
 func (x *SimpleDependencyAnalysisJoin) SourceInfo() DependencyAnalysisSourceInfo {
 	return x.sourceInfo
