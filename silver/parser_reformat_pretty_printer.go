@@ -693,6 +693,9 @@ func reformatPrettyPrinter_showTrivia(o *ReformatPrettyPrinterT, p *RTrivia) Con
 			ds = append(ds, reformatPrettyPrinter_showWhitespace(o, tv))
 		case *RComment:
 			ds = append(ds, o.Text(tv.Comment().Str()))
+		default:
+			// Preserve the original non-exhaustive fragment match.
+			panic(rt.NewMatchError(t))
 		}
 	}
 	return o.Folddoc(ds, ContCat)

@@ -11,6 +11,7 @@ package silver
 import (
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -321,10 +322,16 @@ type StatisticsReport struct {
 	nOfPredicates int
 	nOfDomains    int
 	nOfFields     int
+
+	// Original lazy report text is not a case-class product field.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewStatisticsReport(nOfMethods, nOfFunctions, nOfPredicates, nOfDomains, nOfFields int) *StatisticsReport {
-	return &StatisticsReport{nOfMethods, nOfFunctions, nOfPredicates, nOfDomains, nOfFields}
+	return &StatisticsReport{nOfMethods: nOfMethods, nOfFunctions: nOfFunctions,
+		nOfPredicates: nOfPredicates, nOfDomains: nOfDomains, nOfFields: nOfFields}
 }
 
 func (*StatisticsReport) Is_Message()          {}
@@ -335,8 +342,14 @@ func (m *StatisticsReport) NOfPredicates() int { return m.nOfPredicates }
 func (m *StatisticsReport) NOfDomains() int    { return m.nOfDomains }
 func (m *StatisticsReport) NOfFields() int     { return m.nOfFields }
 func (m *StatisticsReport) String() string {
-	return fmt.Sprintf("statistics_report(nom=%d, nofu=%d, nop=%d, nod=%d, nofi=%d)",
-		m.nOfMethods, m.nOfFunctions, m.nOfPredicates, m.nOfDomains, m.nOfFields)
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = fmt.Sprintf("statistics_report(nom=%d, nofu=%d, nop=%d, nod=%d, nofi=%d)",
+			m.nOfMethods, m.nOfFunctions, m.nOfPredicates, m.nOfDomains, m.nOfFields)
+		m.stringReady = true
+	}
+	return m.stringValue
 }
 func (*StatisticsReport) ProductPrefix() string { return "StatisticsReport" }
 func (m *StatisticsReport) ProductElements() []any {
@@ -346,21 +359,39 @@ func (m *StatisticsReport) ProductElements() []any {
 // ProgramOutlineReport is the case class ProgramOutlineReport(members: List[Entity]).
 type ProgramOutlineReport struct {
 	members []Entity
+
+	// Original override lazy val toString, not a case-class product field.
+	// Protect first successful computation, with retry after initializer panic.
+	// Scala 2.13.18 AccessorSynthesis.scala SHA-256
+	// 7d4602f83301d1815abba0a952147cce634a11519aef700022aa0a8eee97aa57.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewProgramOutlineReport(members []Entity) *ProgramOutlineReport {
-	return &ProgramOutlineReport{members}
+	return &ProgramOutlineReport{members: members}
 }
 
 func (*ProgramOutlineReport) Is_Message()         {}
 func (*ProgramOutlineReport) Name() string        { return "program_outline" }
 func (m *ProgramOutlineReport) Members() []Entity { return m.members }
 func (m *ProgramOutlineReport) String() string {
+	// Scope: existing pointer-owned report with ordinary member printing,
+	// no reentrant/custom receiver or concurrent mutation qualification.
+	// The compiler stores the result before setting its initialized flag.
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if m.stringReady {
+		return m.stringValue
+	}
 	parts := make([]string, 0, len(m.members))
 	for _, e := range m.members {
 		parts = append(parts, ReporterPkg.Print(e))
 	}
-	return "program_outline_report(members=" + rt.Str(parts) + ")"
+	m.stringValue = "program_outline_report(members=" + rt.Str(parts) + ")"
+	m.stringReady = true
+	return m.stringValue
 }
 func (*ProgramOutlineReport) ProductPrefix() string    { return "ProgramOutlineReport" }
 func (m *ProgramOutlineReport) ProductElements() []any { return []any{m.members} }
@@ -368,10 +399,17 @@ func (m *ProgramOutlineReport) ProductElements() []any { return []any{m.members}
 // ProgramDefinitionsReport is the case class ProgramDefinitionsReport(definitions: List[Definition]).
 type ProgramDefinitionsReport struct {
 	definitions []*Definition
+
+	// Original override lazy val toString, not a product field.
+	// Ordinary pointer-owned, nonreentrant first-success initialization
+	// follows the prior ProgramOutlineReport source translation.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewProgramDefinitionsReport(definitions []*Definition) *ProgramDefinitionsReport {
-	return &ProgramDefinitionsReport{definitions}
+	return &ProgramDefinitionsReport{definitions: definitions}
 }
 
 func (*ProgramDefinitionsReport) Is_Message()                  {}
@@ -379,7 +417,13 @@ func (*ProgramDefinitionsReport) Name() string                 { return "program
 func (m *ProgramDefinitionsReport) Definitions() []*Definition { return m.definitions }
 func (m *ProgramDefinitionsReport) String() string {
 	// Scala: s"program_definitions_report(definitions=${definitions.toString}" (the closing parenthesis is absent upstream).
-	return "program_definitions_report(definitions=" + rt.Str(m.definitions)
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = "program_definitions_report(definitions=" + rt.Str(m.definitions)
+		m.stringReady = true
+	}
+	return m.stringValue
 }
 func (*ProgramDefinitionsReport) ProductPrefix() string    { return "ProgramDefinitionsReport" }
 func (m *ProgramDefinitionsReport) ProductElements() []any { return []any{m.definitions} }
@@ -389,10 +433,17 @@ func (m *ProgramDefinitionsReport) ProductElements() []any { return []any{m.defi
 type PProgramReport struct {
 	semanticAnalysisSuccess bool
 	pProgram                *PProgram
+
+	// Original override lazy val toString, not a product field.
+	// Ordinary pointer-owned, nonreentrant first-success initialization
+	// follows the prior ProgramOutlineReport source translation.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewPProgramReport(semanticAnalysisSuccess bool, pProgram *PProgram) *PProgramReport {
-	return &PProgramReport{semanticAnalysisSuccess, pProgram}
+	return &PProgramReport{semanticAnalysisSuccess: semanticAnalysisSuccess, pProgram: pProgram}
 }
 
 func (*PProgramReport) Is_Message()                     {}
@@ -400,7 +451,13 @@ func (*PProgramReport) Name() string                    { return "pprogram" }
 func (m *PProgramReport) SemanticAnalysisSuccess() bool { return m.semanticAnalysisSuccess }
 func (m *PProgramReport) PProgram() *PProgram           { return m.pProgram }
 func (m *PProgramReport) String() string {
-	return fmt.Sprintf("pprogram_report(semanticAnalysisSuccess=%t, pProgram=%s)", m.semanticAnalysisSuccess, rt.Str(m.pProgram))
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = fmt.Sprintf("pprogram_report(semanticAnalysisSuccess=%t, pProgram=%s)", m.semanticAnalysisSuccess, rt.Str(m.pProgram))
+		m.stringReady = true
+	}
+	return m.stringValue
 }
 func (*PProgramReport) ProductPrefix() string { return "PProgramReport" }
 func (m *PProgramReport) ProductElements() []any {
@@ -461,10 +518,17 @@ func (m *ExceptionReport) ProductElements() []any { return []any{m.e} }
 type InvalidArgumentsReport struct {
 	toolSignature string
 	errors        []AbstractError
+
+	// Original override lazy val toString, not a product field.
+	// Existing ordinary pointer-owned, nonreentrant error descriptions:
+	// cache only after a successful initializer, retry if it panics.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewInvalidArgumentsReport(toolSignature string, errors []AbstractError) *InvalidArgumentsReport {
-	return &InvalidArgumentsReport{toolSignature, errors}
+	return &InvalidArgumentsReport{toolSignature: toolSignature, errors: errors}
 }
 
 func (*InvalidArgumentsReport) Is_Message()               {}
@@ -472,11 +536,18 @@ func (*InvalidArgumentsReport) Name() string              { return "invalid_args
 func (m *InvalidArgumentsReport) Tool_signature() string  { return m.toolSignature }
 func (m *InvalidArgumentsReport) Errors() []AbstractError { return m.errors }
 func (m *InvalidArgumentsReport) String() string {
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if m.stringReady {
+		return m.stringValue
+	}
 	parts := make([]string, 0, len(m.errors))
 	for _, e := range m.errors {
 		parts = append(parts, e.String())
 	}
-	return fmt.Sprintf("invalid_args_report(tool_signature=%s, errors=[%s])", m.toolSignature, strings.Join(parts, ","))
+	m.stringValue = fmt.Sprintf("invalid_args_report(tool_signature=%s, errors=[%s])", m.toolSignature, strings.Join(parts, ","))
+	m.stringReady = true
+	return m.stringValue
 }
 func (*InvalidArgumentsReport) ProductPrefix() string { return "InvalidArgumentsReport" }
 func (m *InvalidArgumentsReport) ProductElements() []any {
@@ -580,17 +651,30 @@ func (m *ExternalDependenciesReport) ProductElements() []any { return []any{m.de
 // WarningsDuringParsing is the case class WarningsDuringParsing(warnings: Seq[ParseReport]).
 type WarningsDuringParsing struct {
 	warnings []ParseReport
+
+	// Original override lazy val toString, excluding these fields from
+	// the case-class product. Same qualified first-success/retry behavior
+	// as ProgramOutlineReport, with no actual warning delivery involved.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewWarningsDuringParsing(warnings []ParseReport) *WarningsDuringParsing {
-	return &WarningsDuringParsing{warnings}
+	return &WarningsDuringParsing{warnings: warnings}
 }
 
 func (*WarningsDuringParsing) Is_Message()               {}
 func (*WarningsDuringParsing) Name() string              { return "warnings_during_parsing" }
 func (m *WarningsDuringParsing) Warnings() []ParseReport { return m.warnings }
 func (m *WarningsDuringParsing) String() string {
-	return "warnings_during_parsing(warnings=" + rt.Str(m.warnings) + ")"
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = "warnings_during_parsing(warnings=" + rt.Str(m.warnings) + ")"
+		m.stringReady = true
+	}
+	return m.stringValue
 }
 func (*WarningsDuringParsing) ProductPrefix() string    { return "WarningsDuringParsing" }
 func (m *WarningsDuringParsing) ProductElements() []any { return []any{m.warnings} }
@@ -598,17 +682,30 @@ func (m *WarningsDuringParsing) ProductElements() []any { return []any{m.warning
 // WarningsDuringTypechecking is the case class WarningsDuringTypechecking(warnings: Seq[TypecheckerWarning]).
 type WarningsDuringTypechecking struct {
 	warnings []*TypecheckerWarning
+
+	// Original override lazy val toString, excluding these fields from
+	// the case-class product. Same qualified first-success/retry behavior
+	// as ProgramOutlineReport, with no actual warning delivery involved.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
 }
 
 func NewWarningsDuringTypechecking(warnings []*TypecheckerWarning) *WarningsDuringTypechecking {
-	return &WarningsDuringTypechecking{warnings}
+	return &WarningsDuringTypechecking{warnings: warnings}
 }
 
 func (*WarningsDuringTypechecking) Is_Message()                       {}
 func (*WarningsDuringTypechecking) Name() string                      { return "warnings_during_typechecking" }
 func (m *WarningsDuringTypechecking) Warnings() []*TypecheckerWarning { return m.warnings }
 func (m *WarningsDuringTypechecking) String() string {
-	return "warnings_during_typechecking(warnings=" + rt.Str(m.warnings) + ")"
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = "warnings_during_typechecking(warnings=" + rt.Str(m.warnings) + ")"
+		m.stringReady = true
+	}
+	return m.stringValue
 }
 func (*WarningsDuringTypechecking) ProductPrefix() string    { return "WarningsDuringTypechecking" }
 func (m *WarningsDuringTypechecking) ProductElements() []any { return []any{m.warnings} }
@@ -674,14 +771,30 @@ func (*ConfigurationWarning) ProductPrefix() string             { return "Config
 func (m *ConfigurationWarning) ProductElements() []any          { return []any{m.text} }
 
 // AnnotationWarning is the case class AnnotationWarning(text).
-type AnnotationWarning struct{ text string }
+type AnnotationWarning struct {
+	text string
 
-func NewAnnotationWarning(text string) *AnnotationWarning { return &AnnotationWarning{text} }
+	// The inherited original SimpleMessage lazy val is per instance.
+	// Keep its successful initialization outside the case-class product.
+	stringMu    sync.Mutex
+	stringReady bool
+	stringValue string
+}
+
+func NewAnnotationWarning(text string) *AnnotationWarning { return &AnnotationWarning{text: text} }
 func (*AnnotationWarning) Is_Message()                    {}
 func (*AnnotationWarning) Is_SimpleMessage()              {}
 func (*AnnotationWarning) Name() string                   { return "annotation_warning" }
 func (m *AnnotationWarning) Text() string                 { return m.text }
-func (m *AnnotationWarning) String() string               { return simpleMessageString(m.Name(), m.text) }
+func (m *AnnotationWarning) String() string {
+	m.stringMu.Lock()
+	defer m.stringMu.Unlock()
+	if !m.stringReady {
+		m.stringValue = simpleMessageString(m.Name(), m.text)
+		m.stringReady = true
+	}
+	return m.stringValue
+}
 func (*AnnotationWarning) ProductPrefix() string          { return "AnnotationWarning" }
 func (m *AnnotationWarning) ProductElements() []any       { return []any{m.text} }
 
