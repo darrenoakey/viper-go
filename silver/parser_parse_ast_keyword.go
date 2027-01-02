@@ -164,7 +164,7 @@ type PDelimited[T, D any] struct {
 }
 
 func NewPDelimited[T, D any](first rt.Option[T], inner []rt.Tuple2[D, T], end rt.Option[D], pos rt.Tuple2[Position, Position]) *PDelimited[T, D] {
-	x := &PDelimited[T, D]{first: first, inner: inner, end: end}
+	x := &PDelimited[T, D]{first: first, inner: append([]rt.Tuple2[D, T](nil), inner...), end: end}
 	x.InitPNode(x, pos)
 	return x
 }
@@ -173,7 +173,7 @@ func (*PDelimited[T, D]) Is_PDelimited() {}
 func (x *PDelimited[T, D]) First() rt.Option[T] {
 	return x.first
 }
-func (x *PDelimited[T, D]) Inner() []rt.Tuple2[D, T] { return x.inner }
+func (x *PDelimited[T, D]) Inner() []rt.Tuple2[D, T] { return append([]rt.Tuple2[D, T](nil), x.inner...) }
 func (x *PDelimited[T, D]) End() rt.Option[D]        { return x.end }
 func (x *PDelimited[T, D]) HeadOption() rt.Option[T] { return x.first }
 func (x *PDelimited[T, D]) Head() T                  { return x.first.Get() }
@@ -181,12 +181,12 @@ func (x *PDelimited[T, D]) Tail() []T {
 	return rt.Map1(x.inner, func(t rt.Tuple2[D, T]) T { return t.F2 })
 }
 func (x *PDelimited[T, D]) ToSeq() []T {
-	return x.toSeq.Get(func() []T {
+	return append([]T(nil), x.toSeq.Get(func() []T {
 		if x.first.IsDefined() {
 			return rt.Prepend(x.first.Get(), rt.Map1(x.inner, func(t rt.Tuple2[D, T]) T { return t.F2 }))
 		}
 		return rt.None[T]().ToSeq()
-	})
+	})...)
 }
 func (x *PDelimited[T, D]) Delimiters() []D {
 	return rt.Concat(rt.Map1(x.inner, func(t rt.Tuple2[D, T]) D { return t.F1 }), x.end.ToSeq())
@@ -226,7 +226,7 @@ func (x *PDelimited[T, D]) ProductElement(n int) any {
 	case 0:
 		return x.first
 	case 1:
-		return x.inner
+		return x.Inner()
 	case 2:
 		return x.end
 	default:
@@ -321,7 +321,7 @@ func (x *PDelimited[T, D]) Reformat(ctx *ReformatterContext, f rt.PF[PNode, []RN
 }
 func (*PDelimited[T, D]) ProductPrefix() string { return "PDelimited" }
 func (x *PDelimited[T, D]) ProductElements() []any {
-	return []any{x.first, x.inner, x.end}
+	return []any{x.first, x.Inner(), x.end}
 }
 func (*PDelimited[T, D]) ConstructFrom(args []any) any {
 	return NewPDelimited[T, D](
