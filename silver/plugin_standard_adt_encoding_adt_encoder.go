@@ -531,17 +531,20 @@ func (x *AdtEncoder) generateContainsTransitivityDomain(program *Program) *Domai
 	}
 
 	tuples := rt.SetOf[pair]()
-	Node_Visit(program, func(n Node) (struct{}, bool) {
+	Node_VisitDefined(program, func(n Node) bool {
+		dfa, ok := n.(*DomainFuncApp)
+		return ok && dfa.Funcname() == x.GetContainsFunctionName() && dfa.DomainName() == x.GetContainsDomainName()
+	}, func(n Node) struct{} {
 		dfa, ok := n.(*DomainFuncApp)
 		if !ok || dfa.Funcname() != x.GetContainsFunctionName() || dfa.DomainName() != x.GetContainsDomainName() {
-			return struct{}{}, false
+			panic(rt.NewMatchError(n))
 		}
 		args := dfa.Args()
 		adtEncoderAssert(len(args) == 2)
 		if args[0].Typ().IsConcrete() && args[1].Typ().IsConcrete() {
 			tuples = tuples.Union(rt.SetOf(rt.T2(args[0].Typ(), args[1].Typ())))
 		}
-		return struct{}{}, true
+		return struct{}{}
 	})
 
 	var found []rt.Tuple3[Type, Type, Type]

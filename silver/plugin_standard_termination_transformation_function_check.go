@@ -430,11 +430,14 @@ func (b *FunctionCheckBase) functionCallGraph() *jgrapht.DefaultDirectedGraph[*F
 		}
 
 		process := func(f *Function, n Node) {
-			Node_Visit(n, func(m Node) (bool, bool) {
+			Node_VisitDefined(n, func(m Node) bool {
+				_, ok := m.(*FuncApp)
+				return ok
+			}, func(m Node) bool {
 				if app, ok := m.(*FuncApp); ok {
-					return graph.AddEdge(f, rt.As[*Function](app.Func()(program))), true
+					return graph.AddEdge(f, rt.As[*Function](app.Func()(program)))
 				}
-				return false, false
+				panic(rt.NewMatchError(m))
 			})
 		}
 

@@ -369,11 +369,14 @@ func (b *MethodCheckBase) methodCallGraph() *jgrapht.DefaultDirectedGraph[*Metho
 		}
 
 		process := func(m *Method, n Node) {
-			Node_Visit(n, func(k Node) (bool, bool) {
+			Node_VisitDefined(n, func(k Node) bool {
+				_, ok := k.(*MethodCall)
+				return ok
+			}, func(k Node) bool {
 				if call, ok := k.(*MethodCall); ok {
-					return graph.AddEdge(m, program.FindMethod(call.MethodName())), true
+					return graph.AddEdge(m, program.FindMethod(call.MethodName()))
 				}
-				return false, false
+				panic(rt.NewMatchError(k))
 			})
 		}
 
