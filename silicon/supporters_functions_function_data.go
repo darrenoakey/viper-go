@@ -347,12 +347,13 @@ func (x *FunctionData) initDerived() {
 	x.statelessFunction = FunctionSupporter.StatelessVersion(x.function, len(x.stateArgs))
 	x.preconditionFunction = FunctionSupporter.PreconditionVersion(x.function)
 
-	formalArgs := rt.EmptyMap[silver.AbstractLocalVar, *Var]()
-	for _, arg := range x.programFunction.FormalArgs() {
-		v := rt.As[*silver.LocalVarDecl](arg).LocalVar()
-		formalArgs = formalArgs.Updated(v, VarObj.Apply(rt.T3[Identifier, Sort, bool](x.identifierFactory.Fresh(v.Name()), x.symbolConverter.ToSort(v.Typ()), false)))
-	}
-	x.formalArgs = formalArgs
+	formalVars := rt.Map1(x.programFunction.FormalArgs(), func(arg silver.AnyLocalVarDecl) silver.AbstractLocalVar {
+		return rt.As[*silver.LocalVarDecl](arg).LocalVar()
+	})
+	formalArgs := rt.Map1(formalVars, func(v silver.AbstractLocalVar) rt.Tuple2[silver.AbstractLocalVar, *Var] {
+		return rt.T2[silver.AbstractLocalVar, *Var](v, VarObj.Apply(rt.T3[Identifier, Sort, bool](x.identifierFactory.Fresh(v.Name()), x.symbolConverter.ToSort(v.Typ()), false)))
+	})
+	x.formalArgs = rt.MapOf(formalArgs...)
 
 	result := x.programFunction.Result()
 	x.formalResult = VarObj.Apply(rt.T3[Identifier, Sort, bool](x.identifierFactory.Fresh(result.Name()), x.symbolConverter.ToSort(result.Typ()), false))
@@ -371,7 +372,6 @@ func (x *FunctionData) initDerived() {
 			argExps = append(argExps, rt.Some[silver.AbstractLocalVar](k))
 		}
 		x.argumentExpsDuringFunctionVerification = argExps
-		x.argumentExps = argExps
 	} else {
 		n := x.formalArgs.Len()
 		argExps := make([]rt.Option[silver.AbstractLocalVar], 1+n)
@@ -379,6 +379,14 @@ func (x *FunctionData) initDerived() {
 			argExps[i] = rt.None[silver.AbstractLocalVar]()
 		}
 		x.argumentExpsDuringFunctionVerification = argExps
+	}
+	if VerifierObj.Config().EnableDebugging().Apply() {
+		argExps := []rt.Option[silver.AbstractLocalVar]{rt.Some[silver.AbstractLocalVar](silver.NewLocalVar(Predef.Qs().Id().Name(), silver.InternalTypeObj, silver.NoPosition, silver.NoInfo, silver.NoTrafos))}
+		for _, k := range x.formalArgs.Keys() {
+			argExps = append(argExps, rt.Some[silver.AbstractLocalVar](k))
+		}
+		x.argumentExps = argExps
+	} else {
 		n2 := len(x.stateArgs) + x.formalArgs.Len()
 		argExps2 := make([]rt.Option[silver.AbstractLocalVar], n2)
 		for i := range argExps2 {
@@ -391,11 +399,10 @@ func (x *FunctionData) initDerived() {
 		DependencyAnalyzerObj.ExtractEnableAnalysisFromInfo(x.programFunction.Info()).GetOrElse(func() bool { return true })
 	x.defaultAnalysisInfo = AnalysisInfosObj.Default(x.isAnalysisEnabled)
 
-	valArgs := x.formalArgs.Values()
-	x.functionApplication = AppObj.Apply2(x.function, rt.Up[Term](rt.Concat(x.stateArgs, valArgs)))
-	x.limitedFunctionApplication = AppObj.Apply2(x.limitedFunction, rt.Up[Term](rt.Concat(x.stateArgs, valArgs)))
-	x.triggerFunctionApplication = AppObj.Apply2(x.statelessFunction, rt.Up[Term](valArgs))
-	x.preconditionFunctionApplication = AppObj.Apply2(x.preconditionFunction, rt.Up[Term](rt.Concat(x.stateArgs, valArgs)))
+	x.functionApplication = AppObj.Apply2(x.function, rt.Up[Term](rt.Concat(x.stateArgs, x.formalArgs.Values())))
+	x.limitedFunctionApplication = AppObj.Apply2(x.limitedFunction, rt.Up[Term](rt.Concat(x.stateArgs, x.formalArgs.Values())))
+	x.triggerFunctionApplication = AppObj.Apply2(x.statelessFunction, rt.Up[Term](x.formalArgs.Values()))
+	x.preconditionFunctionApplication = AppObj.Apply2(x.preconditionFunction, rt.Up[Term](rt.Concat(x.stateArgs, x.formalArgs.Values())))
 
 	var bodyAnalysisInfos AnalysisInfos
 	if body, ok := x.programFunction.Body().Unpack(); ok {
@@ -605,13 +612,13 @@ func (x *FunctionData) TranslatedPostsWithInfo() []rt.Tuple2[Term, *DependencyAn
 			return fmt.Sprintf("Postcondition axiom must be generated in phase 1, current phase is %d", x.phase)
 		})
 		if len(x.programFunction.Posts()) != 0 {
-			var out []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]
+			var conjuncts []silver.Exp
 			for _, post := range x.programFunction.Posts() {
-				for _, p := range post.TopLevelConjuncts() {
-					out = append(out, rt.T2(x.expressionTranslatorField.TranslatePostcondition(x.program, []silver.Exp{p}, x)[0], x.PostConditionInfo(p)))
-				}
+				conjuncts = append(conjuncts, post.TopLevelConjuncts()...)
 			}
-			return out
+			return rt.Map1(conjuncts, func(p silver.Exp) rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
+				return rt.T2(x.expressionTranslatorField.TranslatePostcondition(x.program, []silver.Exp{p}, x)[0], x.PostConditionInfo(p))
+			})
 		}
 		return []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]{}
 	})
@@ -696,8 +703,7 @@ func (x *FunctionData) PredicateTriggers() rt.Map[string, *App] {
 		}
 		predicateAccesses = kept
 
-		out := rt.EmptyMap[string, *App]()
-		for _, predAcc := range predicateAccesses {
+		entries := rt.Map1(predicateAccesses, func(predAcc *silver.PredicateAccess) rt.Tuple2[string, *App] {
 			predicate := x.program.FindPredicate(predAcc.PredicateName())
 			triggerFunction := x.predicateData(predicate).TriggerFunction()
 
@@ -707,9 +713,9 @@ func (x *FunctionData) PredicateTriggers() rt.Map[string, *App] {
 
 			fapp := AppObj.Apply2(triggerFunction, args)
 
-			out = out.Updated(predicate.Name(), fapp)
-		}
-		return out
+			return rt.T2(predicate.Name(), fapp)
+		})
+		return rt.MapOf(entries...)
 	})
 }
 
