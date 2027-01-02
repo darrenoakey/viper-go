@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -275,7 +276,7 @@ func (b *CollectionTypeBase) initCollectionType(elementType Type) {
 }
 
 func (b *CollectionTypeBase) TypeParameter() *TypeVar            { return b.typeParameter }
-func (b *CollectionTypeBase) TypeParameters() []*TypeVar         { return b.typeParameters }
+func (b *CollectionTypeBase) TypeParameters() []*TypeVar         { return slices.Clone(b.typeParameters) }
 func (b *CollectionTypeBase) TypVarsMap() rt.Map[*TypeVar, Type] { return b.typVarsMap }
 
 // Make: protected def make(s : Substitution): MyType = make(typVarsMap(typeParameter).substitute(s)).
@@ -366,7 +367,7 @@ func (x *MapType) ValueType() Type                    { return x.valueType }
 func (x *MapType) KeyTypeParameter() *TypeVar         { return x.keyTypeParameter }
 func (x *MapType) ValueTypeParameter() *TypeVar       { return x.valueTypeParameter }
 func (*MapType) GenericName() string                  { return "Map" }
-func (x *MapType) TypeParameters() []*TypeVar         { return x.typeParameters }
+func (x *MapType) TypeParameters() []*TypeVar         { return slices.Clone(x.typeParameters) }
 func (x *MapType) TypVarsMap() rt.Map[*TypeVar, Type] { return x.typVarsMap }
 func (x *MapType) Make(s rt.Map[*TypeVar, Type]) GenericType {
 	return NewMapType(
@@ -398,6 +399,7 @@ type DomainType struct {
 }
 
 func NewDomainType(domainName string, partialTypVarsMap rt.Map[*TypeVar, Type], typeParameters []*TypeVar) *DomainType {
+	typeParameters = slices.Clone(typeParameters)
 	x := &DomainType{domainName: domainName, partialTypVarsMap: partialTypVarsMap, typeParameters: typeParameters}
 	x.InitSelf(x)
 	pairs := make([]rt.Tuple2[*TypeVar, Type], 0, len(typeParameters))
@@ -421,7 +423,7 @@ func (x *DomainType) Check() []*ConsistencyError {
 
 func (x *DomainType) DomainName() string                        { return x.domainName }
 func (x *DomainType) PartialTypVarsMap() rt.Map[*TypeVar, Type] { return x.partialTypVarsMap }
-func (x *DomainType) TypeParameters() []*TypeVar                { return x.typeParameters }
+func (x *DomainType) TypeParameters() []*TypeVar                { return slices.Clone(x.typeParameters) }
 func (x *DomainType) TypVarsMap() rt.Map[*TypeVar, Type]        { return x.typVarsMap }
 func (x *DomainType) GenericName() string                       { return x.domainName }
 
