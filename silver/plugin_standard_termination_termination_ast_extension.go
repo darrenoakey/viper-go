@@ -75,6 +75,16 @@ func NewDecreasesTuple(tupleExpressions []Exp, condition rt.Option[Exp], pos Pos
 	x.InitSelf(x)
 	return x
 }
+
+// NewDecreasesTupleMetadataDefault applies the original secondary metadata defaults.
+func NewDecreasesTupleMetadataDefault(tupleExpressions []Exp, condition rt.Option[Exp]) *DecreasesTuple {
+	return NewDecreasesTuple(tupleExpressions, condition, NoPosition, NoInfo, NoTrafos)
+}
+
+// NewDecreasesTupleDefault applies the original defaults in both argument lists.
+func NewDecreasesTupleDefault() *DecreasesTuple {
+	return NewDecreasesTupleMetadataDefault(nil, rt.None[Exp]())
+}
 func (x *DecreasesTuple) TupleExpressions() []Exp { return slices.Clone(x.tupleExpressions) }
 
 // ExtensionIsPure is override val extensionIsPure: Boolean = true.
@@ -134,6 +144,16 @@ func NewDecreasesWildcard(condition rt.Option[Exp], pos Position, info Info, err
 	return x
 }
 
+// NewDecreasesWildcardMetadataDefault applies the original secondary metadata defaults.
+func NewDecreasesWildcardMetadataDefault(condition rt.Option[Exp]) *DecreasesWildcard {
+	return NewDecreasesWildcard(condition, NoPosition, NoInfo, NoTrafos)
+}
+
+// NewDecreasesWildcardDefault applies the original defaults in both argument lists.
+func NewDecreasesWildcardDefault() *DecreasesWildcard {
+	return NewDecreasesWildcardMetadataDefault(rt.None[Exp]())
+}
+
 // ExtensionIsPure is override val extensionIsPure: Boolean = true.
 func (*DecreasesWildcard) ExtensionIsPure() bool { return true }
 
@@ -179,6 +199,11 @@ func NewDecreasesStar(pos Position, info Info, errT ErrorTrafo) *DecreasesStar {
 	x.pos, x.info, x.errT = pos, info, errT
 	x.InitSelf(x)
 	return x
+}
+
+// NewDecreasesStarDefault applies the original secondary metadata defaults.
+func NewDecreasesStarDefault() *DecreasesStar {
+	return NewDecreasesStar(NoPosition, NoInfo, NoTrafos)
 }
 
 // ExtensionIsPure is override val extensionIsPure: Boolean = true.
