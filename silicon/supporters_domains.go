@@ -211,15 +211,19 @@ func (*DefaultDomainsTranslator) Is_DomainsTranslator() {}
 func (x *DefaultDomainsTranslator) TranslateAxiom(ax silver.DomainAxiom, toSort func(silver.Type) Sort, builtin bool) Term {
 	x.SetIsBuiltin(builtin)
 	res := x.Self().(ExpressionTranslator).Translate(toSort, ax.Exp())
-	if q, ok := res.(*Quantification); ok && q.Name() == "" {
-		var qid string
-		if named, ok := ax.(*silver.NamedDomainAxiom); ok {
-			qid = "prog." + named.Name()
-		} else {
-			qid = ""
+	if q, ok := res.(*Quantification); ok {
+		// The original Quantification extractor reads the stored tuple.
+		members := QuantificationObj.Unapply(q).Get()
+		if members.name == "" {
+			var qid string
+			if named, ok := ax.(*silver.NamedDomainAxiom); ok {
+				qid = "prog." + named.Name()
+			} else {
+				qid = ""
+			}
+			// apply(q, vars, body, triggers, name, weight): isGlobal is not carried over
+			res = QuantificationObj.Apply4(members.q, members.vars, members.body, members.triggers, qid, members.weight)
 		}
-		// apply(q, vars, body, triggers, name, weight): isGlobal is not carried over
-		res = QuantificationObj.Apply4(q.Q(), q.Vars(), q.Body(), q.Triggers(), qid, q.Weight())
 	}
 	x.SetIsBuiltin(false)
 	return res

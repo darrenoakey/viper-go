@@ -1562,12 +1562,12 @@ func (b *TermBase) Replace3(replacements rt.Map[Term, Term]) Term {
 		return b.term()
 	}
 	pre := func(t Term) (Term, bool) {
-		if v := replacements.Get(t); v.IsDefined() {
-			return v.Get(), true
+		if replacements.Contains(t) {
+			return replacements.Apply(t), true
 		}
 		return nil, false
 	}
-	recursive := func(t Term) bool { _, ok := pre(t); return !ok }
+	recursive := func(t Term) bool { return !replacements.Contains(t) }
 	return b.term().Transform(pre, recursive, rt.EmptyPF[Term, Term]())
 }
 
@@ -2180,7 +2180,9 @@ func (*QuantificationObjT) TransformSeqTerms(t *Trigger) []*Trigger {
 		}
 		return nil, false
 	}
-	recursive := func(x Term) bool { _, ok := pre(x); return !ok }
+	// The default recursive predicate is !pre.isDefinedAt(x): the
+	// SeqInTrigger construction belongs to the application, not the guard.
+	recursive := func(x Term) bool { _, ok := x.(*SeqIn); return !ok }
 	mapped := []Term{}
 	for _, p := range t.P() {
 		mapped = append(mapped, p.Transform(pre, recursive, rt.EmptyPF[Term, Term]()))
@@ -2190,6 +2192,11 @@ func (*QuantificationObjT) TransformSeqTerms(t *Trigger) []*Trigger {
 		return []*Trigger{t, transformed}
 	}
 	return []*Trigger{t}
+}
+
+// Unapply: GeneralCondFlyweightFactory.unapply(v) = Some(v.equalityDefiningMembers).
+func (*QuantificationObjT) Unapply(v *Quantification) rt.Option[quantificationMembers] {
+	return rt.Some(v.EqualityDefiningMembers().(quantificationMembers))
 }
 
 // Apply: CondFlyweightTermFactory.apply(v1: T) = createIfNonExistent(v1)
