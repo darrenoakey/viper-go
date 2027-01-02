@@ -37,9 +37,9 @@ type StageContainerBase[K, V, I any] struct {
 
 func (*StageContainerBase[K, V, I]) Is_StageContainer()             {}
 func (b *StageContainerBase[K, V, I]) ResetCount() int              { return b.resetCount }
-func (b *StageContainerBase[K, V, I]) SetResetCount(resetCount int) { b.resetCount = resetCount }
+func (b *StageContainerBase[K, V, I]) SetResetCount(resetCount int) { b.resetCount = int(int32(resetCount)) }
 func (b *StageContainerBase[K, V, I]) Reset() {
-	b.resetCount += 1
+	b.resetCount = int(int32(b.resetCount) + 1)
 	b.Self().(StageContainer[K, V, I]).InnerReset()
 }
 func (b *StageContainerBase[K, V, I]) Add(v V) rt.Tuple2[int, I] {
@@ -74,7 +74,7 @@ func (*StageArrayContainer[V]) ProductElements() []any { return nil }
 func (x *StageArrayContainer[V]) InnerReset()          { x.array.Clear() }
 func (x *StageArrayContainer[V]) InnerAdd(v V) int {
 	x.array.Append(v)
-	return x.array.Len() - 1
+	return int(int32(x.array.Len()) - 1)
 }
 func (x *StageArrayContainer[V]) Get(k struct{}) []V { return x.array.ToSeq() }
 func (x *StageArrayContainer[V]) InnerUpdate(i int, f func(V) V) bool {
@@ -124,16 +124,16 @@ func (x *StageRangeContainer[V]) InnerAdd(v V) rt.Tuple2[rt.Option[string], int]
 	if k, ok := v.Bound().(SelectionBoundKeywordTrait); ok {
 		array := x.localKeyword.GetOrElseUpdate(k.Keyword(), func() *rt.Buffer[V] { return rt.NewBuffer[V]() })
 		array.Append(v)
-		return rt.T2(rt.Some(k.Keyword()), array.Len()-1)
+		return rt.T2(rt.Some(k.Keyword()), int(int32(array.Len())-1))
 	}
 	x.local.Append(v)
-	return rt.T2(rt.None[string](), x.local.Len()-1)
+	return rt.T2(rt.None[string](), int(int32(x.local.Len())-1))
 }
 func (x *StageRangeContainer[V]) Filter(position rt.Option[*LSPPosition], strictPosition bool, v V) bool {
 	if s, ok := v.Bound().(SelectionBoundScopeTrait); ok {
 		range_ := Common.ToRange(s.Scope())
 		if strictPosition {
-			range_.End.Character = range_.End.Character - 1
+			range_.End.Character = int(int32(range_.End.Character) - 1)
 		}
 		return position.IsDefined() && Common.ContainsPosition(range_, position.Get()) == 0
 	}
@@ -213,12 +213,12 @@ func (x *StageSuggestableContainer[V]) InnerAdd(v V) rt.Map[rt.Option[Suggestion
 	var indices []rt.Tuple2[rt.Option[SuggestionScope], int]
 	if v.SuggestionBound().Starting().IsDefined() {
 		x.onCharMatch.Append(v)
-		indices = append(indices, rt.T2(rt.None[SuggestionScope](), x.onCharMatch.Len()-1))
+		indices = append(indices, rt.T2(rt.None[SuggestionScope](), int(int32(x.onCharMatch.Len())-1)))
 	}
 	for _, s := range v.SuggestionBound().Scope().Entries() {
 		array := x.perScope.GetOrElseUpdate(s.F1, func() *rt.Buffer[V] { return rt.NewBuffer[V]() })
 		array.Append(v)
-		indices = append(indices, rt.T2(rt.Some(s.F1), array.Len()-1))
+		indices = append(indices, rt.T2(rt.Some(s.F1), int(int32(array.Len())-1)))
 	}
 	return rt.MapOf(indices...)
 }
@@ -250,7 +250,7 @@ func (x *StageSuggestableContainer[V]) Get(k suggestableKey) []V {
 			return true
 		}
 		range_ := Common.ToRange(r)
-		range_.End.Character = range_.End.Character - 1
+		range_.End.Character = int(int32(range_.End.Character) - 1)
 		return Common.ContainsPosition(range_, pos) == 0
 	})
 }
@@ -383,14 +383,14 @@ func (x *LspContainer[C, K, V, I, U]) ResetModifiedFlag() {
 // text: Newly inserted (added) text
 func (x *LspContainer[C, K, V, I, U]) UpdatePositions(range_ *LSPRange, text string) {
 	lines := strings.Split(text, "\n")
-	newEndLine := range_.Start.Line + len(lines) - 1
-	deltaLines := newEndLine - range_.End.Line
+	newEndLine := int(int32(range_.Start.Line) + int32(len(lines)) - 1)
+	deltaLines := int(int32(newEndLine) - int32(range_.End.Line))
 	startCharacter := 0
 	if len(lines) == 1 {
 		startCharacter = range_.Start.Character
 	}
-	newEndCharacter := startCharacter + len(fileContentUTF16(rt.Last(lines)))
-	deltaChars := newEndCharacter - range_.End.Character
+	newEndCharacter := int(int32(startCharacter) + int32(len(fileContentUTF16(rt.Last(lines)))))
+	deltaChars := int(int32(newEndCharacter) - int32(range_.End.Character))
 	endLine := range_.End.Line
 
 	// Remove overlapping semantic tokens and update positions of those after change
@@ -424,9 +424,9 @@ func (x *LspContainer[C, K, V, I, U]) UpdatePositions(range_ *LSPRange, text str
 				case -4:
 				case -3, -2:
 					if x.expandOnBorder && deltaLines == 0 {
-						pos.ShiftEnd(newEndLine-pRange.End.Line, newEndCharacter-pRange.End.Character)
+						pos.ShiftEnd(int(int32(newEndLine)-int32(pRange.End.Line)), int(int32(newEndCharacter)-int32(pRange.End.Character)))
 					} else {
-						pos.ShiftEnd(range_.Start.Line-pRange.End.Line, range_.Start.Character-pRange.End.Character)
+						pos.ShiftEnd(int(int32(range_.Start.Line)-int32(pRange.End.Line)), int(int32(range_.Start.Character)-int32(pRange.End.Character)))
 					}
 				case -1:
 					overlapped = true
@@ -436,9 +436,9 @@ func (x *LspContainer[C, K, V, I, U]) UpdatePositions(range_ *LSPRange, text str
 					shiftEnd(pos, pRange.End)
 				case 2, 3:
 					if x.expandOnBorder {
-						pos.ShiftStart(range_.Start.Line-pRange.Start.Line, range_.Start.Character-pRange.Start.Character)
+						pos.ShiftStart(int(int32(range_.Start.Line)-int32(pRange.Start.Line)), int(int32(range_.Start.Character)-int32(pRange.Start.Character)))
 					} else {
-						pos.ShiftStart(newEndLine-pRange.Start.Line, newEndCharacter-pRange.Start.Character)
+						pos.ShiftStart(int(int32(newEndLine)-int32(pRange.Start.Line)), int(int32(newEndCharacter)-int32(pRange.Start.Character)))
 					}
 					shiftEnd(pos, pRange.End)
 				case 4:
