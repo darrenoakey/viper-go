@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -101,12 +102,12 @@ type NewStmt struct {
 }
 
 func NewNewStmt(lhs *LocalVar, fields []*Field, pos Position, info Info, errT ErrorTrafo) *NewStmt {
-	x := &NewStmt{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, lhs: lhs, fields: fields}
+	x := &NewStmt{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, lhs: lhs, fields: slices.Clone(fields)}
 	x.InitSelf(x)
 	return x
 }
 func (x *NewStmt) Lhs() *LocalVar   { return x.lhs }
-func (x *NewStmt) Fields() []*Field { return x.fields }
+func (x *NewStmt) Fields() []*Field { return slices.Clone(x.fields) }
 func (x *NewStmt) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
 		return rt.Concat(
@@ -118,7 +119,7 @@ func (x *NewStmt) Check() []*ConsistencyError {
 	})
 }
 func (*NewStmt) ProductPrefix() string    { return "NewStmt" }
-func (x *NewStmt) ProductElements() []any { return []any{x.lhs, x.fields} }
+func (x *NewStmt) ProductElements() []any { return []any{x.lhs, slices.Clone(x.fields)} }
 func (*NewStmt) ConstructFrom(args []any) any {
 	return NewNewStmt(rt.As[*LocalVar](args[0]), rt.CastSeq[*Field](args[1]), rt.As[Position](args[2]), rt.As[Info](args[3]), rt.As[ErrorTrafo](args[4]))
 }
@@ -232,13 +233,13 @@ type MethodCall struct {
 }
 
 func NewMethodCall(methodName string, args []Exp, targets []*LocalVar, pos Position, info Info, errT ErrorTrafo) *MethodCall {
-	x := &MethodCall{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, methodName: methodName, args: args, targets: targets}
+	x := &MethodCall{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, methodName: methodName, args: slices.Clone(args), targets: slices.Clone(targets)}
 	x.InitSelf(x)
 	return x
 }
 func (x *MethodCall) MethodName() string   { return x.methodName }
-func (x *MethodCall) Args() []Exp          { return x.args }
-func (x *MethodCall) Targets() []*LocalVar { return x.targets }
+func (x *MethodCall) Args() []Exp          { return slices.Clone(x.args) }
+func (x *MethodCall) Targets() []*LocalVar { return slices.Clone(x.targets) }
 func (x *MethodCall) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
 		var s []*ConsistencyError
@@ -253,7 +254,7 @@ func (x *MethodCall) Check() []*ConsistencyError {
 	})
 }
 func (*MethodCall) ProductPrefix() string    { return "MethodCall" }
-func (x *MethodCall) ProductElements() []any { return []any{x.methodName, x.args, x.targets} }
+func (x *MethodCall) ProductElements() []any { return []any{x.methodName, slices.Clone(x.args), slices.Clone(x.targets)} }
 func (*MethodCall) ConstructFrom(args []any) any {
 	return NewMethodCall(rt.As[string](args[0]), rt.CastSeq[Exp](args[1]), rt.CastSeq[*LocalVar](args[2]), rt.As[Position](args[3]), rt.As[Info](args[4]), rt.As[ErrorTrafo](args[5]))
 }
@@ -499,30 +500,30 @@ type Seqn struct {
 }
 
 func NewSeqn(ss []Stmt, scopedSeqnDeclarations []Declaration, pos Position, info Info, errT ErrorTrafo) *Seqn {
-	x := &Seqn{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, ss: ss, scopedSeqnDeclarations: scopedSeqnDeclarations}
+	x := &Seqn{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, ss: slices.Clone(ss), scopedSeqnDeclarations: slices.Clone(scopedSeqnDeclarations)}
 	x.InitSelf(x)
 	return x
 }
-func (x *Seqn) Ss() []Stmt                            { return x.ss }
-func (x *Seqn) ScopedSeqnDeclarations() []Declaration { return x.scopedSeqnDeclarations }
+func (x *Seqn) Ss() []Stmt                            { return slices.Clone(x.ss) }
+func (x *Seqn) ScopedSeqnDeclarations() []Declaration { return slices.Clone(x.scopedSeqnDeclarations) }
 
 // ScopedDecls: scoped declarations of extended statements (contributed by plugins) as well as the
 // declarations of the sequence itself.
 func (x *Seqn) ScopedDecls() []Declaration {
-	return x.scopedDecls.Get(func() []Declaration {
+	return slices.Clone(x.scopedDecls.Get(func() []Declaration {
 		return rt.Concat(x.scopedSeqnDeclarations, rt.FlatMap(x.ss, func(s Stmt) []Declaration {
 			if es, ok := s.(ExtensionStmt); ok {
 				return es.DeclarationsInParentScope()
 			}
 			return nil
 		}))
-	})
+	}))
 }
 func (x *Seqn) TransitiveScopedDecls() []Declaration {
 	return Scope_TransitiveScopedDecls(x, &x.ScopeMixin)
 }
 func (*Seqn) ProductPrefix() string    { return "Seqn" }
-func (x *Seqn) ProductElements() []any { return []any{x.ss, x.scopedSeqnDeclarations} }
+func (x *Seqn) ProductElements() []any { return []any{slices.Clone(x.ss), slices.Clone(x.scopedSeqnDeclarations)} }
 func (*Seqn) ConstructFrom(args []any) any {
 	return NewSeqn(rt.CastSeq[Stmt](args[0]), rt.CastSeq[Declaration](args[1]), rt.As[Position](args[2]), rt.As[Info](args[3]), rt.As[ErrorTrafo](args[4]))
 }
@@ -571,12 +572,12 @@ type While struct {
 }
 
 func NewWhile(cond Exp, invs []Exp, body *Seqn, pos Position, info Info, errT ErrorTrafo) *While {
-	x := &While{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, cond: cond, invs: invs, body: body}
+	x := &While{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, cond: cond, invs: slices.Clone(invs), body: body}
 	x.InitSelf(x)
 	return x
 }
 func (x *While) Cond() Exp   { return x.cond }
-func (x *While) Invs() []Exp { return x.invs }
+func (x *While) Invs() []Exp { return slices.Clone(x.invs) }
 func (x *While) Body() *Seqn { return x.body }
 func (x *While) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
@@ -592,7 +593,7 @@ func (x *While) Check() []*ConsistencyError {
 	})
 }
 func (*While) ProductPrefix() string    { return "While" }
-func (x *While) ProductElements() []any { return []any{x.cond, x.invs, x.body} }
+func (x *While) ProductElements() []any { return []any{x.cond, slices.Clone(x.invs), x.body} }
 func (*While) ConstructFrom(args []any) any {
 	return NewWhile(rt.As[Exp](args[0]), rt.CastSeq[Exp](args[1]), rt.As[*Seqn](args[2]), rt.As[Position](args[3]), rt.As[Info](args[4]), rt.As[ErrorTrafo](args[5]))
 }
@@ -607,13 +608,13 @@ type Label struct {
 }
 
 func NewLabel(name string, invs []Exp, pos Position, info Info, errT ErrorTrafo) *Label {
-	x := &Label{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, name: name, invs: invs}
+	x := &Label{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, name: name, invs: slices.Clone(invs)}
 	x.InitSelf(x)
 	return x
 }
 func (*Label) Is_Declaration() {}
 func (x *Label) Name() string  { return x.name }
-func (x *Label) Invs() []Exp   { return x.invs }
+func (x *Label) Invs() []Exp   { return slices.Clone(x.invs) }
 func (x *Label) Check() []*ConsistencyError {
 	return x.check.Get(func() []*ConsistencyError {
 		return rt.Concat(
@@ -627,7 +628,7 @@ func (x *Label) Check() []*ConsistencyError {
 	})
 }
 func (*Label) ProductPrefix() string    { return "Label" }
-func (x *Label) ProductElements() []any { return []any{x.name, x.invs} }
+func (x *Label) ProductElements() []any { return []any{x.name, slices.Clone(x.invs)} }
 func (*Label) ConstructFrom(args []any) any {
 	return NewLabel(rt.As[string](args[0]), rt.CastSeq[Exp](args[1]), rt.As[Position](args[2]), rt.As[Info](args[3]), rt.As[ErrorTrafo](args[4]))
 }
@@ -729,15 +730,15 @@ type Quasihavocall struct {
 }
 
 func NewQuasihavocall(vars []*LocalVarDecl, lhs rt.Option[Exp], exp ResourceAccess, pos Position, info Info, errT ErrorTrafo) *Quasihavocall {
-	x := &Quasihavocall{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, vars: vars, lhs: lhs, exp: exp}
+	x := &Quasihavocall{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, vars: slices.Clone(vars), lhs: lhs, exp: exp}
 	x.InitSelf(x)
-	x.scopedDecls = rt.Up[Declaration](vars)
+	x.scopedDecls = rt.Up[Declaration](x.vars)
 	return x
 }
-func (x *Quasihavocall) Vars() []*LocalVarDecl      { return x.vars }
+func (x *Quasihavocall) Vars() []*LocalVarDecl      { return slices.Clone(x.vars) }
 func (x *Quasihavocall) Lhs() rt.Option[Exp]        { return x.lhs }
 func (x *Quasihavocall) Exp() ResourceAccess        { return x.exp }
-func (x *Quasihavocall) ScopedDecls() []Declaration { return x.scopedDecls }
+func (x *Quasihavocall) ScopedDecls() []Declaration { return slices.Clone(x.scopedDecls) }
 func (x *Quasihavocall) TransitiveScopedDecls() []Declaration {
 	return Scope_TransitiveScopedDecls(x, &x.ScopeMixin)
 }
@@ -752,7 +753,7 @@ func (x *Quasihavocall) Check() []*ConsistencyError {
 	})
 }
 func (*Quasihavocall) ProductPrefix() string    { return "Quasihavocall" }
-func (x *Quasihavocall) ProductElements() []any { return []any{x.vars, x.lhs, x.exp} }
+func (x *Quasihavocall) ProductElements() []any { return []any{slices.Clone(x.vars), x.lhs, x.exp} }
 func (*Quasihavocall) ConstructFrom(args []any) any {
 	return NewQuasihavocall(rt.CastSeq[*LocalVarDecl](args[0]), rt.CastOption[Exp](args[1]), rt.As[ResourceAccess](args[2]), rt.As[Position](args[3]), rt.As[Info](args[4]), rt.As[ErrorTrafo](args[5]))
 }
