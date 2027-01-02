@@ -10,6 +10,7 @@ package silver
 
 import (
 	"fmt"
+	"slices"
 	"sync/atomic"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -170,15 +171,15 @@ type LoopHeadStmt struct {
 }
 
 func NewLoopHeadStmt(invs []Exp, after *TmpLabel, loopId rt.Option[int]) *LoopHeadStmt {
-	return &LoopHeadStmt{invs, after, loopId}
+	return &LoopHeadStmt{slices.Clone(invs), after, loopId}
 }
 
 func (*LoopHeadStmt) Is_TmpStmt()              {}
-func (x *LoopHeadStmt) Invs() []Exp            { return x.invs }
+func (x *LoopHeadStmt) Invs() []Exp            { return slices.Clone(x.invs) }
 func (x *LoopHeadStmt) After() *TmpLabel       { return x.after }
 func (x *LoopHeadStmt) LoopId() rt.Option[int] { return x.loopId }
 func (*LoopHeadStmt) ProductPrefix() string    { return "LoopHeadStmt" }
-func (x *LoopHeadStmt) ProductElements() []any { return []any{x.invs, x.after, x.loopId} }
+func (x *LoopHeadStmt) ProductElements() []any { return []any{slices.Clone(x.invs), x.after, x.loopId} }
 
 type EmptyStmt struct{ _ byte }
 
