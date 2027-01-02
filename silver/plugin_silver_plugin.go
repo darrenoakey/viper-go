@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -98,13 +100,13 @@ type SilverPluginBase struct {
 func (b *SilverPluginBase) Is_SilverPlugin() {}
 
 // Errors_ is the protected var _errors.
-func (b *SilverPluginBase) Errors_() []AbstractError { return b._errors }
+func (b *SilverPluginBase) Errors_() []AbstractError { return slices.Clone(b._errors) }
 
 // SetErrors_ sets the protected var _errors.
-func (b *SilverPluginBase) SetErrors_(es []AbstractError) { b._errors = es }
+func (b *SilverPluginBase) SetErrors_(es []AbstractError) { b._errors = slices.Clone(es) }
 
 // Errors is def errors = _errors.
-func (b *SilverPluginBase) Errors() []AbstractError { return b._errors }
+func (b *SilverPluginBase) Errors() []AbstractError { return slices.Clone(b._errors) }
 
 // BeforeParse is the default hook: returns input unchanged.
 func (*SilverPluginBase) BeforeParse(input string, isImported bool) string { return input }
