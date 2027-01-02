@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
@@ -33,18 +34,18 @@ type Phase1Data struct {
 
 func NewPhase1Data(sPre *State, bcsPre []rt.Tuple2[Term, rt.Option[int]], bcsPreExp []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]],
 	pcsPre []rt.Tuple2[Term, rt.Option[int]], pcsPreExp rt.Option[*InsertionOrderedSet[AnyDebugNode]]) *Phase1Data {
-	return &Phase1Data{sPre: sPre, bcsPre: bcsPre, bcsPreExp: bcsPreExp, pcsPre: pcsPre, pcsPreExp: pcsPreExp}
+	return &Phase1Data{sPre: sPre, bcsPre: slices.Clone(bcsPre), bcsPreExp: slices.Clone(bcsPreExp), pcsPre: slices.Clone(pcsPre), pcsPreExp: pcsPreExp}
 }
 
 func (*Phase1Data) ProductPrefix() string { return "Phase1Data" }
 func (p *Phase1Data) ProductElements() []any {
-	return []any{p.sPre, p.bcsPre, p.bcsPreExp, p.pcsPre, p.pcsPreExp}
+	return []any{p.sPre, slices.Clone(p.bcsPre), slices.Clone(p.bcsPreExp), slices.Clone(p.pcsPre), p.pcsPreExp}
 }
 
 func (p *Phase1Data) SPre() *State                                              { return p.sPre }
-func (p *Phase1Data) BcsPre() []rt.Tuple2[Term, rt.Option[int]]                 { return p.bcsPre }
-func (p *Phase1Data) BcsPreExp() []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]] { return p.bcsPreExp }
-func (p *Phase1Data) PcsPre() []rt.Tuple2[Term, rt.Option[int]]                 { return p.pcsPre }
+func (p *Phase1Data) BcsPre() []rt.Tuple2[Term, rt.Option[int]]                 { return slices.Clone(p.bcsPre) }
+func (p *Phase1Data) BcsPreExp() []rt.Tuple2[silver.Exp, rt.Option[silver.Exp]] { return slices.Clone(p.bcsPreExp) }
+func (p *Phase1Data) PcsPre() []rt.Tuple2[Term, rt.Option[int]]                 { return slices.Clone(p.pcsPre) }
 func (p *Phase1Data) PcsPreExp() rt.Option[*InsertionOrderedSet[AnyDebugNode]]  { return p.pcsPreExp }
 
 // DefaultFunctionVerificationUnitProvider is trait DefaultFunctionVerificationUnitProvider extends VerifierComponent.
@@ -170,10 +171,10 @@ func (b *FunctionsSupporterBase) FunctionData() rt.Map[string, *FunctionData] {
 }
 func (b *FunctionsSupporterBase) SetFunctionData(m rt.Map[string, *FunctionData]) { b.functionData = m }
 func (b *FunctionsSupporterBase) EmittedFunctionAxiomsWithInfo() []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo] {
-	return b.emittedFunctionAxiomsWithInfo
+	return slices.Clone(b.emittedFunctionAxiomsWithInfo)
 }
 func (b *FunctionsSupporterBase) SetEmittedFunctionAxiomsWithInfo(v []rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]) {
-	b.emittedFunctionAxiomsWithInfo = v
+	b.emittedFunctionAxiomsWithInfo = slices.Clone(v)
 }
 func (b *FunctionsSupporterBase) EmittedFunctionAxioms() []Term {
 	return rt.Map1(b.emittedFunctionAxiomsWithInfo, func(t rt.Tuple2[Term, *DependencyAnalysisAxiomInfo]) Term { return t.F1 })
@@ -213,10 +214,11 @@ func (b *FunctionsSupporterBase) fresh(id string, sort_ Sort, pType rt.Option[si
 func (b *FunctionsSupporterBase) Analyze(program *silver.Program) {
 	b.program = program
 
-	functionOrderInProgram := rt.EmptyMap[string, int]()
+	orderEntries := []rt.Tuple2[string, int]{}
 	for i, f := range program.Functions() {
-		functionOrderInProgram = functionOrderInProgram.Updated(f.Name(), i)
+		orderEntries = append(orderEntries, rt.T2(f.Name(), i))
 	}
+	functionOrderInProgram := rt.MapOf(orderEntries...)
 	heightMap := silver.Functions.Heights(program, VerifierObj.Config().AlternativeFunctionVerificationOrder().Apply())
 	heightEntries := heightMap.Entries()
 	// Order functions with the same height by the order in which they are declared in the program.
@@ -229,17 +231,16 @@ func (b *FunctionsSupporterBase) Analyze(program *silver.Program) {
 		return -functionOrderInProgram.Apply(fh1.F1) > -functionOrderInProgram.Apply(fh2.F1)
 	})
 
-	fd := rt.EmptyMap[string, *FunctionData]()
-	for _, fh := range sorted {
+	entries := rt.Map1(sorted, func(fh rt.Tuple2[string, int]) rt.Tuple2[string, *FunctionData] {
 		func_ := program.FindFunction(fh.F1)
 		quantifiedFields := InsertionOrderedSetObj_Apply4[*silver.Field](silver.QuantifiedPermissions.QuantifiedFields(func_, program).ToSeq())
 		data := NewFunctionData(func_, fh.F2, quantifiedFields, program,
 			b.verifier.SymbolConverter(), b.expressionTranslator, b.verifier.IdentifierFactory(),
 			func(p *silver.Predicate) *PredicateData { return b.predicateDataField.Apply(p.Name()) },
 			b.functionEncodingField, VerifierObj.Config(), b.verifier.Reporter())
-		fd = fd.Updated(fh.F1, data)
-	}
-	b.functionData = fd
+		return rt.T2(fh.F1, data)
+	})
+	b.functionData = rt.MapOf(entries...)
 
 	/* TODO: FunctionData and HeapAccessReplacingExpressionTranslator depend
 	 *       on each other. Refactor s.t. this delayed assignment is no
@@ -253,20 +254,24 @@ func (b *FunctionsSupporterBase) EmitAxiomsAfterAnalysis2() {
 }
 
 /* Function supporter generates no sorts during program analysis */
-func (b *FunctionsSupporterBase) SortsAfterAnalysis() []Sort { return b.sortsAfterAnalysis }
+func (b *FunctionsSupporterBase) SortsAfterAnalysis() []Sort { return slices.Clone(b.sortsAfterAnalysis) }
 
 func (b *FunctionsSupporterBase) DeclareSortsAfterAnalysis(sink ProverLike) {}
 
 func (b *FunctionsSupporterBase) generateFunctionSymbolsAfterAnalysis() []rt.Either[string, Decl] {
 	out := []rt.Either[string, Decl]{rt.Left[string, Decl]("Declaring symbols related to program functions (from program analysis)")}
+	var decls []Decl
 	for _, data := range b.functionData.Values() {
-		out = append(out, rt.Right[string, Decl](FunctionDeclObj.Apply(data.Function())))
-		out = append(out, rt.Right[string, Decl](FunctionDeclObj.Apply(data.LimitedFunction())))
-		out = append(out, rt.Right[string, Decl](FunctionDeclObj.Apply(data.StatelessFunction())))
-		out = append(out, rt.Right[string, Decl](FunctionDeclObj.Apply(data.PreconditionFunction())))
+		functions := []Function{data.Function(), data.LimitedFunction(), data.StatelessFunction(), data.PreconditionFunction()}
 		for _, f := range b.functionEncodingField.AuxiliaryFunctions(data) {
-			out = append(out, rt.Right[string, Decl](FunctionDeclObj.Apply(f)))
+			functions = append(functions, f)
 		}
+		for _, f := range functions {
+			decls = append(decls, FunctionDeclObj.Apply(f))
+		}
+	}
+	for _, d := range decls {
+		out = append(out, rt.Right[string, Decl](d))
 	}
 	return out
 }
@@ -302,7 +307,7 @@ func (b *FunctionsSupporterBase) DeclareSymbolsAfterAnalysis(sink ProverLike) {
 }
 
 /* Function supporter generates no axioms during program analysis */
-func (b *FunctionsSupporterBase) AxiomsAfterAnalysis() []Term             { return b.axiomsAfterAnalysis }
+func (b *FunctionsSupporterBase) AxiomsAfterAnalysis() []Term             { return slices.Clone(b.axiomsAfterAnalysis) }
 func (b *FunctionsSupporterBase) EmitAxiomsAfterAnalysis(sink ProverLike) {}
 
 func (b *FunctionsSupporterBase) GetPostConditionAxioms() []Term {
@@ -562,15 +567,17 @@ func (b *FunctionsSupporterBase) generateFunctionSymbolsAfterVerification() []rt
 	//       is recorded as a fresh macro before a snapshot map that is used in the macro definition (body)
 	//       is recorded, which will yield a Z3 syntax error (undeclared symbol). To work around this,
 	//       macros are declared last. This work-around shouldn't be necessary, though.
+	var decls []Decl
+	for _, d := range b.functionData.Values() {
+		decls = append(decls, d.GetFreshSymbolsAcrossAllPhases().Iterator()...)
+	}
 	var macroDecls []Decl
 	var otherDecls []Decl
-	for _, d := range b.functionData.Values() {
-		for _, s := range d.GetFreshSymbolsAcrossAllPhases().Iterator() {
-			if _, ok := s.(*MacroDecl); ok {
-				macroDecls = append(macroDecls, s)
-			} else {
-				otherDecls = append(otherDecls, s)
-			}
+	for _, s := range decls {
+		if _, ok := s.(*MacroDecl); ok {
+			macroDecls = append(macroDecls, s)
+		} else {
+			otherDecls = append(otherDecls, s)
 		}
 	}
 
@@ -585,10 +592,10 @@ func (b *FunctionsSupporterBase) generateFunctionSymbolsAfterVerification() []rt
 }
 
 /* Function supporter generates no additional sorts during verification */
-func (b *FunctionsSupporterBase) SortsAfterVerification() []Sort                { return b.sortsAfterVerification }
+func (b *FunctionsSupporterBase) SortsAfterVerification() []Sort                { return slices.Clone(b.sortsAfterVerification) }
 func (b *FunctionsSupporterBase) DeclareSortsAfterVerification(sink ProverLike) {}
 
-func (b *FunctionsSupporterBase) SymbolsAfterVerification() []Decl { return b.symbolsAfterVerification }
+func (b *FunctionsSupporterBase) SymbolsAfterVerification() []Decl { return slices.Clone(b.symbolsAfterVerification) }
 
 func (b *FunctionsSupporterBase) DeclareSymbolsAfterVerification(sink ProverLike) {
 	for _, e := range b.generateFunctionSymbolsAfterVerification() {
@@ -604,7 +611,7 @@ func (b *FunctionsSupporterBase) DeclareSymbolsAfterVerification(sink ProverLike
 	}
 }
 
-func (b *FunctionsSupporterBase) AxiomsAfterVerification() []Term { return b.axiomsAfterVerification }
+func (b *FunctionsSupporterBase) AxiomsAfterVerification() []Term { return slices.Clone(b.axiomsAfterVerification) }
 
 func (b *FunctionsSupporterBase) EmitAxiomsAfterVerification(sink ProverLike) {
 	sink.AssumeAxioms(InsertionOrderedSetObj_Apply4[Term](b.EmittedFunctionAxioms()), "Function axioms")
