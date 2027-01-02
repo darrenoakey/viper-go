@@ -9,6 +9,8 @@
 package server
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -19,14 +21,14 @@ type FindReferences struct {
 }
 
 func NewFindReferences(bound *SelectionBoundScope, references []*RangePosition) *FindReferences {
-	return &FindReferences{bound, references}
+	return &FindReferences{bound, slices.Clone(references)}
 }
 func (*FindReferences) Is_HasRangePositions()          {}
 func (*FindReferences) Is_SelectableInBound()          {}
 func (f *FindReferences) Bound() SelectionBoundTrait   { return f.bound }
-func (f *FindReferences) References() []*RangePosition { return f.references }
+func (f *FindReferences) References() []*RangePosition { return slices.Clone(f.references) }
 func (*FindReferences) ProductPrefix() string          { return "FindReferences" }
-func (f *FindReferences) ProductElements() []any       { return []any{f.bound, f.references} }
+func (f *FindReferences) ProductElements() []any       { return []any{f.bound, f.References()} }
 func (f *FindReferences) RangePositions() []*RangePosition {
 	return rt.Prepend(f.bound.Scope(), f.references)
 }
