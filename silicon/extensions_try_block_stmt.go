@@ -47,6 +47,11 @@ func NewPTryBlock(kw *silver.PReserved, body silver.PStmt, pos rt.Tuple2[silver.
 	return x
 }
 
+// NewPTryBlockDefault applies the original NoPosition pair default.
+func NewPTryBlockDefault(kw *silver.PReserved, body silver.PStmt) *PTryBlock {
+	return NewPTryBlock(kw, body, rt.T2[silver.Position, silver.Position](silver.NoPosition, silver.NoPosition))
+}
+
 func (*PTryBlock) Is_PExtender() {}
 func (*PTryBlock) Is_PStmt()     {}
 
@@ -108,6 +113,11 @@ func NewTryBlock(body silver.Stmt, pos silver.Position, info silver.Info, errT s
 	x := &TryBlock{body: body, pos: pos, info: info, errT: errT}
 	x.InitSelf(x)
 	return x
+}
+
+// NewTryBlockDefault applies the original position, info and error-translation defaults.
+func NewTryBlockDefault(body silver.Stmt) *TryBlock {
+	return NewTryBlock(body, silver.NoPosition, silver.NoInfo, silver.NoTrafos)
 }
 
 // Pos, Info and ErrT override the promoted StmtBase accessors with this statement's own values.
