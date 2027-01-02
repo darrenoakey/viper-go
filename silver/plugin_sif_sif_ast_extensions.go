@@ -31,6 +31,11 @@ func NewSIFLowExp(exp Exp, comparator rt.Option[string], typVarMap rt.Map[*TypeV
 	x.pure = exp.IsPure()
 	return x
 }
+
+// NewSIFLowExpMetadataDefault applies the original position, info and error-translation defaults.
+func NewSIFLowExpMetadataDefault(exp Exp, comparator rt.Option[string], typVarMap rt.Map[*TypeVar, Type]) *SIFLowExp {
+	return NewSIFLowExp(exp, comparator, typVarMap, NoPosition, NoInfo, NoTrafos)
+}
 func (x *SIFLowExp) Exp() Exp                          { return x.exp }
 func (x *SIFLowExp) Comparator() rt.Option[string]     { return x.comparator }
 func (x *SIFLowExp) TypVarMap() rt.Map[*TypeVar, Type] { return x.typVarMap }
@@ -71,6 +76,11 @@ func NewSIFLowEventExp(pos Position, info Info, errT ErrorTrafo) *SIFLowEventExp
 	x.InitSelf(x)
 	return x
 }
+
+// NewSIFLowEventExpDefault applies the original position, info and error-translation defaults.
+func NewSIFLowEventExpDefault() *SIFLowEventExp {
+	return NewSIFLowEventExp(NoPosition, NoInfo, NoTrafos)
+}
 func (*SIFLowEventExp) Is_ExtensionExp()                    {}
 func (x *SIFLowEventExp) ExtensionSubnodes() []Node         { return nil }
 func (x *SIFLowEventExp) Typ() Type                         { return Bool }
@@ -105,6 +115,11 @@ func NewSIFRelExp(exp Exp, i *IntLit, pos Position, info Info, errT ErrorTrafo) 
 	x.InitSelf(x)
 	x.pure = exp.IsPure()
 	return x
+}
+
+// NewSIFRelExpDefault applies the original position, info and error-translation defaults.
+func NewSIFRelExpDefault(exp Exp, i *IntLit) *SIFRelExp {
+	return NewSIFRelExp(exp, i, NoPosition, NoInfo, NoTrafos)
 }
 func (x *SIFRelExp) Exp() Exp                          { return x.exp }
 func (x *SIFRelExp) I() *IntLit                        { return x.i }
@@ -141,6 +156,11 @@ func NewSIFLowExitExp(pos Position, info Info, errT ErrorTrafo) *SIFLowExitExp {
 	x.InitSelf(x)
 	return x
 }
+
+// NewSIFLowExitExpDefault applies the original position, info and error-translation defaults.
+func NewSIFLowExitExpDefault() *SIFLowExitExp {
+	return NewSIFLowExitExp(NoPosition, NoInfo, NoTrafos)
+}
 func (*SIFLowExitExp) Is_ExtensionExp()                    {}
 func (x *SIFLowExitExp) ExtensionSubnodes() []Node         { return nil }
 func (x *SIFLowExitExp) Typ() Type                         { return Bool }
@@ -176,6 +196,11 @@ func NewSIFReturnStmt(exp rt.Option[Exp], resVar rt.Option[*LocalVar], pos Posit
 	x := &SIFReturnStmt{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, exp: exp, resVar: resVar}
 	x.InitSelf(x)
 	return x
+}
+
+// NewSIFReturnStmtDefault applies the original position, info and error-translation defaults.
+func NewSIFReturnStmtDefault(exp rt.Option[Exp], resVar rt.Option[*LocalVar]) *SIFReturnStmt {
+	return NewSIFReturnStmt(exp, resVar, NoPosition, NoInfo, NoTrafos)
 }
 func (x *SIFReturnStmt) Exp() rt.Option[Exp]          { return x.exp }
 func (x *SIFReturnStmt) ResVar() rt.Option[*LocalVar] { return x.resVar }
@@ -217,6 +242,11 @@ func NewSIFBreakStmt(pos Position, info Info, errT ErrorTrafo) *SIFBreakStmt {
 	x.InitSelf(x)
 	return x
 }
+
+// NewSIFBreakStmtDefault applies the original position, info and error-translation defaults.
+func NewSIFBreakStmtDefault() *SIFBreakStmt {
+	return NewSIFBreakStmt(NoPosition, NoInfo, NoTrafos)
+}
 func (*SIFBreakStmt) Is_ExtensionStmt() {}
 func (x *SIFBreakStmt) ExtensionSubnodes() []Node {
 	return nil
@@ -239,6 +269,11 @@ func NewSIFContinueStmt(pos Position, info Info, errT ErrorTrafo) *SIFContinueSt
 	x := &SIFContinueStmt{StmtBase: StmtBase{pos: pos, info: info, errT: errT}}
 	x.InitSelf(x)
 	return x
+}
+
+// NewSIFContinueStmtDefault applies the original position, info and error-translation defaults.
+func NewSIFContinueStmtDefault() *SIFContinueStmt {
+	return NewSIFContinueStmt(NoPosition, NoInfo, NoTrafos)
 }
 func (*SIFContinueStmt) Is_ExtensionStmt() {}
 func (x *SIFContinueStmt) ExtensionSubnodes() []Node {
@@ -263,6 +298,11 @@ func NewSIFRaiseStmt(assignment rt.Option[*LocalVarAssign], pos Position, info I
 	x := &SIFRaiseStmt{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, assignment: assignment}
 	x.InitSelf(x)
 	return x
+}
+
+// NewSIFRaiseStmtDefault applies the original position, info and error-translation defaults.
+func NewSIFRaiseStmtDefault(assignment rt.Option[*LocalVarAssign]) *SIFRaiseStmt {
+	return NewSIFRaiseStmt(assignment, NoPosition, NoInfo, NoTrafos)
 }
 func (x *SIFRaiseStmt) Assignment() rt.Option[*LocalVarAssign] { return x.assignment }
 func (*SIFRaiseStmt) Is_ExtensionStmt()                        {}
@@ -302,6 +342,11 @@ func NewSIFExceptionHandler(errVar *LocalVar, exception Exp, body *Seqn, pos Pos
 	x.InitSelf(x)
 	return x
 }
+
+// NewSIFExceptionHandlerDefault applies the original position, info and error-translation defaults.
+func NewSIFExceptionHandlerDefault(errVar *LocalVar, exception Exp, body *Seqn) *SIFExceptionHandler {
+	return NewSIFExceptionHandler(errVar, exception, body, NoPosition, NoInfo, NoTrafos)
+}
 func (x *SIFExceptionHandler) ErrVar() *LocalVar { return x.errVar }
 func (x *SIFExceptionHandler) Exception() Exp    { return x.exception }
 func (x *SIFExceptionHandler) Body() *Seqn       { return x.body }
@@ -332,6 +377,11 @@ func NewSIFTryCatchStmt(body *Seqn, catchBlocks []*SIFExceptionHandler, elseBloc
 	x := &SIFTryCatchStmt{StmtBase: StmtBase{pos: pos, info: info, errT: errT}, body: body, catchBlocks: append([]*SIFExceptionHandler(nil), catchBlocks...), elseBlock: elseBlock, finallyBlock: finallyBlock}
 	x.InitSelf(x)
 	return x
+}
+
+// NewSIFTryCatchStmtDefault applies the original position, info and error-translation defaults.
+func NewSIFTryCatchStmtDefault(body *Seqn, catchBlocks []*SIFExceptionHandler, elseBlock rt.Option[*Seqn], finallyBlock rt.Option[*Seqn]) *SIFTryCatchStmt {
+	return NewSIFTryCatchStmt(body, catchBlocks, elseBlock, finallyBlock, NoPosition, NoInfo, NoTrafos)
 }
 func (x *SIFTryCatchStmt) Body() *Seqn { return x.body }
 func (x *SIFTryCatchStmt) CatchBlocks() []*SIFExceptionHandler {
@@ -399,6 +449,11 @@ func NewSIFDeclassifyStmt(exp Exp, pos Position, info Info, errT ErrorTrafo) *SI
 	x.InitSelf(x)
 	return x
 }
+
+// NewSIFDeclassifyStmtDefault applies the original position, info and error-translation defaults.
+func NewSIFDeclassifyStmtDefault(exp Exp) *SIFDeclassifyStmt {
+	return NewSIFDeclassifyStmt(exp, NoPosition, NoInfo, NoTrafos)
+}
 func (x *SIFDeclassifyStmt) Exp() Exp        { return x.exp }
 func (*SIFDeclassifyStmt) Is_ExtensionStmt() {}
 func (x *SIFDeclassifyStmt) ExtensionSubnodes() []Node {
@@ -424,6 +479,11 @@ func NewSIFInlinedCallStmt(stmts *Seqn, pos Position, info Info, errT ErrorTrafo
 	x.InitSelf(x)
 	return x
 }
+
+// NewSIFInlinedCallStmtDefault applies the original position, info and error-translation defaults.
+func NewSIFInlinedCallStmtDefault(stmts *Seqn) *SIFInlinedCallStmt {
+	return NewSIFInlinedCallStmt(stmts, NoPosition, NoInfo, NoTrafos)
+}
 func (x *SIFInlinedCallStmt) Stmts() *Seqn    { return x.stmts }
 func (*SIFInlinedCallStmt) Is_ExtensionStmt() {}
 func (x *SIFInlinedCallStmt) ExtensionSubnodes() []Node {
@@ -447,6 +507,11 @@ func NewSIFAssertNoException(pos Position, info Info, errT ErrorTrafo) *SIFAsser
 	x := &SIFAssertNoException{StmtBase: StmtBase{pos: pos, info: info, errT: errT}}
 	x.InitSelf(x)
 	return x
+}
+
+// NewSIFAssertNoExceptionDefault applies the original position, info and error-translation defaults.
+func NewSIFAssertNoExceptionDefault() *SIFAssertNoException {
+	return NewSIFAssertNoException(NoPosition, NoInfo, NoTrafos)
 }
 func (*SIFAssertNoException) Is_ExtensionStmt() {}
 func (x *SIFAssertNoException) ExtensionSubnodes() []Node {
@@ -472,6 +537,11 @@ type SIFInfo struct {
 func NewSIFInfo(comment []string, continueUnaware bool, obligationVar bool) *SIFInfo {
 	return &SIFInfo{comment: append([]string(nil), comment...), continueUnaware: continueUnaware, obligationVar: obligationVar}
 }
+
+// NewSIFInfoDefault applies the original false metadata flag defaults.
+func NewSIFInfoDefault(comment []string) *SIFInfo {
+	return NewSIFInfo(comment, false, false)
+}
 func (x *SIFInfo) Comment() []string     { return append([]string(nil), x.comment...) }
 func (x *SIFInfo) ContinueUnaware() bool { return x.continueUnaware }
 func (x *SIFInfo) ObligationVar() bool   { return x.obligationVar }
@@ -489,6 +559,11 @@ type SIFDynCheckInfo struct {
 
 func NewSIFDynCheckInfo(comment []string, dynCheck Exp, onlyDynVersion bool) *SIFDynCheckInfo {
 	return &SIFDynCheckInfo{comment: append([]string(nil), comment...), dynCheck: dynCheck, onlyDynVersion: onlyDynVersion}
+}
+
+// NewSIFDynCheckInfoDefault applies the original false metadata flag defaults.
+func NewSIFDynCheckInfoDefault(comment []string, dynCheck Exp) *SIFDynCheckInfo {
+	return NewSIFDynCheckInfo(comment, dynCheck, false)
 }
 func (x *SIFDynCheckInfo) Comment() []string    { return append([]string(nil), x.comment...) }
 func (x *SIFDynCheckInfo) DynCheck() Exp        { return x.dynCheck }

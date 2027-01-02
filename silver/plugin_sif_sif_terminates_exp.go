@@ -21,6 +21,11 @@ func NewSIFTerminatesExp(cond Exp, pos Position, info Info, errT ErrorTrafo) *SI
 	x.InitSelf(x)
 	return x
 }
+
+// NewSIFTerminatesExpDefault applies the original position, info and error-translation defaults.
+func NewSIFTerminatesExpDefault(cond Exp) *SIFTerminatesExp {
+	return NewSIFTerminatesExp(cond, NoPosition, NoInfo, NoTrafos)
+}
 func (*SIFTerminatesExp) Is_ExtensionExp()            {}
 func (x *SIFTerminatesExp) Cond() Exp                 { return x.cond }
 func (x *SIFTerminatesExp) ExtensionSubnodes() []Node { return []Node{x.cond} }
