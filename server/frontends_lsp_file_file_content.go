@@ -46,7 +46,7 @@ type FileContentIter struct {
 }
 
 func NewFileContentIter(fc *FileContent, delta int, currPos rt.Option[*LSPPosition]) *FileContentIter {
-	return &FileContentIter{fc, delta, currPos}
+	return &FileContentIter{fc, int(int32(delta)), currPos}
 }
 func (i *FileContentIter) Fc() *FileContent                       { return i.fc }
 func (i *FileContentIter) Delta() int                             { return i.delta }
@@ -58,7 +58,7 @@ func (i *FileContentIter) HasNext() bool                          { return i.cur
 func (i *FileContentIter) Next() rt.Tuple2[rune, *LSPPosition] {
 	pos := i.currPos.Get()
 	char := i.fc.GetCharAt(pos)
-	pos.Character += i.delta
+	pos.Character = int(int32(pos.Character) + int32(i.delta))
 	i.currPos = i.fc.Normalize(pos)
 	return rt.T2(char, pos)
 }
@@ -129,7 +129,7 @@ func (f *FileContent) HandleChange(r *LSPRange, text string) {
 	f.fileContent.Append(old[:startLine]...)
 	f.fileContent.Append(lines...)
 	// patchInPlace clamps the number of replaced lines to be non-negative.
-	f.fileContent.Append(old[startLine+max(endLine-startLine+1, 0):]...)
+	f.fileContent.Append(old[startLine+max(int(int32(endLine)-int32(startLine)+1), 0):]...)
 }
 func (f *FileContent) IterForward(pos *LSPPosition) *FileContentIter {
 	return NewFileContentIter(f, 1, f.Normalize(pos))
@@ -142,21 +142,21 @@ func (f *FileContent) Normalize(pos *LSPPosition) rt.Option[*LSPPosition] {
 		return rt.None[*LSPPosition]()
 	}
 	if pos.Character < 0 {
-		newPos := &LSPPosition{pos.Line - 1, pos.Character}
+		newPos := &LSPPosition{int(int32(pos.Line) - 1), pos.Character}
 		for newPos.Line >= 0 {
-			newPos.Character += len(fileContentUTF16(f.fileContent.At(newPos.Line))) + 1
+			newPos.Character = int(int32(newPos.Character) + int32(len(fileContentUTF16(f.fileContent.At(newPos.Line)))) + 1)
 			if newPos.Character >= 0 {
 				return rt.Some(newPos)
 			}
-			newPos.Line--
+			newPos.Line = int(int32(newPos.Line) - 1)
 		}
 		return rt.None[*LSPPosition]()
 	}
 	if pos.Character > len(fileContentUTF16(f.fileContent.At(pos.Line))) {
-		newPos := &LSPPosition{pos.Line + 1, pos.Character - len(fileContentUTF16(f.fileContent.At(pos.Line))) - 1}
+		newPos := &LSPPosition{int(int32(pos.Line) + 1), int(int32(pos.Character) - int32(len(fileContentUTF16(f.fileContent.At(pos.Line)))) - 1)}
 		for newPos.Line < f.fileContent.Len() && newPos.Character <= len(fileContentUTF16(f.fileContent.At(newPos.Line))) {
-			newPos.Character -= len(fileContentUTF16(f.fileContent.At(newPos.Line))) + 1
-			newPos.Line++
+			newPos.Character = int(int32(newPos.Character) - int32(len(fileContentUTF16(f.fileContent.At(newPos.Line)))) - 1)
+			newPos.Line = int(int32(newPos.Line) + 1)
 		}
 		if newPos.Line < f.fileContent.Len() {
 			return rt.Some(newPos)
@@ -186,9 +186,9 @@ func (f *FileContent) GetIdentAtPos(pos *LSPPosition) rt.Option[rt.Tuple2[string
 		if !Common.IsIdentChar(back.Next().F1) {
 			break
 		}
-		start++
+		start = int(int32(start) + 1)
 	}
-	startPos := &LSPPosition{nPos.Line, nPos.Character - start}
+	startPos := &LSPPosition{nPos.Line, int(int32(nPos.Character) - int32(start))}
 	if !Common.IsIdentStartChar(f.GetCharAt(startPos)) {
 		return rt.None[rt.Tuple2[string, *LSPRange]]()
 	}
@@ -198,9 +198,9 @@ func (f *FileContent) GetIdentAtPos(pos *LSPPosition) rt.Option[rt.Tuple2[string
 		if !Common.IsIdentChar(forward.Next().F1) {
 			break
 		}
-		end++
+		end = int(int32(end) + 1)
 	}
-	endPos := &LSPPosition{nPos.Line, nPos.Character + end}
+	endPos := &LSPPosition{nPos.Line, int(int32(nPos.Character) + int32(end))}
 	if (start == 0 && end == 0) || f.InComment(nPos) {
 		return rt.None[rt.Tuple2[string, *LSPRange]]()
 	}

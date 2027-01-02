@@ -73,11 +73,11 @@ func File_SignatureHelp_SignatureHelp_GetSignatureHelp(self File_SignatureHelp_S
 		c, p := currPos.Get().F1, currPos.Get().F2
 		switch {
 		case c == ',' && closeBracketCount == 0:
-			commaCount += 1
+			commaCount = int(int32(commaCount) + 1)
 		case c == ')':
-			closeBracketCount += 1
+			closeBracketCount = int(int32(closeBracketCount) + 1)
 		case c == '(' && closeBracketCount > 0:
-			closeBracketCount -= 1
+			closeBracketCount = int(int32(closeBracketCount) - 1)
 		case c == '(':
 			identEnd := fileContentFindBefore(m.Content(), p, start, func(c rune) bool { return c != ' ' && c != '\n' })
 			if end, ok := identEnd.Unpack(); ok {
@@ -97,7 +97,7 @@ func File_SignatureHelp_SignatureHelp_GetSignatureHelp(self File_SignatureHelp_S
 	}
 	if signatureHelps.Len() > 0 {
 		self.SetOldSignatureHelpStart(rt.Some(start))
-		return rt.Some(lsp4j.NewSignatureHelp(rt.Reverse(signatureHelps.ToSeq()), signatureHelps.Len()-1, 0))
+		return rt.Some(lsp4j.NewSignatureHelp(rt.Reverse(signatureHelps.ToSeq()), int(int32(signatureHelps.Len())-1), 0))
 	}
 	return rt.None[*lsp4j.SignatureHelp]()
 }
