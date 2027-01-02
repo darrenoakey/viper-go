@@ -157,13 +157,14 @@ func (x *TermToSMTLib2Converter) Render2(decl Decl) silver.Cont {
 		return x.Render2(fct)
 
 	case *MacroDecl:
-		idDoc := x.Text(x.Render6(d.Id(), true))
+		id, args, body := d.Id(), d.Args(), d.Body()
+		idDoc := x.Text(x.Render6(id, true))
 		argDocs := []silver.Cont{}
-		for _, v := range d.Args() {
+		for _, v := range args {
 			argDocs = append(argDocs, x.Parens(silver.ContPlus(x.Text(x.Render6(v.Id(), true)), x.Render(v.Sort()))))
 		}
-		bodySortDoc := x.Render(d.Body().Sort())
-		bodyDoc := x.Render3(d.Body())
+		bodySortDoc := x.Render(body.Sort())
+		bodyDoc := x.Render3(body)
 
 		return x.Parens(silver.ContCat(silver.ContPlus(silver.ContPlus(silver.ContPlus(x.Text("define-fun"), idDoc), x.Parens(x.Ssep(argDocs, x.Space()))), bodySortDoc), x.Nest(x.defaultIndent, silver.ContCat(x.Line2(), bodyDoc))))
 	}
@@ -208,20 +209,21 @@ func (x *TermToSMTLib2Converter) Render3(term Term) silver.Cont {
 
 	/* Handle quantifiers that have at most one trigger set */
 	case *Quantification:
-		docBody := x.Render3(t.Body())
+		members := QuantificationObj.Unapply(t).Get()
+		docBody := x.Render3(members.body)
 
-		if len(t.Vars()) > 0 {
+		if len(members.vars) > 0 {
 			docVars := []silver.Cont{}
-			for _, v := range t.Vars() {
+			for _, v := range members.vars {
 				docVars = append(docVars, x.Parens(silver.ContPlus(x.Text(x.Render6(v.Id(), true)), x.Render(v.Sort()))))
 			}
 			docVarsStr := x.Ssep(docVars, x.Space())
-			docQuant := x.Render4(t.Q())
+			docQuant := x.Render4(members.q)
 
 			// Render only triggers with non-empty terms since cvc5 breaks on
 			// empty patterns (i.e. :pattern ()).
 			renderedTriggerTerms := []silver.Cont{}
-			for _, trigger := range t.Triggers() {
+			for _, trigger := range members.triggers {
 				if len(trigger.P()) > 0 {
 					ds := []silver.Cont{}
 					for _, p := range trigger.P() {
@@ -243,22 +245,22 @@ func (x *TermToSMTLib2Converter) Render3(term Term) silver.Cont {
 			}
 
 			var docQid silver.Cont
-			if t.Name() == "" {
+			if members.name == "" {
 				docQid = x.Nil()
 			} else {
-				docQid = x.Text(":qid |" + t.Name() + "|")
+				docQid = x.Text(":qid |" + members.name + "|")
 			}
 
 			var docWeight silver.Cont
-			if t.Weight().IsDefined() {
-				docWeight = silver.ContPlus(silver.ContCat(x.Line2(), x.Text(":weight")), x.Text(strconv.Itoa(t.Weight().Get())))
+			if members.weight.IsDefined() {
+				docWeight = silver.ContPlus(silver.ContCat(x.Line2(), x.Text(":weight")), x.Text(strconv.Itoa(members.weight.Get())))
 			} else {
 				docWeight = x.Nil()
 			}
 
 			// Omit annotation for empty name and triggers since cvc5 fails
 			// for annotations containing zero attributes (Z3 simply ignores it).
-			if t.Name() == "" && len(t.Triggers()) == 0 {
+			if members.name == "" && len(members.triggers) == 0 {
 				return x.Parens(silver.ContPlus(silver.ContPlus(docQuant, x.Parens(docVarsStr)), x.Nest(x.defaultIndent, silver.ContCat(silver.ContCat(x.Line2(), docBody), docWeight))))
 			}
 			return x.Parens(silver.ContPlus(silver.ContPlus(docQuant, x.Parens(docVarsStr)), x.Parens(silver.ContCat(x.Text("!"), x.Nest(x.defaultIndent, silver.ContCat(silver.ContCat(silver.ContCat(silver.ContCat(silver.ContCat(silver.ContCat(x.Line2(), docBody), x.Line2()), docTriggers), x.Line2()), docQid), docWeight))))))
@@ -288,7 +290,8 @@ func (x *TermToSMTLib2Converter) Render3(term Term) silver.Cont {
 		return x.RenderBinaryOp("=", t)
 
 	case *CustomEquals:
-		switch t.P0().Sort().(type) {
+		operandSort := t.P0().Sort()
+		switch operandSort.(type) {
 		case *Seq:
 			return x.RenderBinaryOp("Seq_equal", t)
 		case *Set:
@@ -298,7 +301,7 @@ func (x *TermToSMTLib2Converter) Render3(term Term) silver.Cont {
 		case *Map:
 			return x.RenderApp("Map_equal", []Term{t.P0(), t.P1()}, t.Sort())
 		default:
-			panic(rt.NewRuntimeException(fmt.Sprintf("Don't know how to translate equality between symbols %s-typed terms", rt.Str(t.P0().Sort()))))
+			panic(rt.NewRuntimeException(fmt.Sprintf("Don't know how to translate equality between symbols %s-typed terms", rt.Str(operandSort))))
 		}
 
 	/* Arithmetic */
@@ -454,14 +457,16 @@ func (x *TermToSMTLib2Converter) Render3(term Term) silver.Cont {
 		//    }
 
 	case *FieldTrigger:
+		field, fvf, at := t.Field(), t.Fvf(), t.At()
+		prefix := silver.ContCat(x.Text("$FVF.loc_"), x.Text(field))
 		var inner silver.Cont
-		switch t.Fvf().Sort().(type) {
+		switch fvf.Sort().(type) {
 		case *FieldValueFunction:
-			inner = silver.ContPlus(x.Render3(LookupObj.Apply(rt.T3(t.Field(), t.Fvf(), t.At()))), x.Render3(t.At()))
+			inner = silver.ContPlus(x.Render3(LookupObj.Apply(rt.T3(field, fvf, at))), x.Render3(at))
 		default:
-			inner = silver.ContPlus(x.Render3(t.Fvf()), x.Render3(t.At()))
+			inner = silver.ContPlus(x.Render3(fvf), x.Render3(at))
 		}
-		return x.Parens(silver.ContPlus(silver.ContCat(x.Text("$FVF.loc_"), x.Text(t.Field())), inner))
+		return x.Parens(silver.ContPlus(prefix, inner))
 
 	case *PermLookup:
 		return x.Parens(silver.ContPlus(silver.ContPlus(silver.ContCat(x.Text("$FVF.perm_"), x.Text(t.Field())), x.Render3(t.Pm())), x.Render3(t.At())))
@@ -482,13 +487,15 @@ func (x *TermToSMTLib2Converter) Render3(term Term) silver.Cont {
 		return x.Parens(silver.ContPlus(x.Text("$Hp.maskGood"), x.Render3(t.Mask())))
 
 	case *GoodFieldMask:
+		mask, upper := t.Mask(), t.Upper()
+		prefix := silver.ContPlus(x.Text("$Hp.maskGoodField"), x.Render3(mask))
 		var b silver.Cont
-		if t.Upper() {
+		if upper {
 			b = x.Text("true")
 		} else {
 			b = x.Text("false")
 		}
-		return x.Parens(silver.ContPlus(silver.ContPlus(x.Text("$Hp.maskGoodField"), x.Render3(t.Mask())), b))
+		return x.Parens(silver.ContPlus(prefix, b))
 
 	case *DummyHeap:
 		return silver.ContCat(x.Text("$Hp.default_"), x.renderHeapType(t.Sort()))
@@ -559,11 +566,13 @@ func (x *TermToSMTLib2Converter) Render3(term Term) silver.Cont {
 		return x.Parens(silver.ContPlus(x.Text("distinct"), x.Ssep(ds, x.Space())))
 
 	case *Let:
+		bindings, body := t.Bindings(), t.Body()
 		docBindings := []silver.Cont{}
-		for _, p := range t.Bindings().Entries() {
+		for _, p := range bindings.Entries() {
 			docBindings = append(docBindings, x.Parens(silver.ContPlus(x.Render3(p.F1), x.Render3(p.F2))))
 		}
-		return x.Parens(silver.ContPlus(silver.ContPlus(x.Text("let"), x.Parens(x.Ssep(docBindings, x.Space()))), x.Render3(t.Body())))
+		docBindingsSep := x.Ssep(docBindings, x.Space())
+		return x.Parens(silver.ContPlus(silver.ContPlus(x.Text("let"), x.Parens(docBindingsSep)), x.Render3(body)))
 
 	case *MagicWandSnapshot:
 		return x.Render3(t.Mwsf())
@@ -596,19 +605,21 @@ func (x *TermToSMTLib2Converter) RenderBinaryOp2(op string, left silver.Cont, ri
 }
 
 func (x *TermToSMTLib2Converter) RenderNAryOp(op string, terms ...Term) silver.Cont {
+	docOp, indent, line := x.Text(op), x.defaultIndent, x.Line2()
 	ds := []silver.Cont{}
 	for _, t := range terms {
 		ds = append(ds, x.Render3(t))
 	}
-	return x.Parens(silver.ContCat(x.Text(op), x.Nest(x.defaultIndent, x.Group(silver.ContCat(x.Line2(), x.Ssep(ds, x.Line2()))))))
+	return x.Parens(silver.ContCat(docOp, x.Nest(indent, x.Group(silver.ContCat(line, x.Ssep(ds, x.Line2()))))))
 }
 
 func (x *TermToSMTLib2Converter) RenderApp(functionName string, args []Term, outSort Sort) silver.Cont {
+	docName := x.Text(x.sanitize(functionName))
 	ds := []silver.Cont{}
 	for _, a := range args {
 		ds = append(ds, x.Render3(a))
 	}
-	docAppNoParens := silver.ContPlus(x.Text(x.sanitize(functionName)), x.Ssep(ds, x.Space()))
+	docAppNoParens := silver.ContPlus(docName, x.Ssep(ds, x.Space()))
 
 	if len(args) > 0 {
 		return x.Parens(docAppNoParens)
@@ -617,11 +628,12 @@ func (x *TermToSMTLib2Converter) RenderApp(functionName string, args []Term, out
 }
 
 func (x *TermToSMTLib2Converter) RenderSMTApp(functionName string, args []Term, outSort Sort) silver.Cont {
+	docName := x.Text(functionName)
 	ds := []silver.Cont{}
 	for _, a := range args {
 		ds = append(ds, x.Render3(a))
 	}
-	docAppNoParens := silver.ContPlus(x.Text(functionName), x.Ssep(ds, x.Space()))
+	docAppNoParens := silver.ContPlus(docName, x.Ssep(ds, x.Space()))
 
 	if len(args) > 0 {
 		return x.Parens(docAppNoParens)
@@ -687,13 +699,15 @@ func (x *TermToSMTLib2Converter) Render6(id Identifier, sanitizeIdentifier bool)
 	case *SimpleIdentifier:
 		repr = i.Name()
 	case *SuffixedIdentifier:
-		repr = x.Render6(i.Prefix(), false) + i.Separator() + i.Suffix()
+		prefix, separator, suffix := i.Prefix(), i.Separator(), i.Suffix()
+		repr = x.Render6(prefix, false) + separator + suffix
 	case *SortBasedIdentifier:
+		template, sorts := i.Template(), i.Sorts()
 		args := []any{}
-		for _, s := range i.Sorts() {
+		for _, s := range sorts {
 			args = append(args, x.Convert2(s))
 		}
-		repr = fmt.Sprintf(i.Template(), args...)
+		repr = fmt.Sprintf(template, args...)
 	default:
 		panic(rt.NewMatchError(id))
 	}
