@@ -36,59 +36,64 @@ func (*FunctionPreconditionTransformerT) Transform(t Term, p *silver.Program) Te
 	case Literal:
 		return TrueObj
 	case *And:
+		ts := x.Ts()
 		return AndObj.Apply(
-			FunctionPreconditionTransformer.Transform(x.Ts()[0], p),
+			FunctionPreconditionTransformer.Transform(ts[0], p),
 			ImpliesObj.Apply(rt.Tuple2[Term, Term]{
-				F1: x.Ts()[0],
-				F2: FunctionPreconditionTransformer.Transform(AndObj.Apply2(x.Ts()[1:]), p),
+				F1: ts[0],
+				F2: FunctionPreconditionTransformer.Transform(AndObj.Apply2(ts[1:]), p),
 			}),
 		)
 	case *Or:
+		ts := x.Ts()
 		return AndObj.Apply(
-			FunctionPreconditionTransformer.Transform(x.Ts()[0], p),
+			FunctionPreconditionTransformer.Transform(ts[0], p),
 			ImpliesObj.Apply(rt.Tuple2[Term, Term]{
-				F1: NotObj.Apply(x.Ts()[0]),
-				F2: FunctionPreconditionTransformer.Transform(OrObj.Apply2(x.Ts()[1:]), p),
+				F1: NotObj.Apply(ts[0]),
+				F2: FunctionPreconditionTransformer.Transform(OrObj.Apply2(ts[1:]), p),
 			}),
 		)
 	case *Implies:
+		t0, t1 := x.P0(), x.P1()
 		return AndObj.Apply(
-			FunctionPreconditionTransformer.Transform(x.P0(), p),
+			FunctionPreconditionTransformer.Transform(t0, p),
 			ImpliesObj.Apply(rt.Tuple2[Term, Term]{
-				F1: x.P0(),
-				F2: FunctionPreconditionTransformer.Transform(x.P1(), p),
+				F1: t0,
+				F2: FunctionPreconditionTransformer.Transform(t1, p),
 			}),
 		)
 	case *Ite:
+		t0, t1, t2 := x.T0(), x.T1(), x.T2()
 		return AndObj.Apply(
-			FunctionPreconditionTransformer.Transform(x.T0(), p),
+			FunctionPreconditionTransformer.Transform(t0, p),
 			IteObj.Apply(rt.Tuple3[Term, Term, Term]{
-				F1: x.T0(),
-				F2: FunctionPreconditionTransformer.Transform(x.T1(), p),
-				F3: FunctionPreconditionTransformer.Transform(x.T2(), p),
+				F1: t0,
+				F2: FunctionPreconditionTransformer.Transform(t1, p),
+				F3: FunctionPreconditionTransformer.Transform(t2, p),
 			}),
 		)
 	case *Let:
-		bindings := x.Bindings()
+		bindings, body := x.Bindings(), x.Body()
 		mapped := []Term{}
 		for _, e := range bindings.Entries() {
 			mapped = append(mapped, FunctionPreconditionTransformer.Transform(e.F2, p))
 		}
 		return AndObj.Apply(
 			AndObj.Apply2(mapped),
-			LetObj.Apply(rt.Tuple2[rt.Map[*Var, Term], Term]{F1: bindings, F2: FunctionPreconditionTransformer.Transform(x.Body(), p)}),
+			LetObj.Apply(rt.Tuple2[rt.Map[*Var, Term], Term]{F1: bindings, F2: FunctionPreconditionTransformer.Transform(body, p)}),
 		)
 	case *Quantification:
-		tBody := FunctionPreconditionTransformer.Transform(x.Body(), p)
+		members := QuantificationObj.Unapply(x).Get()
+		tBody := FunctionPreconditionTransformer.Transform(members.body, p)
 		if rt.Equal(tBody, TrueObj) {
 			return tBody
 		}
 		// We assume well-definedness for *all* possible values even for existential quantifiers
 		// (since that is also what we check).
-		return QuantificationObj.Apply6(Forall, x.Vars(), tBody, x.Triggers(), x.Name(), x.IsGlobal(), x.Weight())
+		return QuantificationObj.Apply6(Forall, members.vars, tBody, members.triggers, members.name, members.isGlobal, members.weight)
 	case *App:
-		if hdf, ok := x.Applicable().(*HeapDepFun); ok {
-			args := x.Args()
+		applicable, args := x.Applicable(), x.Args()
+		if hdf, ok := applicable.(*HeapDepFun); ok {
 			conjuncts := []Term{}
 			for _, a := range args {
 				conjuncts = append(conjuncts, FunctionPreconditionTransformer.Transform(a, p))
