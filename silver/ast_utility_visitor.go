@@ -66,6 +66,34 @@ func (v *VisitorT) VisitWithContextManually[N, C, A any](n N, subs func(N) []N, 
 	}
 }
 
+// VisitWithContextDefined retains Scala's separate isDefinedAt and apply
+// on the same context-created partial function, before visiting children.
+func (v *VisitorT) VisitWithContextDefined[N, C any](n N, subs func(N) []N, c C,
+	f func(C) (func(N) bool, func(N) C)) {
+	defined, apply := f(c)
+	newContext := c
+	if defined(n) {
+		newContext = apply(n)
+	}
+	for _, sub := range subs(n) {
+		v.VisitWithContextDefined(sub, subs, newContext, f)
+	}
+}
+
+// VisitWithContextManuallyDefined uses the original separate guard and
+// application. A defined case owns descent; otherwise recurse unchanged.
+func (v *VisitorT) VisitWithContextManuallyDefined[N, C, A any](n N, subs func(N) []N, c C,
+	f func(C) (func(N) bool, func(N) A)) {
+	defined, apply := f(c)
+	if defined(n) {
+		apply(n)
+	} else {
+		for _, sub := range subs(n) {
+			v.VisitWithContextManuallyDefined(sub, subs, c, f)
+		}
+	}
+}
+
 // Visit2 applies the function `f1` to this node, then visits all subnodes,
 // and finally applies `f2` to this node.
 func (v *VisitorT) Visit2[N, A any](n N, subs func(N) []N, f1 rt.PF[N, A], f2 rt.PF[N, A]) {

@@ -451,8 +451,19 @@ func (o *ConsistencyT) CheckContextDependentConsistency(n Node, p *Program) []*C
 	c := NewConsistency_Context(p, InsideWandStatusObj.No(), false)
 	var s []*ConsistencyError
 
-	Node_VisitWithContext(n, c, func(c *Consistency_Context) rt.PF[Node, *Consistency_Context] {
-		return func(n Node) (*Consistency_Context, bool) {
+	Node_VisitWithContextDefined(n, c, func(c *Consistency_Context) (func(Node) bool, func(Node) *Consistency_Context) {
+		defined := func(n Node) bool {
+			switch x := n.(type) {
+			case *Package, *MagicWand, *FieldAccessPredicate, *PredicateAccessPredicate, *DomainType, *BackendType:
+				return true
+			case *LabelledOld:
+				return x.OldLabel() == LabelledOldObj.LhsOldLabel() && !c.InsideWandStatus().IsInside()
+			case *WildcardPerm:
+				return !c.InsideAccessPredicateStatus()
+			}
+			return false
+		}
+		applyCase := func(n Node) (*Consistency_Context, bool) {
 			switch x := n.(type) {
 			case *Package:
 				locals := rt.Map1(x.ProofScript().ScopedSeqnDeclarations(), func(d Declaration) *LocalVarDecl {
@@ -507,6 +518,13 @@ func (o *ConsistencyT) CheckContextDependentConsistency(n Node, p *Program) []*C
 			}
 			return nil, false
 		}
+		return defined, func(n Node) *Consistency_Context {
+			value, ok := applyCase(n)
+			if !ok {
+				panic(rt.NewMatchError(n))
+			}
+			return value
+		}
 	})
 
 	return s
@@ -536,8 +554,17 @@ func (*ConsistencyT) checkMagicWandProofScript(script Stmt, locals []*LocalVarDe
 func (o *ConsistencyT) checkWandRelatedOldExpressions(n Node, c *Consistency_Context) []*ConsistencyError {
 	var s []*ConsistencyError
 
-	Node_VisitWithContextManually(n, c, func(c *Consistency_Context) rt.PF[Node, struct{}] {
-		return func(n Node) (struct{}, bool) {
+	Node_VisitWithContextManuallyDefined(n, c, func(c *Consistency_Context) (func(Node) bool, func(Node) struct{}) {
+		defined := func(n Node) bool {
+			switch x := n.(type) {
+			case *MagicWand:
+				return true
+			case *LabelledOld:
+				return x.OldLabel() == LabelledOldObj.LhsOldLabel() && !c.InsideWandStatus().IsRight()
+			}
+			return false
+		}
+		applyCase := func(n Node) (struct{}, bool) {
 			switch x := n.(type) {
 			case *MagicWand:
 				s = rt.Concat(s, o.checkWandRelatedOldExpressions(x.Left(), c.withInsideWandStatus(InsideWandStatusObj.Left())))
@@ -550,6 +577,13 @@ func (o *ConsistencyT) checkWandRelatedOldExpressions(n Node, c *Consistency_Con
 				}
 			}
 			return struct{}{}, false
+		}
+		return defined, func(n Node) struct{} {
+			value, ok := applyCase(n)
+			if !ok {
+				panic(rt.NewMatchError(n))
+			}
+			return value
 		}
 	})
 

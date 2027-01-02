@@ -852,8 +852,16 @@ func (x *MagicWand) SubexpressionsToEvaluate(p *Program) []Exp {
 
 	var goFunc func(root Exp, boundVariables rt.Set[*LocalVar])
 	goFunc = func(root Exp, boundVariables rt.Set[*LocalVar]) {
-		Node_VisitWithContextManually(root, boundVariables, func(boundVariables rt.Set[*LocalVar]) rt.PF[Node, struct{}] {
-			return func(n Node) (struct{}, bool) {
+		Node_VisitWithContextManuallyDefined(root, boundVariables, func(boundVariables rt.Set[*LocalVar]) (func(Node) bool, func(Node) struct{}) {
+			defined := func(n Node) bool {
+				switch n.(type) {
+				case *Let, QuantifiedExp:
+					return true
+				}
+				e, ok := n.(Exp)
+				return ok && !Expressions.DependsOnCurrentHeap(e, p, true) && !rt.Exists(boundVariables.ToSeq(), func(v *LocalVar) bool { return e.Contains(v) })
+			}
+			applyCase := func(n Node) (struct{}, bool) {
 				switch v := n.(type) {
 				case *Let:
 					goFunc(v.Exp(), boundVariables)
@@ -876,6 +884,13 @@ func (x *MagicWand) SubexpressionsToEvaluate(p *Program) []Exp {
 					}
 				}
 				return struct{}{}, false
+			}
+			return defined, func(n Node) struct{} {
+				value, ok := applyCase(n)
+				if !ok {
+					panic(rt.NewMatchError(n))
+				}
+				return value
 			}
 		})
 	}

@@ -121,6 +121,16 @@ func Node_VisitWithContextManually[C, A any](self Node, c C, f func(C) rt.PF[Nod
 	Visitor.VisitWithContextManually(self, Nodes.Subnodes, c, f)
 }
 
+// Node_VisitWithContextDefined is the explicit guard/apply context visitor route.
+func Node_VisitWithContextDefined[C any](self Node, c C, f func(C) (func(Node) bool, func(Node) C)) {
+	Visitor.VisitWithContextDefined(self, Nodes.Subnodes, c, f)
+}
+
+// Node_VisitWithContextManuallyDefined preserves original manual descent.
+func Node_VisitWithContextManuallyDefined[C, A any](self Node, c C, f func(C) (func(Node) bool, func(Node) A)) {
+	Visitor.VisitWithContextManuallyDefined(self, Nodes.Subnodes, c, f)
+}
+
 // Node_Visit2: see Visitor.Visit2.
 func Node_Visit2[A any](self Node, f1 rt.PF[Node, A], f2 rt.PF[Node, A]) {
 	Visitor.Visit2(self, Nodes.Subnodes, f1, f2)

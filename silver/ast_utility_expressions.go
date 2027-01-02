@@ -71,8 +71,18 @@ func (o *ExpressionsT) DependsOnCurrentHeap(e Exp, p *Program, treatMagicWandSta
 	depends := false
 	var goFunc func(root Exp, p *Program, inCurrentState bool)
 	goFunc = func(root Exp, p *Program, inCurrentState bool) {
-		Node_VisitWithContextManually(root, inCurrentState, func(currentState bool) rt.PF[Node, struct{}] {
-			return func(n Node) (struct{}, bool) {
+		Node_VisitWithContextManuallyDefined(root, inCurrentState, func(currentState bool) (func(Node) bool, func(Node) struct{}) {
+			defined := func(n Node) bool {
+				if lo, ok := n.(*LabelledOld); ok && lo.OldLabel() == LabelledOldObj.LhsOldLabel() {
+					return true
+				}
+				if _, ok := n.(OldExp); ok {
+					return true
+				}
+				_, ok := n.(Exp)
+				return ok
+			}
+			applyCase := func(n Node) (struct{}, bool) {
 				if lo, ok := n.(*LabelledOld); ok && lo.OldLabel() == LabelledOldObj.LhsOldLabel() {
 					if treatMagicWandStatesAsCurrentStates {
 						goFunc(lo.Exp(), p, true)
@@ -99,6 +109,13 @@ func (o *ExpressionsT) DependsOnCurrentHeap(e Exp, p *Program, treatMagicWandSta
 					}
 				}
 				return struct{}{}, true
+			}
+			return defined, func(n Node) struct{} {
+				value, ok := applyCase(n)
+				if !ok {
+					panic(rt.NewMatchError(n))
+				}
+				return value
 			}
 		})
 	}
