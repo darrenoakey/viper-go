@@ -11,6 +11,7 @@ package silicon
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -35,7 +36,7 @@ func NewLogConfig(isBlackList bool, includeStore bool, includeHeap bool, include
 		includeHeap:    includeHeap,
 		includeOldHeap: includeOldHeap,
 		includePcs:     includePcs,
-		recordConfigs:  recordConfigs,
+		recordConfigs:  slices.Clone(recordConfigs),
 	}
 }
 
@@ -44,11 +45,11 @@ func (c *LogConfig) IncludeStore() bool             { return c.includeStore }
 func (c *LogConfig) IncludeHeap() bool              { return c.includeHeap }
 func (c *LogConfig) IncludeOldHeap() bool           { return c.includeOldHeap }
 func (c *LogConfig) IncludePcs() bool               { return c.includePcs }
-func (c *LogConfig) RecordConfigs() []*RecordConfig { return c.recordConfigs }
+func (c *LogConfig) RecordConfigs() []*RecordConfig { return slices.Clone(c.recordConfigs) }
 
 func (*LogConfig) ProductPrefix() string { return "LogConfig" }
 func (c *LogConfig) ProductElements() []any {
-	return []any{c.isBlackList, c.includeStore, c.includeHeap, c.includeOldHeap, c.includePcs, c.recordConfigs}
+	return []any{c.isBlackList, c.includeStore, c.includeHeap, c.includeOldHeap, c.includePcs, c.RecordConfigs()}
 }
 
 // GetRecordConfig is LogConfig.getRecordConfig.
