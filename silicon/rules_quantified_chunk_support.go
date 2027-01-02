@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -71,8 +72,19 @@ func NewInverseFunctions(condition Term,
 	})
 }
 
+// snapshotInverseFunctionSequences retains original immutable sequence slots,
+// not copies of the terms, variables or inverse functions stored in them.
+func snapshotInverseFunctionSequences(f InverseFunctionsFields) InverseFunctionsFields {
+	f.invertibles = slices.Clone(f.invertibles)
+	f.invertibleExps = chunkSequenceOption(f.invertibleExps)
+	f.additionalArguments = slices.Clone(f.additionalArguments)
+	f.qvarExps = chunkSequenceOption(f.qvarExps)
+	return f
+}
+
 // newInverseFunctionsFrom runs the class body, i.e. computes every derived val.
 func newInverseFunctionsFrom(f InverseFunctionsFields) *InverseFunctions {
+	f = snapshotInverseFunctionSequences(f)
 	x := &InverseFunctions{InverseFunctionsFields: f}
 	x.inverses = f.qvarsToInverses.Values()
 	x.images = f.qvarsToImages.Values()
@@ -82,30 +94,30 @@ func newInverseFunctionsFrom(f InverseFunctionsFields) *InverseFunctions {
 
 // Copy is the copy(...) of the case class.
 func (x *InverseFunctions) Copy(set func(c *InverseFunctionsFields)) *InverseFunctions {
-	c := x.InverseFunctionsFields
+	c := snapshotInverseFunctionSequences(x.InverseFunctionsFields)
 	set(&c)
 	return newInverseFunctionsFrom(c)
 }
 
 func (x *InverseFunctions) Condition() Term                         { return x.condition }
-func (x *InverseFunctions) Invertibles() []Term                     { return x.invertibles }
-func (x *InverseFunctions) InvertibleExps() rt.Option[[]silver.Exp] { return x.invertibleExps }
-func (x *InverseFunctions) AdditionalArguments() []Term             { return x.additionalArguments }
+func (x *InverseFunctions) Invertibles() []Term                     { return slices.Clone(x.invertibles) }
+func (x *InverseFunctions) InvertibleExps() rt.Option[[]silver.Exp] { return chunkSequenceOption(x.invertibleExps) }
+func (x *InverseFunctions) AdditionalArguments() []Term             { return slices.Clone(x.additionalArguments) }
 func (x *InverseFunctions) AxiomInversesOfInvertibles() *Quantification {
 	return x.axiomInversesOfInvertibles
 }
 func (x *InverseFunctions) AxiomInvertiblesOfInverses() *Quantification {
 	return x.axiomInvertiblesOfInverses
 }
-func (x *InverseFunctions) QvarExps() rt.Option[[]*silver.LocalVarDecl] { return x.qvarExps }
+func (x *InverseFunctions) QvarExps() rt.Option[[]*silver.LocalVarDecl] { return chunkSequenceOption(x.qvarExps) }
 func (x *InverseFunctions) QvarsToInverses() rt.Map[*Var, Function]     { return x.qvarsToInverses }
 func (x *InverseFunctions) QvarsToImages() rt.Map[*Var, Function]       { return x.qvarsToImages }
 
-func (x *InverseFunctions) Inverses() []Function { return x.inverses }
+func (x *InverseFunctions) Inverses() []Function { return slices.Clone(x.inverses) }
 
-func (x *InverseFunctions) Images() []Function { return x.images }
+func (x *InverseFunctions) Images() []Function { return slices.Clone(x.images) }
 
-func (x *InverseFunctions) DefinitionalAxioms() []*Quantification { return x.definitionalAxioms }
+func (x *InverseFunctions) DefinitionalAxioms() []*Quantification { return slices.Clone(x.definitionalAxioms) }
 
 // InversesOf: def inversesOf(argument: Term): Seq[App]
 func (x *InverseFunctions) InversesOf(argument Term) []*App {
@@ -169,8 +181,9 @@ func (x *InverseFunctions) Substitute(terms rt.Map[Term, Term]) *InverseFunction
 // ProductPrefix / ProductElements of the case class.
 func (*InverseFunctions) ProductPrefix() string { return "InverseFunctions" }
 func (x *InverseFunctions) ProductElements() []any {
-	return []any{x.condition, x.invertibles, x.invertibleExps, x.additionalArguments, x.axiomInversesOfInvertibles,
-		x.axiomInvertiblesOfInverses, x.qvarExps, x.qvarsToInverses, x.qvarsToImages}
+	f := snapshotInverseFunctionSequences(x.InverseFunctionsFields)
+	return []any{f.condition, f.invertibles, f.invertibleExps, f.additionalArguments, f.axiomInversesOfInvertibles,
+		f.axiomInvertiblesOfInverses, f.qvarExps, f.qvarsToInverses, f.qvarsToImages}
 }
 
 // SnapshotMapDefinition is a case class.
@@ -187,14 +200,14 @@ func NewSnapshotMapDefinition(resource silver.Resource,
 	valueDefinitions []Term,
 	domainDefinitions []Term) *SnapshotMapDefinition {
 
-	return &SnapshotMapDefinition{resource: resource, sm: sm, valueDefinitions: valueDefinitions,
-		domainDefinitions: domainDefinitions}
+	return &SnapshotMapDefinition{resource: resource, sm: sm, valueDefinitions: slices.Clone(valueDefinitions),
+		domainDefinitions: slices.Clone(domainDefinitions)}
 }
 
 func (x *SnapshotMapDefinition) Resource() silver.Resource { return x.resource }
 func (x *SnapshotMapDefinition) Sm() Term                  { return x.sm }
-func (x *SnapshotMapDefinition) ValueDefinitions() []Term  { return x.valueDefinitions }
-func (x *SnapshotMapDefinition) DomainDefinitions() []Term { return x.domainDefinitions }
+func (x *SnapshotMapDefinition) ValueDefinitions() []Term  { return slices.Clone(x.valueDefinitions) }
+func (x *SnapshotMapDefinition) DomainDefinitions() []Term { return slices.Clone(x.domainDefinitions) }
 
 // String: override lazy val toString
 func (x *SnapshotMapDefinition) String() string {
@@ -208,7 +221,7 @@ func (x *SnapshotMapDefinition) String() string {
 // ProductPrefix / ProductElements of the case class.
 func (*SnapshotMapDefinition) ProductPrefix() string { return "SnapshotMapDefinition" }
 func (x *SnapshotMapDefinition) ProductElements() []any {
-	return []any{x.resource, x.sm, x.valueDefinitions, x.domainDefinitions}
+	return []any{x.resource, x.sm, slices.Clone(x.valueDefinitions), slices.Clone(x.domainDefinitions)}
 }
 
 // PermMapDefinition is a case class.
@@ -219,17 +232,17 @@ type PermMapDefinition struct {
 }
 
 func NewPermMapDefinition(resource silver.Resource, pm Term, valueDefinitions []Term) *PermMapDefinition {
-	return &PermMapDefinition{resource: resource, pm: pm, valueDefinitions: valueDefinitions}
+	return &PermMapDefinition{resource: resource, pm: pm, valueDefinitions: slices.Clone(valueDefinitions)}
 }
 
 func (x *PermMapDefinition) Resource() silver.Resource { return x.resource }
 func (x *PermMapDefinition) Pm() Term                  { return x.pm }
-func (x *PermMapDefinition) ValueDefinitions() []Term  { return x.valueDefinitions }
+func (x *PermMapDefinition) ValueDefinitions() []Term  { return slices.Clone(x.valueDefinitions) }
 
 // ProductPrefix / ProductElements of the case class.
 func (*PermMapDefinition) ProductPrefix() string { return "PermMapDefinition" }
 func (x *PermMapDefinition) ProductElements() []any {
-	return []any{x.resource, x.pm, x.valueDefinitions}
+	return []any{x.resource, x.pm, slices.Clone(x.valueDefinitions)}
 }
 
 type QuantifiedChunkSupport interface {
