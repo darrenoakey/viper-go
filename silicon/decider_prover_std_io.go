@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -143,9 +144,9 @@ func (b *ProverStdIOBase) ProverPath() *rt.Path { return b.proverPath }
 
 func (b *ProverStdIOBase) SetProverPath(p *rt.Path) { b.proverPath = p }
 
-func (b *ProverStdIOBase) AllDecls() []Decl { return b.allDecls }
+func (b *ProverStdIOBase) AllDecls() []Decl { return slices.Clone(b.allDecls) }
 
-func (b *ProverStdIOBase) AllEmits() []string { return b.allEmits }
+func (b *ProverStdIOBase) AllEmits() []string { return slices.Clone(b.allEmits) }
 
 func (b *ProverStdIOBase) readLineFromInput() string {
 	line, ok := proverStdIOReadLine(b.input)
@@ -340,7 +341,7 @@ func (b *ProverStdIOBase) Emit(content string) {
 	b.ReadSuccess()
 }
 
-func (b *ProverStdIOBase) GetAllEmits() []string { return b.allEmits }
+func (b *ProverStdIOBase) GetAllEmits() []string { return slices.Clone(b.allEmits) }
 
 func (b *ProverStdIOBase) SetOption(name string, value string) string {
 	self := b.Self().(ProverStdIO)
@@ -740,7 +741,7 @@ func (b *ProverStdIOBase) ClearLastAssert() {
 	b.lastModel = nil
 }
 
-func (b *ProverStdIOBase) GetAllDecls() []Decl { return b.allDecls }
+func (b *ProverStdIOBase) GetAllDecls() []Decl { return slices.Clone(b.allDecls) }
 
 // proverStdIOBufferedReader is java.io.BufferedReader as far as readLine is concerned.
 type proverStdIOBufferedReader struct {

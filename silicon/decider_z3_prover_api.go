@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"math/rand"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -205,8 +206,8 @@ func (x *Z3ProverAPI) EmittedFuncs() *rt.MutSet[*z3.FuncDecl] { return x.emitted
 
 // EmittedFuncSymbols is the val emittedFuncSymbols.
 func (x *Z3ProverAPI) EmittedFuncSymbols() *rt.Buffer[z3.Symbol] { return x.emittedFuncSymbols }
-func (x *Z3ProverAPI) AllDecls() []Decl                          { return x.allDecls }
-func (x *Z3ProverAPI) SetAllDecls(v []Decl)                      { x.allDecls = v }
+func (x *Z3ProverAPI) AllDecls() []Decl                          { return slices.Clone(x.allDecls) }
+func (x *Z3ProverAPI) SetAllDecls(v []Decl)                      { x.allDecls = slices.Clone(v) }
 func (x *Z3ProverAPI) ExpandMacros() bool                        { return x.expandMacros }
 
 func (x *Z3ProverAPI) Version() *Version {
@@ -650,7 +651,7 @@ func (x *Z3ProverAPI) Declare(decl Decl) {
 	}
 }
 
-func (x *Z3ProverAPI) GetAllDecls() []Decl { return x.allDecls }
+func (x *Z3ProverAPI) GetAllDecls() []Decl { return slices.Clone(x.allDecls) }
 
 func (x *Z3ProverAPI) GetModel() *silver.Model {
 	entries := rt.EmptyMap[string, silver.ModelEntry]()
