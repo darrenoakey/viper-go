@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"math/big"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -65,14 +66,14 @@ func (*RawCounterexampleBase) Is_RawCounterexample() {}
 
 // AllCollections is the lazy val allCollections = allSequences ++ allSets ++ allMultisets ++ allMaps.
 func (b *RawCounterexampleBase) AllCollections() []*CECollection {
-	return b.allCollections.Get(func() []*CECollection {
+	return slices.Clone(b.allCollections.Get(func() []*CECollection {
 		s := b.Self().(RawCounterexample)
 		out := append([]*CECollection{}, s.AllSequences()...)
 		out = append(out, s.AllSets()...)
 		out = append(out, s.AllMultisets()...)
 		out = append(out, s.AllMaps()...)
 		return out
-	})
+	}))
 }
 
 // ResolvedCounterexample is the resolved counterexample trait.
@@ -114,10 +115,10 @@ func (b *ResolvedCounterexampleBase) HeapMap() rt.Map[string, *HeapCounterexampl
 // DomainsAndFunctions is the lazy val domainsAndFunctions = domainEntries ++ functionEntries.
 // The Scala element type is the common supertype of BasicDomainEntry and BasicFunctionEntry, rendered as any.
 func (b *ResolvedCounterexampleBase) DomainsAndFunctions() []any {
-	return b.domainsAndFunctions.Get(func() []any {
+	return slices.Clone(b.domainsAndFunctions.Get(func() []any {
 		s := b.Self().(ResolvedCounterexample)
 		return rt.Concat(rt.Up[any](s.DomainEntries()), rt.Up[any](s.FunctionEntries()))
-	})
+	}))
 }
 
 // CounterexampleValueT is the object CounterexampleValue: helper for turning a backend value string
@@ -280,10 +281,10 @@ type StoreCounterexample struct {
 }
 
 func NewStoreCounterexample(storeEntries []*StoreEntry) *StoreCounterexample {
-	return &StoreCounterexample{storeEntries: storeEntries}
+	return &StoreCounterexample{storeEntries: slices.Clone(storeEntries)}
 }
 
-func (s *StoreCounterexample) StoreEntries() []*StoreEntry { return s.storeEntries }
+func (s *StoreCounterexample) StoreEntries() []*StoreEntry { return slices.Clone(s.storeEntries) }
 
 func (s *StoreCounterexample) String() string {
 	return s.str.Get(func() string {
@@ -308,7 +309,7 @@ func (s *StoreCounterexample) AsMap() rt.Map[string, Exp] {
 
 func (*StoreCounterexample) ProductPrefix() string { return "StoreCounterexample" }
 func (s *StoreCounterexample) ProductElements() []any {
-	return []any{s.storeEntries}
+	return []any{slices.Clone(s.storeEntries)}
 }
 
 // StoreEntry is a local (store) variable together with its value.
@@ -344,6 +345,7 @@ type HeapCounterexample struct {
 }
 
 func NewHeapCounterexample(heapEntries []rt.Tuple2[Resource, ResolvedHeapEntry]) *HeapCounterexample {
+	heapEntries = slices.Clone(heapEntries)
 	h := &HeapCounterexample{heapEntries: heapEntries}
 	h.finalString = ""
 	h.containsQP = false
@@ -375,7 +377,7 @@ func (h *HeapCounterexample) ContainsQP() bool { return h.containsQP }
 func (h *HeapCounterexample) SetContainsQP(v bool) { h.containsQP = v }
 
 func (h *HeapCounterexample) HeapEntries() []rt.Tuple2[Resource, ResolvedHeapEntry] {
-	return h.heapEntries
+	return slices.Clone(h.heapEntries)
 }
 
 func (h *HeapCounterexample) String() string {
@@ -383,7 +385,7 @@ func (h *HeapCounterexample) String() string {
 }
 func (*HeapCounterexample) ProductPrefix() string { return "HeapCounterexample" }
 func (h *HeapCounterexample) ProductElements() []any {
-	return []any{h.heapEntries}
+	return []any{slices.Clone(h.heapEntries)}
 }
 
 // ResolvedHeapEntry is a resolved heap entry.
@@ -440,13 +442,13 @@ type PredResolvedEntry struct {
 }
 
 func NewPredResolvedEntry(name string, args []Exp, perm rt.Option[*Rational], insidePredicate rt.Option[rt.Map[Exp, ModelEntry]], het HeapEntryType) *PredResolvedEntry {
-	return &PredResolvedEntry{name: name, args: args, perm: perm, insidePredicate: insidePredicate, het: het}
+	return &PredResolvedEntry{name: name, args: slices.Clone(args), perm: perm, insidePredicate: insidePredicate, het: het}
 }
 
 func (*PredResolvedEntry) Is_ResolvedHeapEntry()        {}
 func (e *PredResolvedEntry) EntryType() HeapEntryType   { return e.het }
 func (e *PredResolvedEntry) Name() string               { return e.name }
-func (e *PredResolvedEntry) Args() []Exp                { return e.args }
+func (e *PredResolvedEntry) Args() []Exp                { return slices.Clone(e.args) }
 func (e *PredResolvedEntry) Perm() rt.Option[*Rational] { return e.perm }
 func (e *PredResolvedEntry) InsidePredicate() rt.Option[rt.Map[Exp, ModelEntry]] {
 	return e.insidePredicate
@@ -467,7 +469,7 @@ func (e *PredResolvedEntry) String() string {
 }
 func (*PredResolvedEntry) ProductPrefix() string { return "PredResolvedEntry" }
 func (e *PredResolvedEntry) ProductElements() []any {
-	return []any{e.name, e.args, e.perm, e.insidePredicate, e.het}
+	return []any{e.name, slices.Clone(e.args), e.perm, e.insidePredicate, e.het}
 }
 
 // WandResolvedEntry is a resolved magic-wand heap entry.
@@ -626,11 +628,11 @@ type RawHeapEntry struct {
 }
 
 func NewRawHeapEntry(reference []string, field []string, valueID string, perm rt.Option[*Rational], het HeapEntryType, insidePredicate rt.Option[rt.Map[Exp, ModelEntry]]) *RawHeapEntry {
-	return &RawHeapEntry{reference: reference, field: field, valueID: valueID, perm: perm, het: het, insidePredicate: insidePredicate}
+	return &RawHeapEntry{reference: slices.Clone(reference), field: slices.Clone(field), valueID: valueID, perm: perm, het: het, insidePredicate: insidePredicate}
 }
 
-func (e *RawHeapEntry) Reference() []string        { return e.reference }
-func (e *RawHeapEntry) Field() []string            { return e.field }
+func (e *RawHeapEntry) Reference() []string        { return slices.Clone(e.reference) }
+func (e *RawHeapEntry) Field() []string            { return slices.Clone(e.field) }
 func (e *RawHeapEntry) ValueID() string            { return e.valueID }
 func (e *RawHeapEntry) Perm() rt.Option[*Rational] { return e.perm }
 func (e *RawHeapEntry) Het() HeapEntryType         { return e.het }
@@ -658,7 +660,7 @@ func (e *RawHeapEntry) String() string {
 }
 func (*RawHeapEntry) ProductPrefix() string { return "RawHeapEntry" }
 func (e *RawHeapEntry) ProductElements() []any {
-	return []any{e.reference, e.field, e.valueID, e.perm, e.het, e.insidePredicate}
+	return []any{slices.Clone(e.reference), slices.Clone(e.field), e.valueID, e.perm, e.het, e.insidePredicate}
 }
 
 // BasicDomainEntry is a domain entry of a counterexample.
@@ -671,14 +673,14 @@ type BasicDomainEntry struct {
 }
 
 func NewBasicDomainEntry(name string, types []Type, functions []*BasicFunctionEntry) *BasicDomainEntry {
-	d := &BasicDomainEntry{name: name, types: types, functions: functions}
+	d := &BasicDomainEntry{name: name, types: slices.Clone(types), functions: slices.Clone(functions)}
 	d.valueName = name + d.printTypes()
 	return d
 }
 
 func (d *BasicDomainEntry) Name() string                     { return d.name }
-func (d *BasicDomainEntry) Types() []Type                    { return d.types }
-func (d *BasicDomainEntry) Functions() []*BasicFunctionEntry { return d.functions }
+func (d *BasicDomainEntry) Types() []Type                    { return slices.Clone(d.types) }
+func (d *BasicDomainEntry) Functions() []*BasicFunctionEntry { return slices.Clone(d.functions) }
 func (d *BasicDomainEntry) ValueName() string                { return d.valueName }
 
 func (d *BasicDomainEntry) String() string {
@@ -713,7 +715,7 @@ func (d *BasicDomainEntry) printType(t Type) string {
 
 func (*BasicDomainEntry) ProductPrefix() string { return "BasicDomainEntry" }
 func (d *BasicDomainEntry) ProductElements() []any {
-	return []any{d.name, d.types, d.functions}
+	return []any{d.name, slices.Clone(d.types), slices.Clone(d.functions)}
 }
 
 // BasicFunctionEntry is a function entry of a counterexample.
@@ -727,11 +729,11 @@ type BasicFunctionEntry struct {
 }
 
 func NewBasicFunctionEntry(fname string, argtypes []Type, returnType Type, options rt.Map[[]string, string], def string) *BasicFunctionEntry {
-	return &BasicFunctionEntry{fname: fname, argtypes: argtypes, returnType: returnType, options: options, def: def}
+	return &BasicFunctionEntry{fname: fname, argtypes: slices.Clone(argtypes), returnType: returnType, options: options, def: def}
 }
 
 func (f *BasicFunctionEntry) Fname() string                     { return f.fname }
-func (f *BasicFunctionEntry) Argtypes() []Type                  { return f.argtypes }
+func (f *BasicFunctionEntry) Argtypes() []Type                  { return slices.Clone(f.argtypes) }
 func (f *BasicFunctionEntry) ReturnType() Type                  { return f.returnType }
 func (f *BasicFunctionEntry) Options() rt.Map[[]string, string] { return f.options }
 func (f *BasicFunctionEntry) Default() string                   { return f.def }
@@ -755,7 +757,7 @@ func (f *BasicFunctionEntry) String() string {
 }
 func (*BasicFunctionEntry) ProductPrefix() string { return "BasicFunctionEntry" }
 func (f *BasicFunctionEntry) ProductElements() []any {
-	return []any{f.fname, f.argtypes, f.returnType, f.options, f.def}
+	return []any{f.fname, slices.Clone(f.argtypes), f.returnType, f.options, f.def}
 }
 
 // HeapEntryType is the sealed trait of heap entry types.
