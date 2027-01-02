@@ -8,7 +8,11 @@
 
 package server
 
-import "github.com/darrenoakey/viper-go/rt"
+import (
+	"slices"
+
+	"github.com/darrenoakey/viper-go/rt"
+)
 
 // A trait for PAst nodes which should be given semantic (dynamic) highlighting in the IDE.
 type HasSemanticHighlights interface {
@@ -23,7 +27,7 @@ type SemanticHighlight struct {
 }
 
 func NewSemanticHighlight(pos *RangePosition, tokenType *rt.EnumValue, tokenModifier []*rt.EnumValue) *SemanticHighlight {
-	x := &SemanticHighlight{pos: pos, tokenType: tokenType, tokenModifier: tokenModifier}
+	x := &SemanticHighlight{pos: pos, tokenType: tokenType, tokenModifier: slices.Clone(tokenModifier)}
 	return x
 }
 // NewSemanticHighlightDefault applies the original empty modifier sequence.
@@ -33,12 +37,12 @@ func NewSemanticHighlightDefault(pos *RangePosition, tokenType *rt.EnumValue) *S
 
 func (x *SemanticHighlight) Pos() *RangePosition            { return x.pos }
 func (x *SemanticHighlight) TokenType() *rt.EnumValue       { return x.tokenType }
-func (x *SemanticHighlight) TokenModifier() []*rt.EnumValue { return x.tokenModifier }
+func (x *SemanticHighlight) TokenModifier() []*rt.EnumValue { return slices.Clone(x.tokenModifier) }
 func (*SemanticHighlight) Is_HasRangePositions()            {}
 func (*SemanticHighlight) Is_BelongsToFile()                {}
 func (*SemanticHighlight) ProductPrefix() string            { return "SemanticHighlight" }
 func (x *SemanticHighlight) ProductElements() []any {
-	return []any{x.pos, x.tokenType, x.tokenModifier}
+	return []any{x.pos, x.tokenType, slices.Clone(x.tokenModifier)}
 }
 func (x *SemanticHighlight) RangePositions() []*RangePosition { return []*RangePosition{x.pos} }
 func (x *SemanticHighlight) File() *rt.Path {
