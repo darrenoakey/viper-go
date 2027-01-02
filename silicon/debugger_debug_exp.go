@@ -100,8 +100,16 @@ func (b *DebugAssumptionNodeBase) GetNodeWithId(soughtId int, visited debugNodeS
 	return rt.None[AnyDebugNode]()
 }
 
+// debugIndentTabs represents the original Scala StringOps.* on one tab.
+func debugIndentTabs(count int32) string {
+	if count <= 0 {
+		return ""
+	}
+	return strings.Repeat("\t", int(count))
+}
+
 func (b *DebugAssumptionNodeBase) String2(currDepth int, maxDepth int, config *DebugPrintConfiguration) string {
-	return strings.Repeat("\t", currDepth) + "\t[" + strconv.Itoa(b.id) + "] " + b.this().Display(config)
+	return debugIndentTabs(int32(currDepth)) + "\t[" + strconv.Itoa(b.id) + "] " + b.this().Display(config)
 }
 
 func (b *DebugAssumptionNodeBase) String3(config *DebugPrintConfiguration) string {
@@ -210,18 +218,19 @@ func (b *DebugGroupNodeBase) childrenToString(currDepth int, maxDepth int, confi
 		return ""
 	}
 	if maxDepth <= currDepth {
-		return "\n" + strings.Repeat("\t", currDepth+2) + "[...]"
+		return "\n" + debugIndentTabs(int32(currDepth) + 2) + "[...]"
 	}
 	resBuilder := &strings.Builder{}
 	childrenToPrint := printableChildren
-	if config.NChildrenToShow() > 0 && config.NChildrenToShow() < len(printableChildren) {
-		childrenToPrint = printableChildren[:config.NChildrenToShow()]
+	if config.NChildrenToShow() > 0 {
+		n := config.NChildrenToShow()
+		childrenToPrint = printableChildren[:max(0, min(n, len(printableChildren)))]
 	}
 	for _, de := range childrenToPrint {
-		resBuilder.WriteString("\n" + de.String2(currDepth+1, maxDepth, config))
+		resBuilder.WriteString("\n" + de.String2(int(int32(currDepth)+1), maxDepth, config))
 	}
 	if len(childrenToPrint) < len(printableChildren) {
-		resBuilder.WriteString("\n\t" + strings.Repeat("\t", currDepth+1) + "[...]")
+		resBuilder.WriteString("\n\t" + debugIndentTabs(int32(currDepth) + 1) + "[...]")
 	}
 	return resBuilder.String()
 }
@@ -231,9 +240,9 @@ func (b *DebugGroupNodeBase) String2(currDepth int, maxDepth int, config *DebugP
 	if this.IsInternal() && !config.IsPrintInternalEnabled() {
 		return ""
 	}
+	header := "\t" + debugIndentTabs(int32(currDepth)) + "[" + strconv.Itoa(b.id) + "] " + this.HeaderString(config)
 	m := max(maxDepth, config.NodeToHierarchyLevelMap().GetOrElse(b.id, func() int { return 0 }))
-	return "\t" + strings.Repeat("\t", currDepth) + "[" + strconv.Itoa(b.id) + "] " + this.HeaderString(config) +
-		b.childrenToString(currDepth, m, config)
+	return header + b.childrenToString(currDepth, m, config)
 }
 
 func (b *DebugGroupNodeBase) String3(config *DebugPrintConfiguration) string {
