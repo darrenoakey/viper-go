@@ -82,14 +82,20 @@ func (x *ARPPlugin) BeforeVerify(input *Program) *Program {
 		return input
 	}
 
-	usedNames := rt.SetOf(Node_DeepCollect(input, func(n Node) (string, bool) {
+	usedNames := rt.SetOf(Node_DeepCollectDefined(input, func(n Node) bool {
+		switch n.(type) {
+		case Declaration, *LocalVar:
+			return true
+		}
+		return false
+	}, func(n Node) string {
 		switch v := n.(type) {
 		case Declaration:
-			return v.Name(), true
+			return v.Name()
 		case *LocalVar:
-			return v.Name(), true
+			return v.Name()
 		}
-		return "", false
+		panic(rt.NewMatchError(n))
 	})...)
 	names := NewFreshNames(usedNames)
 
@@ -134,17 +140,27 @@ func (x *ARPPlugin) checkSupported(input *Program) {
 		x.ReportError(NewConsistencyError(fmt.Sprintf("Unsupported use of abstract read permission rd: %s", msg), r.Pos()))
 	}
 	rdIn := func(n Node) []*RdPerm {
-		return Node_DeepCollect(n, func(node Node) (*RdPerm, bool) {
-			r, ok := node.(*RdPerm)
-			return r, ok
+		return Node_DeepCollectDefined(n, func(node Node) bool {
+			_, ok := node.(*RdPerm)
+			return ok
+		}, func(node Node) *RdPerm {
+			if r, ok := node.(*RdPerm); ok {
+				return r
+			}
+			panic(rt.NewMatchError(node))
 		})
 	}
 	for _, member := range input.Members() {
 		if m, ok := member.(*Method); ok {
 			// rd inside magic wands (also in package and apply statements)
-			for _, w := range Node_DeepCollect(m, func(node Node) (*MagicWand, bool) {
-				wand, ok := node.(*MagicWand)
-				return wand, ok
+			for _, w := range Node_DeepCollectDefined(m, func(node Node) bool {
+				_, ok := node.(*MagicWand)
+				return ok
+			}, func(node Node) *MagicWand {
+				if wand, ok := node.(*MagicWand); ok {
+					return wand
+				}
+				panic(rt.NewMatchError(node))
 			}) {
 				for _, r := range rdIn(w) {
 					report(r, "rd cannot be used inside magic wands.")
@@ -293,11 +309,14 @@ func (x *ARPPlugin) transformBody(input *Program, body *Seqn, rd rt.Option[*Loca
 				callRd := NewLocalVar(names.Fresh(fmt.Sprintf("%s_call_rd", v.MethodName())), Perm, v.Pos(), NoInfo, NoTrafos)
 				scope := rt.SetOf[string]()
 				for _, a := range v.Args() {
-					for _, name := range Node_DeepCollect(a, func(n Node) (string, bool) {
+					for _, name := range Node_DeepCollectDefined(a, func(n Node) bool {
+						_, ok := n.(*LocalVar)
+						return ok
+					}, func(n Node) string {
 						if lv, ok := n.(*LocalVar); ok {
-							return lv.Name(), true
+							return lv.Name()
 						}
-						return "", false
+						panic(rt.NewMatchError(n))
 					}) {
 						scope = scope.Plus(name)
 					}

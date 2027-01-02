@@ -612,12 +612,15 @@ func (x *SIFExtendedTransformerBase) TranslateDomain(d *Domain) *Domain {
 func (x *SIFExtendedTransformerBase) lastTerminates(es []Exp) rt.Option[*SIFTerminatesExp] {
 	terminates := rt.None[*SIFTerminatesExp]()
 	for _, e := range es {
-		Node_Visit(e, func(n Node) (struct{}, bool) {
-			t, ok := n.(*SIFTerminatesExp)
-			if ok {
+		Node_VisitDefined(e, func(n Node) bool {
+			_, ok := n.(*SIFTerminatesExp)
+			return ok
+		}, func(n Node) struct{} {
+			if t, ok := n.(*SIFTerminatesExp); ok {
 				terminates = rt.Some(t)
+				return struct{}{}
 			}
-			return struct{}{}, ok
+			panic(rt.NewMatchError(n))
 		})
 	}
 	return terminates
@@ -901,12 +904,16 @@ func (x *SIFExtendedTransformerBase) IsObligationVar(v *LocalVarDecl) bool {
 
 func (x *SIFExtendedTransformerBase) ObligationVars(m *Method) []string {
 	t := x.me()
-	return Node_DeepCollect(m, func(n Node) (string, bool) {
+	decls := Node_DeepCollectDefined(m, func(n Node) bool {
+		d, ok := n.(*LocalVarDecl)
+		return ok && t.IsObligationVar(d)
+	}, func(n Node) *LocalVarDecl {
 		if d, ok := n.(*LocalVarDecl); ok && t.IsObligationVar(d) {
-			return d.Name(), true
+			return d
 		}
-		return "", false
+		panic(rt.NewMatchError(n))
 	})
+	return rt.Map1(decls, (*LocalVarDecl).Name)
 }
 
 // CreateControlFlowVars identifies all targets of gotos and whether returns,breaks, continsues, raises, and try catch exists
@@ -927,7 +934,13 @@ func (x *SIFExtendedTransformerBase) CreateControlFlowVars(methodBody *Seqn) *Me
 		return NewMethodControlFlowVars(true, true, true, true, labels)
 	}
 	hasRet, hasBreak, hasCont, hasExcept := false, false, false, false
-	Node_Visit(methodBody, func(n Node) (struct{}, bool) {
+	Node_VisitDefined(methodBody, func(n Node) bool {
+		switch n.(type) {
+		case *SIFReturnStmt, *SIFBreakStmt, *SIFContinueStmt, *SIFRaiseStmt, *SIFTryCatchStmt:
+			return true
+		}
+		return false
+	}, func(n Node) struct{} {
 		switch n.(type) {
 		case *SIFReturnStmt:
 			hasRet = true
@@ -938,9 +951,9 @@ func (x *SIFExtendedTransformerBase) CreateControlFlowVars(methodBody *Seqn) *Me
 		case *SIFRaiseStmt, *SIFTryCatchStmt:
 			hasExcept = true
 		default:
-			return struct{}{}, false
+			panic(rt.NewMatchError(n))
 		}
-		return struct{}{}, true
+		return struct{}{}
 	})
 	if labels.NonEmpty() && (hasRet || hasBreak || hasCont || hasExcept) {
 		panic(rt.NewIllegalArgumentException(""))
@@ -1189,13 +1202,19 @@ func (x *SIFExtendedTransformerBase) translateWhileStmt(w *While, ctx *Translati
 
 	// check if we need to do a reconstruction of this loop (iff it has ret/break/except stmt or we don't optimize)
 	recNeeded := !ConfigObj.OptimizeControlFlow()
-	Node_Visit(w.Body(), func(n Node) (struct{}, bool) {
+	Node_VisitDefined(w.Body(), func(n Node) bool {
+		switch n.(type) {
+		case *SIFReturnStmt, *SIFBreakStmt, *SIFRaiseStmt, *SIFTryCatchStmt:
+			return true
+		}
+		return false
+	}, func(n Node) struct{} {
 		switch n.(type) {
 		case *SIFReturnStmt, *SIFBreakStmt, *SIFRaiseStmt, *SIFTryCatchStmt:
 			recNeeded = true
-			return struct{}{}, true
+			return struct{}{}
 		}
-		return struct{}{}, false
+		panic(rt.NewMatchError(n))
 	})
 
 	var newVarDecls []*LocalVarDecl
