@@ -45,7 +45,7 @@ type ViperConfig struct {
 // NewViperConfig declares the options. The arguments of ScallopConf.Opt are, in the order of the original parameters:
 // name, short, descr, default, validate, required, argName, hidden, noshort, group and the implicit converter.
 func NewViperConfig(args []string) *ViperConfig {
-	c := &ViperConfig{ScallopConf: scallop.NewScallopConf(args)}
+	c := &ViperConfig{ScallopConf: scallop.NewScallopConf(slices.Clone(args))}
 
 	c.logging_levels = []string{"ALL", "TRACE", "DEBUG", "INFO", "WARN", "ERROR", "OFF"}
 
