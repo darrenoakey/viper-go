@@ -11,6 +11,7 @@ package silicon
 import (
 	"fmt"
 	"reflect"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
@@ -54,7 +55,7 @@ func (x *CfgSupporterT) Analyze(program *silver.Program) {
 	panic(rt.NewNotImplementedError("an implementation is missing"))
 }
 
-func (x *CfgSupporterT) Units() []*silver.SilverCfg { return x.units_ }
+func (x *CfgSupporterT) Units() []*silver.SilverCfg { return slices.Clone(x.units_) }
 
 func (x *CfgSupporterT) Verify(sInit *State, cfg *silver.SilverCfg) []VerificationResult {
 	v := x.verifier

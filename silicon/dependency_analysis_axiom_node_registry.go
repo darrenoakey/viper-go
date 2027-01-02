@@ -9,6 +9,7 @@
 package silicon
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/darrenoakey/viper-go/rt"
@@ -32,7 +33,7 @@ type AxiomNodes struct {
 
 func newAxiomNodes(nodes []*AxiomAssumptionNode, idsByMergeInfo rt.Map[silver.DependencyAnalysisMergeInfo, rt.Set[int]],
 	removableInternalIds rt.Set[int]) *AxiomNodes {
-	return &AxiomNodes{nodes: nodes, idsByMergeInfo: idsByMergeInfo, removableInternalIds: removableInternalIds}
+	return &AxiomNodes{nodes: slices.Clone(nodes), idsByMergeInfo: idsByMergeInfo, removableInternalIds: removableInternalIds}
 }
 
 // NewAxiomNodes is the constructor of AxiomNodes.
@@ -42,7 +43,7 @@ func NewAxiomNodes(nodes []*AxiomAssumptionNode, idsByMergeInfo rt.Map[silver.De
 }
 
 // Nodes is the param val `nodes`.
-func (x *AxiomNodes) Nodes() []*AxiomAssumptionNode { return x.nodes }
+func (x *AxiomNodes) Nodes() []*AxiomAssumptionNode { return slices.Clone(x.nodes) }
 
 // IdsWithMergeInfo is `def idsWithMergeInfo(mergeInfo: DependencyAnalysisMergeInfo): Set[Int] = idsByMergeInfo.getOrElse(mergeInfo, Set.empty)`.
 func (x *AxiomNodes) IdsWithMergeInfo(mergeInfo silver.DependencyAnalysisMergeInfo) rt.Set[int] {
@@ -63,7 +64,7 @@ func (x *AxiomNodes) Added(node *AxiomAssumptionNode) *AxiomNodes {
 	if DependencyGraphHelper.IsRemovableInternalNode(node) {
 		newRemovableInternalIds = x.removableInternalIds.Plus(node.Id())
 	}
-	return newAxiomNodes(rt.Append(x.nodes, node), newIdsByMergeInfo, newRemovableInternalIds)
+	return newAxiomNodes(rt.Append(slices.Clone(x.nodes), node), newIdsByMergeInfo, newRemovableInternalIds)
 }
 
 // AxiomNodesObjT holds the members of the Scala companion object AxiomNodes.
