@@ -10,6 +10,7 @@ package server
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/darrenoakey/viper-go/deps/lsp4j"
 	"github.com/darrenoakey/viper-go/rt"
@@ -391,13 +392,13 @@ type SignatureHelp struct {
 }
 
 func NewSignatureHelp(label string, args []*lsp4j.ParameterInformation) *SignatureHelp {
-	return &SignatureHelp{label: label, args: args}
+	return &SignatureHelp{label: label, args: slices.Clone(args)}
 }
 func (x *SignatureHelp) Label() string                       { return x.label }
-func (x *SignatureHelp) Args() []*lsp4j.ParameterInformation { return x.args }
+func (x *SignatureHelp) Args() []*lsp4j.ParameterInformation { return slices.Clone(x.args) }
 func (*SignatureHelp) ProductPrefix() string                 { return "SignatureHelp" }
 func (x *SignatureHelp) ProductElements() []any {
-	return []any{x.label, x.args}
+	return []any{x.label, x.Args()}
 }
 
 type Lsp4jSemanticHighlight struct {
