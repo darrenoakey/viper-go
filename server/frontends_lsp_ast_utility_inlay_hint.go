@@ -28,6 +28,11 @@ func NewInlayHint(position *RangePosition, label []*InlayHintLabelPart, kind rt.
 	x := &InlayHint{position: position, label: label, kind: kind, paddingLeft: paddingLeft, paddingRight: paddingRight}
 	return x
 }
+// NewInlayHintDefault applies the two original false padding defaults.
+func NewInlayHintDefault(position *RangePosition, label []*InlayHintLabelPart, kind rt.Option[*rt.EnumValue]) *InlayHint {
+	return NewInlayHint(position, label, kind, false, false)
+}
+
 func (x *InlayHint) Position() *RangePosition       { return x.position }
 func (x *InlayHint) Label() []*InlayHintLabelPart   { return x.label }
 func (x *InlayHint) Kind() rt.Option[*rt.EnumValue] { return x.kind }
@@ -40,9 +45,19 @@ func (x *InlayHint) ProductElements() []any {
 	return []any{x.position, x.label, x.kind, x.paddingLeft, x.paddingRight}
 }
 func (x *InlayHint) RangePositions() []*RangePosition {
-	return rt.Prepend(x.position, rt.FlatMap(x.label, func(p *InlayHintLabelPart) []*RangePosition { return p.RangePositions() }))
+	return rt.Prepend(x.position, rt.FlatMap(x.label, func(p *InlayHintLabelPart) []*RangePosition {
+		if p == nil {
+			panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+		}
+		return p.RangePositions()
+	}))
 }
-func (x *InlayHint) File() *rt.Path { return x.position.File() }
+func (x *InlayHint) File() *rt.Path {
+	if x.position == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return x.position.File()
+}
 
 type InlayHintLabelPart struct {
 	// The value of this label part.
@@ -58,6 +73,11 @@ func NewInlayHintLabelPart(value string, tooltip rt.Option[string], location rt.
 	x := &InlayHintLabelPart{value: value, tooltip: tooltip, location: location}
 	return x
 }
+// NewInlayHintLabelPartDefault applies the original None tooltip and location.
+func NewInlayHintLabelPartDefault(value string) *InlayHintLabelPart {
+	return NewInlayHintLabelPart(value, rt.None[string](), rt.None[*RangePosition]())
+}
+
 func (x *InlayHintLabelPart) Value() string                       { return x.value }
 func (x *InlayHintLabelPart) Tooltip() rt.Option[string]          { return x.tooltip }
 func (x *InlayHintLabelPart) Location() rt.Option[*RangePosition] { return x.location }

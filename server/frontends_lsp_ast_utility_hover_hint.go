@@ -50,5 +50,8 @@ func (x *HoverHint) RangePositions() []*RangePosition {
 	if r, ok := x.highlight.Unpack(); ok {
 		positions = []*RangePosition{r}
 	}
+	if x.bound == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
 	return rt.Concat(positions, x.bound.RangePositions())
 }

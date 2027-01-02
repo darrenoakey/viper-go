@@ -39,10 +39,22 @@ type DocumentSymbol struct {
 
 func NewDocumentSymbol(name string, detail rt.Option[string], range_ *RangePosition, selectionRange *RangePosition, kind *rt.EnumValue, tags []*rt.EnumValue, imports rt.Option[*rt.Path], children []*DocumentSymbol) *DocumentSymbol {
 	x := &DocumentSymbol{name: name, detail: detail, range_: range_, selectionRange: selectionRange, kind: kind, tags: tags, imports: imports, children: children}
-	rt.Require(rt.Equal(range_.File(), selectionRange.File()), func() string { return "Range and selection range must be in the same file" })
+	if range_ == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	file := range_.File()
+	if selectionRange == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	rt.Require(rt.Equal(file, selectionRange.File()), func() string { return "Range and selection range must be in the same file" })
 	rt.Require(range_.Start().Le(selectionRange.Start()) && selectionRange.End_().Le(range_.End_()), func() string { return "Selection range must be within range" })
 	return x
 }
+// NewDocumentSymbolDefault applies the original detail, tags, imports and children defaults.
+func NewDocumentSymbolDefault(name string, range_ *RangePosition, selectionRange *RangePosition, kind *rt.EnumValue) *DocumentSymbol {
+	return NewDocumentSymbol(name, rt.None[string](), range_, selectionRange, kind, []*rt.EnumValue{}, rt.None[*rt.Path](), []*DocumentSymbol{})
+}
+
 func (x *DocumentSymbol) Name() string                    { return x.name }
 func (x *DocumentSymbol) Detail() rt.Option[string]       { return x.detail }
 func (x *DocumentSymbol) Range() *RangePosition           { return x.range_ }
@@ -59,9 +71,19 @@ func (x *DocumentSymbol) ProductElements() []any {
 	return []any{x.name, x.detail, x.range_, x.selectionRange, x.kind, x.tags, x.imports, x.children}
 }
 func (x *DocumentSymbol) RangePositions() []*RangePosition {
-	return rt.Concat([]*RangePosition{x.range_, x.selectionRange}, rt.FlatMap(x.children, func(p *DocumentSymbol) []*RangePosition { return p.RangePositions() }))
+	return rt.Concat([]*RangePosition{x.range_, x.selectionRange}, rt.FlatMap(x.children, func(p *DocumentSymbol) []*RangePosition {
+		if p == nil {
+			panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+		}
+		return p.RangePositions()
+	}))
 }
-func (x *DocumentSymbol) File() *rt.Path { return x.range_.File() }
+func (x *DocumentSymbol) File() *rt.Path {
+	if x.range_ == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return x.range_.File()
+}
 
 type SymbolKindT struct {
 	rt.Enumeration

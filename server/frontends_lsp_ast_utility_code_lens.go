@@ -33,4 +33,9 @@ func (*CodeLens) Is_BelongsToFile()                  {}
 func (*CodeLens) ProductPrefix() string              { return "CodeLens" }
 func (x *CodeLens) ProductElements() []any           { return []any{x.range_, x.command} }
 func (x *CodeLens) RangePositions() []*RangePosition { return []*RangePosition{x.range_} }
-func (x *CodeLens) File() *rt.Path                   { return x.range_.File() }
+func (x *CodeLens) File() *rt.Path {
+	if x.range_ == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return x.range_.File()
+}
