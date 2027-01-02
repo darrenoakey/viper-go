@@ -8,7 +8,11 @@
 
 package server
 
-import "github.com/darrenoakey/viper-go/rt"
+import (
+	"slices"
+
+	"github.com/darrenoakey/viper-go/rt"
+)
 
 type HasInlayHints interface {
 	Is_HasInlayHints()
@@ -25,7 +29,7 @@ type InlayHint struct {
 }
 
 func NewInlayHint(position *RangePosition, label []*InlayHintLabelPart, kind rt.Option[*rt.EnumValue], paddingLeft bool, paddingRight bool) *InlayHint {
-	x := &InlayHint{position: position, label: label, kind: kind, paddingLeft: paddingLeft, paddingRight: paddingRight}
+	x := &InlayHint{position: position, label: slices.Clone(label), kind: kind, paddingLeft: paddingLeft, paddingRight: paddingRight}
 	return x
 }
 // NewInlayHintDefault applies the two original false padding defaults.
@@ -34,7 +38,7 @@ func NewInlayHintDefault(position *RangePosition, label []*InlayHintLabelPart, k
 }
 
 func (x *InlayHint) Position() *RangePosition       { return x.position }
-func (x *InlayHint) Label() []*InlayHintLabelPart   { return x.label }
+func (x *InlayHint) Label() []*InlayHintLabelPart   { return slices.Clone(x.label) }
 func (x *InlayHint) Kind() rt.Option[*rt.EnumValue] { return x.kind }
 func (x *InlayHint) PaddingLeft() bool              { return x.paddingLeft }
 func (x *InlayHint) PaddingRight() bool             { return x.paddingRight }
@@ -42,7 +46,7 @@ func (*InlayHint) Is_HasRangePositions()            {}
 func (*InlayHint) Is_BelongsToFile()                {}
 func (*InlayHint) ProductPrefix() string            { return "InlayHint" }
 func (x *InlayHint) ProductElements() []any {
-	return []any{x.position, x.label, x.kind, x.paddingLeft, x.paddingRight}
+	return []any{x.position, slices.Clone(x.label), x.kind, x.paddingLeft, x.paddingRight}
 }
 func (x *InlayHint) RangePositions() []*RangePosition {
 	return rt.Prepend(x.position, rt.FlatMap(x.label, func(p *InlayHintLabelPart) []*RangePosition {
