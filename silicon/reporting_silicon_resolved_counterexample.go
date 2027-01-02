@@ -11,6 +11,7 @@ package silicon
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -82,13 +83,13 @@ func (x *SiliconResolvedCounterexample) NameTranslationMap() rt.Map[string, stri
 	return x.nameTranslationMap
 }
 func (x *SiliconResolvedCounterexample) CeHeaps() []rt.Tuple2[string, *silver.HeapCounterexample] {
-	return x.ceHeaps
+	return slices.Clone(x.ceHeaps)
 }
 func (x *SiliconResolvedCounterexample) DomainEntries() []*silver.BasicDomainEntry {
-	return x.domainEntries
+	return slices.Clone(x.domainEntries)
 }
 func (x *SiliconResolvedCounterexample) FunctionEntries() []*silver.BasicFunctionEntry {
-	return x.functionEntries
+	return slices.Clone(x.functionEntries)
 }
 
 func (x *SiliconResolvedCounterexample) String() string {
@@ -195,23 +196,23 @@ func (x *SiliconRawCounterexample) InternalStore() Store                 { retur
 func (x *SiliconRawCounterexample) Heap() []Chunk                        { return x.heap }
 func (x *SiliconRawCounterexample) OldHeaps() rt.Map[string, Heap]       { return x.oldHeaps }
 func (x *SiliconRawCounterexample) Program() *silver.Program             { return x.program }
-func (x *SiliconRawCounterexample) BasicVariables() []*silver.CEVariable { return x.basicVariables }
-func (x *SiliconRawCounterexample) AllSequences() []*silver.CECollection { return x.allSequences }
-func (x *SiliconRawCounterexample) AllSets() []*silver.CECollection      { return x.allSets }
-func (x *SiliconRawCounterexample) AllMultisets() []*silver.CECollection { return x.allMultisets }
-func (x *SiliconRawCounterexample) AllMaps() []*silver.CECollection      { return x.allMaps }
+func (x *SiliconRawCounterexample) BasicVariables() []*silver.CEVariable { return slices.Clone(x.basicVariables) }
+func (x *SiliconRawCounterexample) AllSequences() []*silver.CECollection { return slices.Clone(x.allSequences) }
+func (x *SiliconRawCounterexample) AllSets() []*silver.CECollection      { return slices.Clone(x.allSets) }
+func (x *SiliconRawCounterexample) AllMultisets() []*silver.CECollection { return slices.Clone(x.allMultisets) }
+func (x *SiliconRawCounterexample) AllMaps() []*silver.CECollection      { return slices.Clone(x.allMaps) }
 func (x *SiliconRawCounterexample) AllRawHeaps() []rt.Tuple2[string, *silver.RawHeap] {
-	return x.allRawHeaps
+	return slices.Clone(x.allRawHeaps)
 }
 func (x *SiliconRawCounterexample) SetAllRawHeaps(v []rt.Tuple2[string, *silver.RawHeap]) {
-	x.allRawHeaps = v
+	x.allRawHeaps = slices.Clone(v)
 }
 func (x *SiliconRawCounterexample) RawHeaps() []rt.Tuple2[string, *silver.RawHeap] {
-	return x.allRawHeaps
+	return slices.Clone(x.allRawHeaps)
 }
-func (x *SiliconRawCounterexample) DomainEntries() []*silver.BasicDomainEntry { return x.domainEntries }
+func (x *SiliconRawCounterexample) DomainEntries() []*silver.BasicDomainEntry { return slices.Clone(x.domainEntries) }
 func (x *SiliconRawCounterexample) NonDomainFunctions() []*silver.BasicFunctionEntry {
-	return x.nonDomainFunctions
+	return slices.Clone(x.nonDomainFunctions)
 }
 
 func (x *SiliconRawCounterexample) String() string {
