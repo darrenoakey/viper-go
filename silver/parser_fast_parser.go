@@ -630,7 +630,7 @@ func (x *RecParser) Parses(s string) *PProgram {
 		if ip.Local() {
 			importPath = x.file.ResolveSibling(ip.File().Str()).Normalize()
 		} else {
-			importPath = rt.NewPath(ip.File().Str()).Normalize()
+			importPath = rt.NewNioPath(ip.File().Str()).Normalize()
 		}
 		// Do the import
 		if ip.Local() && !x.isStd {
@@ -712,7 +712,7 @@ func (b *FastParserBase) ImportStandard(path *rt.Path, importStmt *PImport, data
 	 * files are expected (`standard_import_directory`). The result is a OS-specific path, e.g.
 	 * "import\my\stdlib.vpr".
 	 */
-	relativeImportPath := rt.NewPath(b.standard_import_directory, path.String())
+	relativeImportPath := rt.NewNioPath(b.standard_import_directory, path.String())
 
 	/* Extract the path component only, e.g. "import/my/stdlib.vpr" (URL.getPath drops #ref and ?query) */
 	relativeImportStr := filepath.ToSlash(relativeImportPath.String())

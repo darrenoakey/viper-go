@@ -62,7 +62,7 @@ func (p *PathsT) PathFromResource(resource *url.URL) *rt.Path {
 
 	switch uri.Scheme {
 	case "file":
-		return rt.NewPath(uri.Path)
+		return rt.DefaultFilePathFromURI(uri.String())
 	case "jar":
 		uriStr := uri.String()
 		separator := strings.Index(uriStr, "!/")

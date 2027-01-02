@@ -116,9 +116,12 @@ func AbstractError_String(self AbstractError) string {
 	msg := self.ReadableMessage()
 	posStr := rt.Str(self.Pos())
 
-	s := fmt.Sprintf("%s (%s)", msg, posStr)
-	if strings.Contains(msg, posStr) {
-		s = msg
+	// The original conditional constructs the positional suffix only when
+	// the readable message does not already contain it. Most frontend
+	// diagnostics already include their location.
+	s := msg
+	if !strings.Contains(msg, posStr) {
+		s = fmt.Sprintf("%s (%s)", msg, posStr)
 	}
 	if self.Cached() {
 		s += " - cached"

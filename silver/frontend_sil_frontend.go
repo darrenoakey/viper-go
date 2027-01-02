@@ -441,7 +441,7 @@ func (b *SilFrontendBase) Execute(args []string, loader rt.Option[FileLoader]) {
 				}
 			}
 		}()
-		self.Reset3(rt.NewPath(b.config_.File().Apply()))
+		self.Reset3(rt.NewNioPath(b.config_.File().Apply()))
 		return nil
 	}()
 	if pluginErr != nil {
