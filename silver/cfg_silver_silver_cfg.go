@@ -101,6 +101,11 @@ func (x *SilverCfg) Copy(blocks []SilverBlock, edges []SilverEdge, entry SilverB
 	return SilverCfgObj.Apply(blocks, edges, entry, exit)
 }
 
+// CopyDefault applies the original copy defaults in their declared order.
+func (x *SilverCfg) CopyDefault() Cfg[Stmt, Exp] {
+	return Cfg_CopyDefault[Stmt, Exp](x)
+}
+
 // Only loop heads that the search can reach and stop at affect the cache key.
 func (x *SilverCfg) cutLoopHeads(start []SilverBlock,
 	loopHeads *rt.MutSet[SilverBlock],

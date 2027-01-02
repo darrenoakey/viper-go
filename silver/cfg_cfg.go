@@ -72,6 +72,11 @@ type Cfg[S, E any] interface {
 	ToDot() string
 }
 
+// Cfg_CopyDefault applies the original copy defaults in their declared order.
+func Cfg_CopyDefault[S, E any](self Cfg[S, E]) Cfg[S, E] {
+	return self.Copy(self.Blocks(), self.Edges(), self.Entry(), self.Exit())
+}
+
 type CfgBase[S, E any] struct {
 	rt.SelfHolder
 	// The map mapping blocks to the set of its ingoing edges.
