@@ -76,6 +76,11 @@ type StatementBlockObjT struct{ _ byte }
 
 var StatementBlockObj = &StatementBlockObjT{}
 
+// ApplyDefault uses the original empty statement-sequence default.
+func (o *StatementBlockObjT) ApplyDefault[S, E any]() *StatementBlock[S, E] {
+	return o.Apply[S, E](nil)
+}
+
 func (*StatementBlockObjT) Apply[S, E any](stmts []S) *StatementBlock[S, E] {
 	return newStatementBlock[S, E](BlockObj.NextId(), stmts, rt.None[[]E](), rt.None[rt.Option[int]]())
 }
@@ -205,6 +210,11 @@ func (b *LoopHeadBlock[S, E]) String() string {
 type LoopHeadBlockObjT struct{ _ byte }
 
 var LoopHeadBlockObj = &LoopHeadBlockObjT{}
+
+// ApplyDefault uses the original empty sequence and absent loop-ID defaults.
+func (o *LoopHeadBlockObjT) ApplyDefault[S, E any]() *LoopHeadBlock[S, E] {
+	return o.Apply[S, E](nil, nil, rt.None[int]())
+}
 
 func (*LoopHeadBlockObjT) Apply[S, E any](invs []E, stmts []S, loopId rt.Option[int]) *LoopHeadBlock[S, E] {
 	return newLoopHeadBlock[S, E](BlockObj.NextId(), invs, stmts, loopId)
