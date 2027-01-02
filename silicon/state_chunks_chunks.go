@@ -10,11 +10,18 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/darrenoakey/viper-go/rt"
 	"github.com/darrenoakey/viper-go/silver"
 )
+
+// chunkSequenceOption snapshots only the immutable Scala Seq slots within Some,
+// retaining the existing Option and the symbolic objects stored in the sequence.
+func chunkSequenceOption[T any](v rt.Option[[]T]) rt.Option[[]T] {
+	return v.Map(func(s []T) []T { return slices.Clone(s) })
+}
 
 // ChunkIdentifierT: object ChunkIdentifier
 type ChunkIdentifierT struct{ _ byte }
@@ -89,13 +96,13 @@ func NewBasicChunk(resourceID BaseID, id *BasicChunkIdentifier, args []Term, arg
 	default:
 		panic(rt.NewMatchError(resourceID))
 	}
-	return &BasicChunk{resourceID: resourceID, id: id, args: args, argsExp: argsExp, snap: snap, snapExp: snapExp, perm: perm, permExp: permExp, tag: tag}
+	return &BasicChunk{resourceID: resourceID, id: id, args: slices.Clone(args), argsExp: chunkSequenceOption(argsExp), snap: snap, snapExp: snapExp, perm: perm, permExp: permExp, tag: tag}
 }
 
 func (x *BasicChunk) ResourceID() ResourceID           { return x.resourceID }
 func (x *BasicChunk) Id() ChunkIdentifer               { return x.id }
-func (x *BasicChunk) Args() []Term                     { return x.args }
-func (x *BasicChunk) ArgsExp() rt.Option[[]silver.Exp] { return x.argsExp }
+func (x *BasicChunk) Args() []Term                     { return slices.Clone(x.args) }
+func (x *BasicChunk) ArgsExp() rt.Option[[]silver.Exp] { return chunkSequenceOption(x.argsExp) }
 func (x *BasicChunk) Snap() Term                       { return x.snap }
 func (x *BasicChunk) SnapExp() rt.Option[silver.Exp]   { return x.snapExp }
 func (x *BasicChunk) Perm() Term                       { return x.perm }
@@ -180,7 +187,7 @@ func (x *BasicChunk) Substitute(terms rt.Map[Term, Term]) Chunk {
 // ProductPrefix / ProductElements of the case class.
 func (*BasicChunk) ProductPrefix() string { return "BasicChunk" }
 func (x *BasicChunk) ProductElements() []any {
-	return []any{x.resourceID, x.id, x.args, x.argsExp, x.snap, x.snapExp, x.perm, x.permExp, x.tag}
+	return []any{x.resourceID, x.id, slices.Clone(x.args), chunkSequenceOption(x.argsExp), x.snap, x.snapExp, x.perm, x.permExp, x.tag}
 }
 
 // QuantifiedBasicChunk: sealed trait QuantifiedBasicChunk extends QuantifiedChunk
@@ -238,7 +245,7 @@ func NewQuantifiedFieldChunk(id *BasicChunkIdentifier, fvf Term, orgCondition Te
 		return fmt.Sprintf("Permissions %s must be of sort Perm, but found %s", rt.Str(permValue), rt.Str(permValue.Sort()))
 	})
 	x := &QuantifiedFieldChunk{id: id, fvf: fvf, orgCondition: orgCondition, condition: condition, conditionExp: conditionExp,
-		permValue: permValue, permValueExp: permValueExp, invs: invs, singletonRcvr: singletonRcvr, singletonRcvrExp: singletonRcvrExp, tag: tag, hints: hints}
+		permValue: permValue, permValueExp: permValueExp, invs: slices.Clone(invs), singletonRcvr: singletonRcvr, singletonRcvrExp: singletonRcvrExp, tag: tag, hints: slices.Clone(hints)}
 	x.perm = IteObj.Apply(rt.Tuple3[Term, Term, Term]{F1: condition, F2: permValue, F3: NoPerm})
 	x.permExp = conditionExp.Map(func(c silver.Exp) silver.Exp {
 		return silver.NewCondExp(c, permValueExp.Get(), silver.NewNoPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos), silver.NoPosition, silver.NoInfo, silver.NoTrafos)
@@ -263,17 +270,17 @@ func (x *QuantifiedFieldChunk) Condition() Term                         { return
 func (x *QuantifiedFieldChunk) ConditionExp() rt.Option[silver.Exp]     { return x.conditionExp }
 func (x *QuantifiedFieldChunk) PermValue() Term                         { return x.permValue }
 func (x *QuantifiedFieldChunk) PermValueExp() rt.Option[silver.Exp]     { return x.permValueExp }
-func (x *QuantifiedFieldChunk) Invs() []*InverseFunctions               { return x.invs }
+func (x *QuantifiedFieldChunk) Invs() []*InverseFunctions               { return slices.Clone(x.invs) }
 func (x *QuantifiedFieldChunk) SingletonRcvr() rt.Option[Term]          { return x.singletonRcvr }
 func (x *QuantifiedFieldChunk) SingletonRcvrExp() rt.Option[silver.Exp] { return x.singletonRcvrExp }
 func (x *QuantifiedFieldChunk) Tag() rt.Option[int]                     { return x.tag }
-func (x *QuantifiedFieldChunk) Hints() []Term                           { return x.hints }
+func (x *QuantifiedFieldChunk) Hints() []Term                           { return slices.Clone(x.hints) }
 func (x *QuantifiedFieldChunk) ResourceID() ResourceID                  { return FieldID }
 func (x *QuantifiedFieldChunk) QuantifiedVars() []*Var                  { return []*Var{Predef.Qr()} }
 func (x *QuantifiedFieldChunk) Perm() Term                              { return x.perm }
 func (x *QuantifiedFieldChunk) PermExp() rt.Option[silver.Exp]          { return x.permExp }
 func (x *QuantifiedFieldChunk) QuantifiedVarExps() rt.Option[[]*silver.LocalVarDecl] {
-	return x.quantifiedVarExps
+	return chunkSequenceOption(x.quantifiedVarExps)
 }
 func (x *QuantifiedFieldChunk) SnapshotMap() Term { return x.fvf }
 
@@ -370,7 +377,7 @@ func (x *QuantifiedFieldChunk) Substitute(terms rt.Map[Term, Term]) Chunk {
 // ProductPrefix / ProductElements of the case class.
 func (*QuantifiedFieldChunk) ProductPrefix() string { return "QuantifiedFieldChunk" }
 func (x *QuantifiedFieldChunk) ProductElements() []any {
-	return []any{x.id, x.fvf, x.orgCondition, x.condition, x.conditionExp, x.permValue, x.permValueExp, x.invs, x.singletonRcvr, x.singletonRcvrExp, x.tag, x.hints}
+	return []any{x.id, x.fvf, x.orgCondition, x.condition, x.conditionExp, x.permValue, x.permValueExp, slices.Clone(x.invs), x.singletonRcvr, x.singletonRcvrExp, x.tag, slices.Clone(x.hints)}
 }
 
 // QuantifiedPredicateChunkObjT: object QuantifiedPredicateChunk
@@ -411,10 +418,10 @@ func NewQuantifiedPredicateChunk(id *BasicChunkIdentifier, quantifiedVars []*Var
 	rt.Require(rt.Equal(permValue.Sort(), Perm), func() string {
 		return fmt.Sprintf("Permissions %s must be of sort Perm, but found %s", rt.Str(permValue), rt.Str(permValue.Sort()))
 	})
-	x := &QuantifiedPredicateChunk{id: id, quantifiedVars: quantifiedVars, quantifiedVarExps: quantifiedVarExps,
+	x := &QuantifiedPredicateChunk{id: id, quantifiedVars: slices.Clone(quantifiedVars), quantifiedVarExps: chunkSequenceOption(quantifiedVarExps),
 		psf: psf, orgCondition: orgCondition, condition: condition, conditionExp: conditionExp,
-		permValue: permValue, permValueExp: permValueExp, invs: invs, singletonArgs: singletonArgs,
-		singletonArgExps: singletonArgExps, tag: tag, hints: hints}
+		permValue: permValue, permValueExp: permValueExp, invs: slices.Clone(invs), singletonArgs: chunkSequenceOption(singletonArgs),
+		singletonArgExps: chunkSequenceOption(singletonArgExps), tag: tag, hints: slices.Clone(hints)}
 	x.perm = IteObj.Apply(rt.Tuple3[Term, Term, Term]{F1: condition, F2: permValue, F3: NoPerm})
 	x.permExp = conditionExp.Map(func(c silver.Exp) silver.Exp {
 		return silver.NewCondExp(c, permValueExp.Get(), silver.NewNoPerm(silver.NoPosition, silver.NoInfo, silver.NoTrafos), silver.NoPosition, silver.NoInfo, silver.NoTrafos)
@@ -428,9 +435,9 @@ func (*QuantifiedPredicateChunk) Is_QuantifiedChunk()      {}
 func (*QuantifiedPredicateChunk) Is_QuantifiedBasicChunk() {}
 
 func (x *QuantifiedPredicateChunk) Id() ChunkIdentifer     { return x.id }
-func (x *QuantifiedPredicateChunk) QuantifiedVars() []*Var { return x.quantifiedVars }
+func (x *QuantifiedPredicateChunk) QuantifiedVars() []*Var { return slices.Clone(x.quantifiedVars) }
 func (x *QuantifiedPredicateChunk) QuantifiedVarExps() rt.Option[[]*silver.LocalVarDecl] {
-	return x.quantifiedVarExps
+	return chunkSequenceOption(x.quantifiedVarExps)
 }
 func (x *QuantifiedPredicateChunk) Psf() Term                           { return x.psf }
 func (x *QuantifiedPredicateChunk) OrgCondition() Term                  { return x.orgCondition }
@@ -438,20 +445,20 @@ func (x *QuantifiedPredicateChunk) Condition() Term                     { return
 func (x *QuantifiedPredicateChunk) ConditionExp() rt.Option[silver.Exp] { return x.conditionExp }
 func (x *QuantifiedPredicateChunk) PermValue() Term                     { return x.permValue }
 func (x *QuantifiedPredicateChunk) PermValueExp() rt.Option[silver.Exp] { return x.permValueExp }
-func (x *QuantifiedPredicateChunk) Invs() []*InverseFunctions           { return x.invs }
-func (x *QuantifiedPredicateChunk) SingletonArgs() rt.Option[[]Term]    { return x.singletonArgs }
+func (x *QuantifiedPredicateChunk) Invs() []*InverseFunctions           { return slices.Clone(x.invs) }
+func (x *QuantifiedPredicateChunk) SingletonArgs() rt.Option[[]Term]    { return chunkSequenceOption(x.singletonArgs) }
 func (x *QuantifiedPredicateChunk) SingletonArgExps() rt.Option[[]silver.Exp] {
-	return x.singletonArgExps
+	return chunkSequenceOption(x.singletonArgExps)
 }
 func (x *QuantifiedPredicateChunk) Tag() rt.Option[int]                   { return x.tag }
-func (x *QuantifiedPredicateChunk) Hints() []Term                         { return x.hints }
+func (x *QuantifiedPredicateChunk) Hints() []Term                         { return slices.Clone(x.hints) }
 func (x *QuantifiedPredicateChunk) ResourceID() ResourceID                { return PredicateID }
 func (x *QuantifiedPredicateChunk) Perm() Term                            { return x.perm }
 func (x *QuantifiedPredicateChunk) PermExp() rt.Option[silver.Exp]        { return x.permExp }
 func (x *QuantifiedPredicateChunk) SnapshotMap() Term                     { return x.psf }
-func (x *QuantifiedPredicateChunk) SingletonArguments() rt.Option[[]Term] { return x.singletonArgs }
+func (x *QuantifiedPredicateChunk) SingletonArguments() rt.Option[[]Term] { return chunkSequenceOption(x.singletonArgs) }
 func (x *QuantifiedPredicateChunk) SingletonArgumentExps() rt.Option[[]silver.Exp] {
-	return x.singletonArgExps
+	return chunkSequenceOption(x.singletonArgExps)
 }
 
 // ValueAt: override def valueAt(args: Seq[Term]) = PredicateLookup(id.name, psf, args)
@@ -543,7 +550,7 @@ func (x *QuantifiedPredicateChunk) Substitute(terms rt.Map[Term, Term]) Chunk {
 
 func (*QuantifiedPredicateChunk) ProductPrefix() string { return "QuantifiedPredicateChunk" }
 func (x *QuantifiedPredicateChunk) ProductElements() []any {
-	return []any{x.id, x.quantifiedVars, x.quantifiedVarExps, x.psf, x.orgCondition, x.condition, x.conditionExp, x.permValue, x.permValueExp, x.invs, x.singletonArgs, x.singletonArgExps, x.tag, x.hints}
+	return []any{x.id, slices.Clone(x.quantifiedVars), chunkSequenceOption(x.quantifiedVarExps), x.psf, x.orgCondition, x.condition, x.conditionExp, x.permValue, x.permValueExp, slices.Clone(x.invs), chunkSequenceOption(x.singletonArgs), chunkSequenceOption(x.singletonArgExps), x.tag, slices.Clone(x.hints)}
 }
 
 // QuantifiedMagicWandChunkObjT: object QuantifiedMagicWandChunk
@@ -581,9 +588,9 @@ func NewQuantifiedMagicWandChunk(id *MagicWandIdentifier, quantifiedVars []*Var,
 	rt.Require(rt.Equal(perm.Sort(), Perm), func() string {
 		return fmt.Sprintf("Permissions %s must be of sort Perm, but found %s", rt.Str(perm), rt.Str(perm.Sort()))
 	})
-	return &QuantifiedMagicWandChunk{id: id, quantifiedVars: quantifiedVars, quantifiedVarExps: quantifiedVarExps,
-		wsf: wsf, orgCondition: orgCondition, perm: perm, permExp: permExp, invs: invs,
-		singletonArgs: singletonArgs, singletonArgExps: singletonArgExps, tag: tag, hints: hints}
+	return &QuantifiedMagicWandChunk{id: id, quantifiedVars: slices.Clone(quantifiedVars), quantifiedVarExps: chunkSequenceOption(quantifiedVarExps),
+		wsf: wsf, orgCondition: orgCondition, perm: perm, permExp: permExp, invs: slices.Clone(invs),
+		singletonArgs: chunkSequenceOption(singletonArgs), singletonArgExps: chunkSequenceOption(singletonArgExps), tag: tag, hints: slices.Clone(hints)}
 }
 
 func (*QuantifiedMagicWandChunk) Is_Chunk()                {}
@@ -592,26 +599,26 @@ func (*QuantifiedMagicWandChunk) Is_QuantifiedChunk()      {}
 func (*QuantifiedMagicWandChunk) Is_QuantifiedBasicChunk() {}
 
 func (x *QuantifiedMagicWandChunk) Id() ChunkIdentifer     { return x.id }
-func (x *QuantifiedMagicWandChunk) QuantifiedVars() []*Var { return x.quantifiedVars }
+func (x *QuantifiedMagicWandChunk) QuantifiedVars() []*Var { return slices.Clone(x.quantifiedVars) }
 func (x *QuantifiedMagicWandChunk) QuantifiedVarExps() rt.Option[[]*silver.LocalVarDecl] {
-	return x.quantifiedVarExps
+	return chunkSequenceOption(x.quantifiedVarExps)
 }
 func (x *QuantifiedMagicWandChunk) Wsf() Term                        { return x.wsf }
 func (x *QuantifiedMagicWandChunk) OrgCondition() Term               { return x.orgCondition }
 func (x *QuantifiedMagicWandChunk) Perm() Term                       { return x.perm }
 func (x *QuantifiedMagicWandChunk) PermExp() rt.Option[silver.Exp]   { return x.permExp }
-func (x *QuantifiedMagicWandChunk) Invs() []*InverseFunctions        { return x.invs }
-func (x *QuantifiedMagicWandChunk) SingletonArgs() rt.Option[[]Term] { return x.singletonArgs }
+func (x *QuantifiedMagicWandChunk) Invs() []*InverseFunctions        { return slices.Clone(x.invs) }
+func (x *QuantifiedMagicWandChunk) SingletonArgs() rt.Option[[]Term] { return chunkSequenceOption(x.singletonArgs) }
 func (x *QuantifiedMagicWandChunk) SingletonArgExps() rt.Option[[]silver.Exp] {
-	return x.singletonArgExps
+	return chunkSequenceOption(x.singletonArgExps)
 }
 func (x *QuantifiedMagicWandChunk) Tag() rt.Option[int]                   { return x.tag }
-func (x *QuantifiedMagicWandChunk) Hints() []Term                         { return x.hints }
+func (x *QuantifiedMagicWandChunk) Hints() []Term                         { return slices.Clone(x.hints) }
 func (x *QuantifiedMagicWandChunk) ResourceID() ResourceID                { return MagicWandID }
 func (x *QuantifiedMagicWandChunk) SnapshotMap() Term                     { return x.wsf }
-func (x *QuantifiedMagicWandChunk) SingletonArguments() rt.Option[[]Term] { return x.singletonArgs }
+func (x *QuantifiedMagicWandChunk) SingletonArguments() rt.Option[[]Term] { return chunkSequenceOption(x.singletonArgs) }
 func (x *QuantifiedMagicWandChunk) SingletonArgumentExps() rt.Option[[]silver.Exp] {
-	return x.singletonArgExps
+	return chunkSequenceOption(x.singletonArgExps)
 }
 
 // ValueAt: override def valueAt(args: Seq[Term]) = PredicateLookup(id.toString, wsf, args)
@@ -693,7 +700,7 @@ func (x *QuantifiedMagicWandChunk) Substitute(terms rt.Map[Term, Term]) Chunk {
 
 func (*QuantifiedMagicWandChunk) ProductPrefix() string { return "QuantifiedMagicWandChunk" }
 func (x *QuantifiedMagicWandChunk) ProductElements() []any {
-	return []any{x.id, x.quantifiedVars, x.quantifiedVarExps, x.wsf, x.orgCondition, x.perm, x.permExp, x.invs, x.singletonArgs, x.singletonArgExps, x.tag, x.hints}
+	return []any{x.id, slices.Clone(x.quantifiedVars), chunkSequenceOption(x.quantifiedVarExps), x.wsf, x.orgCondition, x.perm, x.permExp, slices.Clone(x.invs), chunkSequenceOption(x.singletonArgs), chunkSequenceOption(x.singletonArgExps), x.tag, slices.Clone(x.hints)}
 }
 
 // MagicWandIdentifier: case class MagicWandIdentifier(ghostFreeWand: ast.MagicWand)(override val hashCode: Int) extends ChunkIdentifer
@@ -765,15 +772,15 @@ func NewMagicWandChunk(id *MagicWandIdentifier, bindings rt.Map[silver.AbstractL
 	rt.Require(rt.Equal(perm.Sort(), Perm), func() string {
 		return fmt.Sprintf("Permissions %s must be of sort Perm, but found %s", rt.Str(perm), rt.Str(perm.Sort()))
 	})
-	return &MagicWandChunk{id: id, bindings: bindings, args: args, argsExp: argsExp, snap: snap, perm: perm, permExp: permExp, tag: tag}
+	return &MagicWandChunk{id: id, bindings: bindings, args: slices.Clone(args), argsExp: chunkSequenceOption(argsExp), snap: snap, perm: perm, permExp: permExp, tag: tag}
 }
 
 func (x *MagicWandChunk) Id() ChunkIdentifer { return x.id }
 func (x *MagicWandChunk) Bindings() rt.Map[silver.AbstractLocalVar, rt.Tuple2[Term, rt.Option[silver.Exp]]] {
 	return x.bindings
 }
-func (x *MagicWandChunk) Args() []Term                     { return x.args }
-func (x *MagicWandChunk) ArgsExp() rt.Option[[]silver.Exp] { return x.argsExp }
+func (x *MagicWandChunk) Args() []Term                     { return slices.Clone(x.args) }
+func (x *MagicWandChunk) ArgsExp() rt.Option[[]silver.Exp] { return chunkSequenceOption(x.argsExp) }
 func (x *MagicWandChunk) Snap() Term                       { return x.snap }
 func (x *MagicWandChunk) Perm() Term                       { return x.perm }
 func (x *MagicWandChunk) PermExp() rt.Option[silver.Exp]   { return x.permExp }
@@ -854,7 +861,7 @@ func (x *MagicWandChunk) Substitute(terms rt.Map[Term, Term]) Chunk {
 
 func (*MagicWandChunk) ProductPrefix() string { return "MagicWandChunk" }
 func (x *MagicWandChunk) ProductElements() []any {
-	return []any{x.id, x.bindings, x.args, x.argsExp, x.snap, x.perm, x.permExp, x.tag}
+	return []any{x.id, x.bindings, slices.Clone(x.args), chunkSequenceOption(x.argsExp), x.snap, x.perm, x.permExp, x.tag}
 }
 
 // BasicMaskHeapChunk: case class BasicMaskHeapChunk private[state] (resourceID: ResourceID, resource: Any, mask: Term, heap: Term) extends MaskHeapChunk
