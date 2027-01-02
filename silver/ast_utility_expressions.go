@@ -287,12 +287,12 @@ func (o *ExpressionsT) GetContainedVariablesExcludingLet(e Node) rt.Set[*LocalVa
 		case *LocalVar:
 			return []*LocalVar{x}
 		case *Let:
-			v := x.Variable().LocalVar()
-			bodyVars := o.GetContainedVariablesExcludingLet(x.Body())
-			if bodyVars.Contains(v) {
-				return bodyVars.Minus(v).Union(o.GetContainedVariablesExcludingLet(x.Exp())).ToSeq()
+			v, boundExp, body := x.Variable(), x.Exp(), x.Body()
+			bodyVars := o.GetContainedVariablesExcludingLet(body)
+			if bodyVars.Contains(v.LocalVar()) {
+				return bodyVars.Minus(v.LocalVar()).Union(o.GetContainedVariablesExcludingLet(boundExp)).ToSeq()
 			}
-			return bodyVars.Minus(v).ToSeq()
+			return bodyVars.Minus(v.LocalVar()).ToSeq()
 		}
 		panic(rt.NewMatchError(n))
 	}))...)
