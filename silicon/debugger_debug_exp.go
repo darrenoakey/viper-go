@@ -10,6 +10,7 @@ package silicon
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -21,7 +22,7 @@ import (
 
 // DebugCounterT is the object DebugCounter.
 type DebugCounterT struct {
-	idCounter atomic.Int64
+	idCounter atomic.Int32
 }
 
 var DebugCounter = &DebugCounterT{}
@@ -366,15 +367,22 @@ type DebugPrecondition struct {
 	heapLabel HeapLabel
 }
 
+func cloneDebugPreconditionArgs(args rt.Option[[]silver.Exp]) rt.Option[[]silver.Exp] {
+	if values, ok := args.Unpack(); ok {
+		return rt.Some(slices.Clone(values))
+	}
+	return rt.None[[]silver.Exp]()
+}
+
 func NewDebugPrecondition(id int, term Term, funExp *silver.FuncApp, finalArgs rt.Option[[]silver.Exp], heapLabel HeapLabel) *DebugPrecondition {
-	x := &DebugPrecondition{funExp: funExp, finalArgs: finalArgs, heapLabel: heapLabel}
+	x := &DebugPrecondition{funExp: funExp, finalArgs: cloneDebugPreconditionArgs(finalArgs), heapLabel: heapLabel}
 	x.id, x.term = id, term
 	x.InitSelf(x)
 	return x
 }
 
 func (x *DebugPrecondition) FunExp() *silver.FuncApp            { return x.funExp }
-func (x *DebugPrecondition) FinalArgs() rt.Option[[]silver.Exp] { return x.finalArgs }
+func (x *DebugPrecondition) FinalArgs() rt.Option[[]silver.Exp] { return cloneDebugPreconditionArgs(x.finalArgs) }
 func (x *DebugPrecondition) HeapLabel() HeapLabel               { return x.heapLabel }
 
 func (x *DebugPrecondition) Description() rt.Option[string] {
@@ -404,6 +412,7 @@ func (*DebugPreconditionObjT) Apply(term Term, funExp *silver.FuncApp, finalArgs
 }
 
 func (o *DebugPreconditionObjT) AwaitTerm(fun *silver.FuncApp, finalArgs rt.Option[[]silver.Exp], heapLabel HeapLabel) PreDebugAssumption {
+	finalArgs = cloneDebugPreconditionArgs(finalArgs)
 	return func(term Term) DebugAssumptionNode { return o.Apply(term, fun, finalArgs, heapLabel) }
 }
 
@@ -598,8 +607,8 @@ type DebugQuantifier struct {
 
 func NewDebugQuantifier(id int, description rt.Option[string], isInternal bool, quantifier Quantifier, qvars []silver.Exp, tQvars []*Var,
 	triggers []*silver.Trigger, tTriggers []*Trigger, children *InsertionOrderedSet[AnyDebugNode], actualTerms *InsertionOrderedSet[Term]) *DebugQuantifier {
-	x := &DebugQuantifier{description: description, isInternal: isInternal, quantifier: quantifier, qvars: qvars, tQvars: tQvars,
-		triggers: triggers, tTriggers: tTriggers}
+	x := &DebugQuantifier{description: description, isInternal: isInternal, quantifier: quantifier, qvars: slices.Clone(qvars), tQvars: slices.Clone(tQvars),
+		triggers: slices.Clone(triggers), tTriggers: slices.Clone(tTriggers)}
 	x.id, x.children, x.actualTerms = id, children, actualTerms
 	x.InitSelf(x)
 	return x
@@ -608,10 +617,10 @@ func NewDebugQuantifier(id int, description rt.Option[string], isInternal bool, 
 func (x *DebugQuantifier) Description() rt.Option[string] { return x.description }
 func (x *DebugQuantifier) IsInternal() bool               { return x.isInternal }
 func (x *DebugQuantifier) Quantifier() Quantifier         { return x.quantifier }
-func (x *DebugQuantifier) Qvars() []silver.Exp            { return x.qvars }
-func (x *DebugQuantifier) TQvars() []*Var                 { return x.tQvars }
-func (x *DebugQuantifier) Triggers() []*silver.Trigger    { return x.triggers }
-func (x *DebugQuantifier) TTriggers() []*Trigger          { return x.tTriggers }
+func (x *DebugQuantifier) Qvars() []silver.Exp            { return slices.Clone(x.qvars) }
+func (x *DebugQuantifier) TQvars() []*Var                 { return slices.Clone(x.tQvars) }
+func (x *DebugQuantifier) Triggers() []*silver.Trigger    { return slices.Clone(x.triggers) }
+func (x *DebugQuantifier) TTriggers() []*Trigger          { return slices.Clone(x.tTriggers) }
 
 func (x *DebugQuantifier) WithChildren(newChildren *InsertionOrderedSet[AnyDebugNode]) DebugGroupNode {
 	return NewDebugQuantifier(x.id, x.description, x.isInternal, x.quantifier, x.qvars, x.tQvars, x.triggers, x.tTriggers, newChildren, x.actualTerms)
