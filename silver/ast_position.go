@@ -74,7 +74,7 @@ func (p *LineColumnPosition) Line() int                   { return p.line }
 func (p *LineColumnPosition) Column() int                 { return p.column }
 func (p *LineColumnPosition) Le(other HasLineColumn) bool { return HasLineColumn_Le(p, other) }
 func (p *LineColumnPosition) DeltaColumn(delta int) Position {
-	return NewLineColumnPosition(p.line, p.column+delta)
+	return NewLineColumnPosition(p.line, int(int32(p.column)+int32(delta)))
 }
 func (p *LineColumnPosition) String() string         { return HasLineColumn_String(p) }
 func (*LineColumnPosition) ProductPrefix() string    { return "LineColumnPosition" }
@@ -261,7 +261,7 @@ func (p *FilePosition) String() string {
 	return fmt.Sprintf("%s@%d.%d", rt.Str(pathOrNull(p.file.GetFileName())), p.vline, p.col)
 }
 func (p *FilePosition) DeltaColumn(delta int) Position {
-	return NewFilePosition(p.file, p.vline, p.col+delta)
+	return NewFilePosition(p.file, p.vline, int(int32(p.col)+int32(delta)))
 }
 func (*FilePosition) ProductPrefix() string    { return "FilePosition" }
 func (p *FilePosition) ProductElements() []any { return []any{pathOrNull(p.file), p.vline, p.col} }
