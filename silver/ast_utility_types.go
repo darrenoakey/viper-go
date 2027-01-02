@@ -107,15 +107,19 @@ func (*TypesT) TypeConstituents(typ Type) []Type {
 		}
 		return out
 	case *SeqType:
-		return append([]Type{t.ElementType()}, Types.TypeConstituents(t.ElementType())...)
+		elementType := t.ElementType()
+		return append([]Type{elementType}, Types.TypeConstituents(elementType)...)
 	case *SetType:
-		return append([]Type{t.ElementType()}, Types.TypeConstituents(t.ElementType())...)
+		elementType := t.ElementType()
+		return append([]Type{elementType}, Types.TypeConstituents(elementType)...)
 	case *MultisetType:
-		return append([]Type{t.ElementType()}, Types.TypeConstituents(t.ElementType())...)
+		elementType := t.ElementType()
+		return append([]Type{elementType}, Types.TypeConstituents(elementType)...)
 	case *MapType:
-		out := []Type{t.KeyType(), t.ValueType()}
-		out = append(out, Types.TypeConstituents(t.KeyType())...)
-		return append(out, Types.TypeConstituents(t.ValueType())...)
+		keyType, valueType := t.KeyType(), t.ValueType()
+		out := []Type{keyType, valueType}
+		out = append(out, Types.TypeConstituents(keyType)...)
+		return append(out, Types.TypeConstituents(valueType)...)
 	}
 	panic(rt.NewMatchError(typ))
 }
