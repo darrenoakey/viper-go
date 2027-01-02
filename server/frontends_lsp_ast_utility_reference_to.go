@@ -32,5 +32,10 @@ func (*ReferenceTo) Is_HasRangePositions()              {}
 func (*ReferenceTo) Is_BelongsToFile()                  {}
 func (*ReferenceTo) ProductPrefix() string              { return "ReferenceTo" }
 func (x *ReferenceTo) ProductElements() []any           { return []any{x.to, x.from} }
-func (x *ReferenceTo) File() *rt.Path                   { return x.to.File() }
+func (x *ReferenceTo) File() *rt.Path {
+	if x.to == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return x.to.File()
+}
 func (x *ReferenceTo) RangePositions() []*RangePosition { return []*RangePosition{x.to, x.from} }

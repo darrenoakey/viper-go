@@ -64,9 +64,17 @@ type CompletionProposal struct {
 
 func NewCompletionProposal(label string, kind *rt.EnumValue, detail rt.Option[string], description rt.Option[string], newText rt.Option[string], insertTextFormat *rt.EnumValue, tags []*rt.EnumValue, documentationTitle rt.Option[string], documentation rt.Option[string], suggestionBound *SuggestionBound) *CompletionProposal {
 	x := &CompletionProposal{label: label, kind: kind, detail: detail, description: description, newText: newText, insertTextFormat: insertTextFormat, tags: tags, documentationTitle: documentationTitle, documentation: documentation, suggestionBound: suggestionBound}
+	if suggestionBound == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
 	x.bound = suggestionBound.Bound()
 	return x
 }
+// NewCompletionProposalDefault applies the original optional metadata defaults.
+func NewCompletionProposalDefault(label string, kind *rt.EnumValue, insertTextFormat *rt.EnumValue, suggestionBound *SuggestionBound) *CompletionProposal {
+	return NewCompletionProposal(label, kind, rt.None[string](), rt.None[string](), rt.None[string](), insertTextFormat, []*rt.EnumValue{}, rt.None[string](), rt.None[string](), suggestionBound)
+}
+
 func (x *CompletionProposal) Label() string                         { return x.label }
 func (x *CompletionProposal) Kind() *rt.EnumValue                   { return x.kind }
 func (x *CompletionProposal) Detail() rt.Option[string]             { return x.detail }
@@ -86,6 +94,9 @@ func (x *CompletionProposal) ProductElements() []any {
 }
 func (x *CompletionProposal) Bound() SelectionBoundTrait { return x.bound }
 func (x *CompletionProposal) RangePositions() []*RangePosition {
+	if x.suggestionBound == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
 	return x.suggestionBound.RangePositions()
 }
 

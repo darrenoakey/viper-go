@@ -26,6 +26,11 @@ func NewSemanticHighlight(pos *RangePosition, tokenType *rt.EnumValue, tokenModi
 	x := &SemanticHighlight{pos: pos, tokenType: tokenType, tokenModifier: tokenModifier}
 	return x
 }
+// NewSemanticHighlightDefault applies the original empty modifier sequence.
+func NewSemanticHighlightDefault(pos *RangePosition, tokenType *rt.EnumValue) *SemanticHighlight {
+	return NewSemanticHighlight(pos, tokenType, []*rt.EnumValue{})
+}
+
 func (x *SemanticHighlight) Pos() *RangePosition            { return x.pos }
 func (x *SemanticHighlight) TokenType() *rt.EnumValue       { return x.tokenType }
 func (x *SemanticHighlight) TokenModifier() []*rt.EnumValue { return x.tokenModifier }
@@ -36,7 +41,12 @@ func (x *SemanticHighlight) ProductElements() []any {
 	return []any{x.pos, x.tokenType, x.tokenModifier}
 }
 func (x *SemanticHighlight) RangePositions() []*RangePosition { return []*RangePosition{x.pos} }
-func (x *SemanticHighlight) File() *rt.Path                   { return x.pos.File() }
+func (x *SemanticHighlight) File() *rt.Path {
+	if x.pos == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
+	return x.pos.File()
+}
 
 // Recommended values can be found [here](https://code.visualstudio.com/api/language-extensions/semantic-highlight-guide#standard-token-types-and-modifiers),
 // additional values (`Constant` onward) are defined in `viper-ide/package.json`.

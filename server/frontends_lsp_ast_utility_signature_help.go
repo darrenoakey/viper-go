@@ -41,6 +41,9 @@ func (x *SignatureHelp_SignatureHelp) ProductElements() []any {
 	return []any{x.help, x.documentation, x.bound}
 }
 func (x *SignatureHelp_SignatureHelp) RangePositions() []*RangePosition {
+	if x.bound == nil {
+		panic(&rt.Throwable{Name: "java.lang.NullPointerException"})
+	}
 	return x.bound.RangePositions()
 }
 
