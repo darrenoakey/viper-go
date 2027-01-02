@@ -86,13 +86,13 @@ type Counter struct {
 }
 
 func NewCounter(firstValue int) *Counter {
-	return &Counter{firstValue: firstValue, nextValue: firstValue}
+	return &Counter{firstValue: int(int32(firstValue)), nextValue: int(int32(firstValue))}
 }
 
 // Next: def next()
 func (x *Counter) Next() int {
 	n := x.nextValue
-	x.nextValue = x.nextValue + 1
+	x.nextValue = int(int32(x.nextValue) + 1)
 
 	return n
 }
