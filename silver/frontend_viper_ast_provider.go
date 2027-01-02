@@ -21,7 +21,7 @@ type Config struct {
 }
 
 func NewConfig(args []string) *Config {
-	c := &Config{SilFrontendConfigBase: NewSilFrontendConfigBase(args, "ViperAstProviderConfig")}
+	c := &Config{SilFrontendConfigBase: NewSilFrontendConfigBase(slices.Clone(args), "ViperAstProviderConfig")}
 	c.InitSelf(c)
 	c.Verify()
 	return c

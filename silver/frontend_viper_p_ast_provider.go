@@ -9,6 +9,8 @@
 package silver
 
 import (
+	"slices"
+
 	"github.com/darrenoakey/viper-go/deps/logging"
 	"github.com/darrenoakey/viper-go/rt"
 )
@@ -19,7 +21,7 @@ type ViperPAstProvider_Config struct {
 }
 
 func NewViperPAstProvider_Config(args []string) *ViperPAstProvider_Config {
-	c := &ViperPAstProvider_Config{SilFrontendConfigBase: NewSilFrontendConfigBase(args, "ViperPAstProviderConfig")}
+	c := &ViperPAstProvider_Config{SilFrontendConfigBase: NewSilFrontendConfigBase(slices.Clone(args), "ViperPAstProviderConfig")}
 	c.InitSelf(c)
 	c.Verify()
 	return c
@@ -92,7 +94,7 @@ func (x *ViperPAstProvider) initViperPAstProvider(self SilFrontend, reporter Rep
 // Phases is the override val phases of ViperPAstProvider.
 func (x *ViperPAstProvider) Phases() []*Phase {
 	if x.phasesOverride != nil {
-		return x.phasesOverride
+		return slices.Clone(x.phasesOverride)
 	}
 	return x.DefaultPhasesBase.Phases()
 }
