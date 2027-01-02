@@ -8,7 +8,11 @@
 
 package server
 
-import "github.com/darrenoakey/viper-go/rt"
+import (
+	"slices"
+
+	"github.com/darrenoakey/viper-go/rt"
+)
 
 type HasSignatureHelps interface {
 	Is_HasSignatureHelps()
@@ -28,17 +32,17 @@ type SignatureHelp_SignatureHelp struct {
 }
 
 func NewSignatureHelp_SignatureHelp(help []*SignatureHelpPart, documentation rt.Option[string], bound SelectionBoundTrait) *SignatureHelp_SignatureHelp {
-	x := &SignatureHelp_SignatureHelp{help: help, documentation: documentation, bound: bound}
+	x := &SignatureHelp_SignatureHelp{help: slices.Clone(help), documentation: documentation, bound: bound}
 	return x
 }
-func (x *SignatureHelp_SignatureHelp) Help() []*SignatureHelpPart       { return x.help }
+func (x *SignatureHelp_SignatureHelp) Help() []*SignatureHelpPart       { return slices.Clone(x.help) }
 func (x *SignatureHelp_SignatureHelp) Documentation() rt.Option[string] { return x.documentation }
 func (x *SignatureHelp_SignatureHelp) Bound() SelectionBoundTrait       { return x.bound }
 func (*SignatureHelp_SignatureHelp) Is_HasRangePositions()              {}
 func (*SignatureHelp_SignatureHelp) Is_SelectableInBound()              {}
 func (*SignatureHelp_SignatureHelp) ProductPrefix() string              { return "SignatureHelp" }
 func (x *SignatureHelp_SignatureHelp) ProductElements() []any {
-	return []any{x.help, x.documentation, x.bound}
+	return []any{slices.Clone(x.help), x.documentation, x.bound}
 }
 func (x *SignatureHelp_SignatureHelp) RangePositions() []*RangePosition {
 	if x.bound == nil {
