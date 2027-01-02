@@ -195,13 +195,13 @@ type NameContext struct {
 	// outer is the enclosing DefaultNameGenerator (the Scala outer instance `DefaultNameGenerator.this`).
 	outer             DefaultNameGenerator
 	directSubContexts []*NameContext
-	identCounters     map[string]int
+	identCounters     map[string]int32
 	contexts          []*NameContext
 }
 
 // NewNameContext creates a name context of the generator outer. enclosingContexts defaults to Nil in Scala.
 func NewNameContext(outer DefaultNameGenerator, enclosingContexts []*NameContext) *NameContext {
-	c := &NameContext{outer: outer, identCounters: map[string]int{}}
+	c := &NameContext{outer: outer, identCounters: map[string]int32{}}
 	c.contexts = append([]*NameContext{c}, enclosingContexts...)
 	return c
 }
@@ -248,7 +248,7 @@ func (c *NameContext) CreateUnique(s string) string {
 		c.identCounters[s] = 0
 		res = s
 	} else {
-		counters := make([]int, 0, len(cc))
+		counters := make([]int32, 0, len(cc))
 		for _, x := range cc {
 			if v, ok := x.identCounters[s]; ok {
 				counters = append(counters, v)
@@ -262,12 +262,12 @@ func (c *NameContext) CreateUnique(s string) string {
 				maxCounter = v
 			}
 		}
+		// Scala's Int counter wraps at signed 32 bits.
 		counter := maxCounter + 1
-		sep := c.outer.Separator()
-		newS := s + sep + fmt.Sprint(counter)
+		newS := s + c.outer.Separator() + fmt.Sprint(counter)
 		for exists(newS) {
 			counter++
-			newS = s + sep + fmt.Sprint(counter)
+			newS = s + c.outer.Separator() + fmt.Sprint(counter)
 		}
 		c.identCounters[s] = counter
 		c.identCounters[newS] = 0
