@@ -52,11 +52,25 @@ func (b *StageContainerBase[K, V, I]) Update(i rt.Tuple2[int, I], f func(V) V) b
 	return false
 }
 
-// stageBufferFilterInPlace is ArrayBuffer.filterInPlace: `p` runs once per element, in order.
+// stageBufferFilterInPlace translates Scala 2.13.18 Buffer.filterInPlace,
+// inherited by ArrayBuffer: compact accepted elements before visiting the next
+// index, then remove the suffix only after the scan completes.
 func stageBufferFilterInPlace[V any](b *rt.Buffer[V], p func(V) bool) {
-	kept := rt.Filter(b.ToSeq(), p)
-	b.Clear()
-	b.Append(kept...)
+	i, j := 0, 0
+	for i < b.Len() {
+		if p(b.At(i)) {
+			if i != j {
+				b.SetAt(j, b.At(i))
+			}
+			j++
+		}
+		i++
+	}
+	if i != j {
+		for b.Len() > j {
+			b.RemoveLast()
+		}
+	}
 }
 
 type StageArrayContainer[V any] struct {
